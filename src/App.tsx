@@ -130,7 +130,7 @@ export default function App() {
         </nav>
 
         <div className="border-t border-slate-200 dark:border-slate-800 px-5 py-3 text-xs text-slate-500 dark:text-slate-400">
-          Phase 0 · Local-first · MIT
+          Phase 1 · Local-first · MIT
         </div>
       </aside>
 

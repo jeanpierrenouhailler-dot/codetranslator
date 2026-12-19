@@ -1,0 +1,351 @@
+"""Structured IR v0.2.0 -> Python code generator."""
+
+from __future__ import annotations
+
+import json
+
+from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
+from engine.ir.schema import (
+    IRExpression,
+    IRFunction,
+    IRModule,
+    IRStatement,
+    IRType,
+)
+
+_TS_TO_PY_OP = {
+    "===": "==",
+    "!==": "!=",
+    "&&": "and",
+    "||": "or",
+    "!": "not",
+}
+
+
+class PythonGenerator:
+    """Deterministic structured generator from IRModule to PEP 8 Python."""
+
+    def __init__(self) -> None:
+        self.diagnostics: list[Diagnostic] = []
+        self._needs_math = False
+
+    def generate(self, module: IRModule) -> tuple[str, list[Diagnostic]]:
+        self.diagnostics = []
+        self._needs_math = False
+        body_lines: list[str] = []
+
+        # Emit preserved non-trivial top-level comments
+        for comment in module.comments:
+            if comment.strip():
+                body_lines.append(f"# {comment.strip()}")
+        if module.comments and (module.constants or module.variables or module.functions or module.statements):
+            body_lines.append("")
+
+        for imp in module.imports:
+            if imp.source == "math":
+                self._needs_math = True
+            else:
+                self.diagnostics.append(
+                    Diagnostic(
+                        code="IMPORT_NOT_RESOLVED",
+                        message=f"Import '{imp.source}' non résolu automatiquement en Python.",
+                        severity=DiagnosticSeverity.WARNING,
+                        source="python-gen",
+                    )
+                )
+                body_lines.append(f"# TODO(import): from '{imp.source}' import {', '.join(imp.symbols) or '*'}")
+
+        for const in module.constants:
+            t_ann = f": {self._emit_type(const.type_ref)}" if const.type_ref else ""
+            body_lines.append(f"{const.name}{t_ann} = {self._emit_expr(const.value)}")
+
+        for var in module.variables:
+            t_ann = f": {self._emit_type(var.type_ref)}" if var.type_ref else ""
+            init = self._emit_expr(var.initializer) if var.initializer is not None else "None"
+            body_lines.append(f"{var.name}{t_ann} = {init}")
+
+        if (module.constants or module.variables) and module.functions:
+            body_lines.append("")
+
+        for idx, fn in enumerate(module.functions):
+            if idx > 0:
+                body_lines.append("")
+                body_lines.append("")
+            body_lines.extend(self._emit_function(fn))
+
+        if module.statements:
+            if module.functions:
+                body_lines.append("")
+                body_lines.append("")
+            for stmt in module.statements:
+                body_lines.extend(self._emit_stmt(stmt, indent=0))
+
+        header_lines: list[str] = []
+        if self._needs_math:
+            header_lines.append("import math")
+            header_lines.append("")
+
+        full_lines = header_lines + body_lines
+        return ("\n".join(full_lines).rstrip() + "\n") if full_lines else "", self.diagnostics
+
+    def _emit_type(self, ir_type: IRType | None) -> str:
+        if ir_type is None:
+            return "object"
+        mapping = {
+            "int": "int",
+            "float": "float",
+            "number": "float",
+            "string": "str",
+            "bool": "bool",
+            "null": "None",
+            "void": "None",
+        }
+        if ir_type.name == "number":
+            self.diagnostics.append(
+                Diagnostic(
+                    code="TYPE_MAPPING_UNCERTAIN",
+                    message="Type TypeScript 'number' mappé vers 'float' en Python (peut représenter un entier).",
+                    severity=DiagnosticSeverity.INFO,
+                    source="python-gen",
+                )
+            )
+            return "float"
+        if ir_type.name in mapping:
+            return mapping[ir_type.name]
+        if ir_type.name == "array":
+            if ir_type.type_args:
+                return f"list[{self._emit_type(ir_type.type_args[0])}]"
+            return "list"
+        return ir_type.name
+
+    def _emit_function(self, fn: IRFunction) -> list[str]:
+        params: list[str] = []
+        for p in fn.parameters:
+            t_ann = f": {self._emit_type(p.type_ref)}" if p.type_ref else ""
+            default = f" = {self._emit_expr(p.default_value)}" if p.default_value is not None else ""
+            params.append(f"{p.name}{t_ann}{default}")
+        ret_ann = f" -> {self._emit_type(fn.return_type)}" if fn.return_type else ""
+        lines = [f"def {fn.name}({', '.join(params)}){ret_ann}:"]
+        if fn.docstring:
+            lines.append(f'    """{fn.docstring}"""')
+        if not fn.body:
+            lines.append("    pass")
+            return lines
+        for stmt in fn.body:
+            lines.extend(self._emit_stmt(stmt, indent=1))
+        return lines
+
+    def _emit_stmt(self, stmt: IRStatement, indent: int) -> list[str]:
+        pad = "    " * indent
+        if stmt.kind == "comment":
+            text = stmt.text or ""
+            return [f"{pad}pass"] if text == "pass" else [f"{pad}# {text}"]
+
+        if stmt.kind == "return" and stmt.return_stmt is not None:
+            if stmt.return_stmt.value is None:
+                return [f"{pad}return"]
+            return [f"{pad}return {self._emit_expr(stmt.return_stmt.value)}"]
+
+        if stmt.kind == "declaration" and stmt.variable_decl is not None:
+            v = stmt.variable_decl
+            t_ann = f": {self._emit_type(v.type_ref)}" if v.type_ref else ""
+            init = self._emit_expr(v.initializer) if v.initializer is not None else "None"
+            return [f"{pad}{v.name}{t_ann} = {init}"]
+
+        if stmt.kind == "assignment" and stmt.target is not None and stmt.expression is not None:
+            op = stmt.operator or "="
+            return [f"{pad}{self._emit_expr(stmt.target)} {op} {self._emit_expr(stmt.expression)}"]
+
+        if stmt.kind == "expression" and stmt.expression is not None:
+            return [f"{pad}{self._emit_expr(stmt.expression)}"]
+
+        if stmt.kind == "break":
+            return [f"{pad}break"]
+
+        if stmt.kind == "continue":
+            return [f"{pad}continue"]
+
+        if stmt.kind == "condition" and stmt.condition_stmt is not None:
+            c = stmt.condition_stmt
+            lines = [f"{pad}if {self._emit_expr(c.test)}:"]
+            if c.consequent:
+                for sub in c.consequent:
+                    lines.extend(self._emit_stmt(sub, indent + 1))
+            else:
+                lines.append(f"{pad}    pass")
+            if c.alternate:
+                # Flatten single nested condition into elif
+                if len(c.alternate) == 1 and c.alternate[0].kind == "condition" and c.alternate[0].condition_stmt is not None:
+                    nested = c.alternate[0].condition_stmt
+                    lines.append(f"{pad}elif {self._emit_expr(nested.test)}:")
+                    if nested.consequent:
+                        for sub in nested.consequent:
+                            lines.extend(self._emit_stmt(sub, indent + 1))
+                    else:
+                        lines.append(f"{pad}    pass")
+                    if nested.alternate:
+                        lines.append(f"{pad}else:")
+                        for sub in nested.alternate:
+                            lines.extend(self._emit_stmt(sub, indent + 1))
+                else:
+                    lines.append(f"{pad}else:")
+                    for sub in c.alternate:
+                        lines.extend(self._emit_stmt(sub, indent + 1))
+            return lines
+
+        if stmt.kind == "loop" and stmt.loop_stmt is not None:
+            lp = stmt.loop_stmt
+            if lp.loop_kind == "while" and lp.condition is not None:
+                lines = [f"{pad}while {self._emit_expr(lp.condition)}:"]
+            elif lp.loop_kind == "foreach" and lp.binding_name and lp.iterable is not None:
+                lines = [f"{pad}for {lp.binding_name} in {self._emit_expr(lp.iterable)}:"]
+            elif (
+                lp.loop_kind == "for"
+                and lp.binding_name
+                and lp.init_stmt is not None
+                and lp.init_stmt.variable_decl is not None
+                and lp.condition is not None
+                and lp.condition.kind == "binary"
+                and len(lp.condition.operands) == 2
+            ):
+                start = self._emit_expr(lp.init_stmt.variable_decl.initializer) if lp.init_stmt.variable_decl.initializer else "0"
+                stop = self._emit_expr(lp.condition.operands[1])
+                step_str = "1"
+                if lp.update_stmt and lp.update_stmt.expression is not None:
+                    step_str = self._emit_expr(lp.update_stmt.expression)
+                if start == "0" and step_str == "1":
+                    range_call = f"range({stop})"
+                elif step_str == "1":
+                    range_call = f"range({start}, {stop})"
+                else:
+                    range_call = f"range({start}, {stop}, {step_str})"
+                lines = [f"{pad}for {lp.binding_name} in {range_call}:"]
+            else:
+                self.diagnostics.append(
+                    Diagnostic(
+                        code="UNSUPPORTED_CONSTRUCT",
+                        message="Forme de boucle non convertible proprement vers Python.",
+                        severity=DiagnosticSeverity.ERROR,
+                        source="python-gen",
+                    )
+                )
+                return [f"{pad}# UNSUPPORTED_LOOP"]
+
+            if lp.body:
+                for sub in lp.body:
+                    lines.extend(self._emit_stmt(sub, indent + 1))
+            else:
+                lines.append(f"{pad}    pass")
+            return lines
+
+        if stmt.kind == "exception" and stmt.exception_stmt is not None:
+            ex = stmt.exception_stmt
+            if ex.action == "raise":
+                err_name = ex.error_type.name if ex.error_type else "ValueError"
+                if err_name == "Error":
+                    err_name = "ValueError"
+                msg = self._emit_expr(ex.message_expr) if ex.message_expr is not None else '""'
+                return [f"{pad}raise {err_name}({msg})"]
+            lines = [f"{pad}try:"]
+            if ex.try_body:
+                for sub in ex.try_body:
+                    lines.extend(self._emit_stmt(sub, indent + 1))
+            else:
+                lines.append(f"{pad}    pass")
+            if ex.catch_body or not ex.finally_body:
+                binding = ex.binding_name or "err"
+                lines.append(f"{pad}except Exception as {binding}:")
+                if ex.catch_body:
+                    for sub in ex.catch_body:
+                        lines.extend(self._emit_stmt(sub, indent + 1))
+                else:
+                    lines.append(f"{pad}    pass")
+            if ex.finally_body:
+                lines.append(f"{pad}finally:")
+                for sub in ex.finally_body:
+                    lines.extend(self._emit_stmt(sub, indent + 1))
+            return lines
+
+        self.diagnostics.append(
+            Diagnostic(
+                code="UNSUPPORTED_CONSTRUCT",
+                message=f"Instruction IR non générée en Python : {stmt.kind}",
+                severity=DiagnosticSeverity.ERROR,
+                source="python-gen",
+            )
+        )
+        return [f"{pad}# UNSUPPORTED_STMT: {stmt.kind}"]
+
+    def _emit_expr(self, expr: IRExpression) -> str:
+        if expr.kind == "literal":
+            if expr.literal_type == "bool":
+                return "True" if expr.raw == "true" else "False"
+            if expr.literal_type == "null":
+                return "None"
+            if expr.literal_type == "string":
+                return json.dumps(expr.raw, ensure_ascii=False)
+            return expr.raw
+
+        if expr.kind == "identifier":
+            return expr.raw
+
+        if expr.kind == "array":
+            return "[" + ", ".join(self._emit_expr(op) for op in expr.operands) + "]"
+
+        if expr.kind == "index" and len(expr.operands) == 2:
+            return f"{self._emit_expr(expr.operands[0])}[{self._emit_expr(expr.operands[1])}]"
+
+        if expr.kind == "member" and len(expr.operands) == 1:
+            obj = self._emit_expr(expr.operands[0])
+            if expr.raw == "length":
+                return f"len({obj})"
+            return f"{obj}.{expr.raw}"
+
+        if expr.kind == "unary" and len(expr.operands) == 1:
+            op = _TS_TO_PY_OP.get(expr.operator or "", expr.operator or "")
+            operand = self._emit_expr(expr.operands[0])
+            if op == "not":
+                return f"not ({operand})" if expr.operands[0].kind == "binary" else f"not {operand}"
+            return f"{op}{operand}"
+
+        if expr.kind == "binary" and len(expr.operands) == 2:
+            raw_op = expr.operator or ""
+            op = _TS_TO_PY_OP.get(raw_op, raw_op)
+            left = self._emit_expr(expr.operands[0])
+            right = self._emit_expr(expr.operands[1])
+            if expr.operands[0].kind == "binary":
+                left = f"({left})"
+            if expr.operands[1].kind == "binary":
+                right = f"({right})"
+            return f"{left} {op} {right}"
+
+        if expr.kind == "call" and len(expr.operands) >= 1:
+            callee = expr.callee or self._emit_expr(expr.operands[0])
+            args = [self._emit_expr(a) for a in expr.operands[1:]]
+
+            if callee == "console.log":
+                return f"print({', '.join(args)})"
+            if callee == "String" and len(args) == 1:
+                return f"str({args[0]})"
+            if callee == "Number" and len(args) == 1:
+                return f"float({args[0]})"
+            if callee == "Math.abs":
+                return f"abs({', '.join(args)})"
+            if callee == "Math.min":
+                return f"min({', '.join(args)})"
+            if callee == "Math.max":
+                return f"max({', '.join(args)})"
+            if callee == "Math.round":
+                return f"round({', '.join(args)})"
+            if callee == "Math.trunc":
+                return f"int({', '.join(args)})"
+            if callee in ("Math.sqrt", "Math.floor", "Math.ceil"):
+                self._needs_math = True
+                fn_name = callee.split(".", 1)[1]
+                return f"math.{fn_name}({', '.join(args)})"
+            if expr.operands[0].kind == "member" and expr.operands[0].raw == "push" and len(expr.operands[0].operands) == 1:
+                target_obj = self._emit_expr(expr.operands[0].operands[0])
+                return f"{target_obj}.append({', '.join(args)})"
+            return f"{self._emit_expr(expr.operands[0])}({', '.join(args)})"
+
+        return expr.raw or "None"

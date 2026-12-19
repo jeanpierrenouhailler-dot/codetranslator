@@ -1,20 +1,19 @@
-"""Typed, versioned Intermediate Representation (IR) schema v0.1.0.
+"""Typed, versioned Intermediate Representation (IR) schema v0.2.0.
 
-Covers all 17 core structures required in Phase 0:
-Module, Import, Function, Parameter, Variable, Constant, Type, Class, Method,
-Expression, Statement, Return, Condition, Loop, Exception, Dependency, and
-ProvenanceMetadata.
+Backward-compatible evolution of v0.1.0 adding structured assignment targets,
+loop initializers/updates/bindings, literal types, array/index expressions,
+comment preservation, and explicit forward migration from v0.1.0 -> v0.2.0.
 """
 
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from engine.diagnostics.models import Diagnostic, SourceLocation
 
-CURRENT_IR_VERSION = "0.1.0"
+CURRENT_IR_VERSION = "0.2.0"
 
 
 def generate_stable_id(kind: str, qualified_name: str, file_path: str = "") -> str:
@@ -169,15 +168,17 @@ class IRImport:
 
 @dataclass(frozen=True)
 class IRExpression:
-    """Typed expression node (literal, identifier, call, binary, unary, member, raw)."""
+    """Typed expression node."""
 
     id: str
-    kind: str  # literal | identifier | call | binary | unary | member | raw
+    kind: str  # literal | identifier | call | binary | unary | member | array | index | raw
     raw: str = ""
     value_type: IRType | None = None
     operator: str | None = None
     operands: tuple[IRExpression, ...] = ()
     target_ref: str | None = None
+    callee: str | None = None
+    literal_type: str | None = None  # int | float | string | bool | null
     location: SourceLocation | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -189,6 +190,8 @@ class IRExpression:
             "operator": self.operator,
             "operands": [op.to_dict() for op in self.operands],
             "target_ref": self.target_ref,
+            "callee": self.callee,
+            "literal_type": self.literal_type,
             "location": self.location.to_dict() if self.location else None,
         }
 
@@ -204,6 +207,8 @@ class IRExpression:
             operator=data.get("operator"),
             operands=tuple(IRExpression.from_dict(op) for op in data.get("operands", [])),
             target_ref=data.get("target_ref"),
+            callee=data.get("callee"),
+            literal_type=data.get("literal_type"),
             location=SourceLocation.from_dict(loc) if loc else None,
         )
 
@@ -350,8 +355,10 @@ class IRStatement:
     """Generic instruction or statement node wrapping control-flow or expression actions."""
 
     id: str
-    kind: str  # expression | assignment | return | condition | loop | exception | declaration | raw
+    kind: str  # expression | assignment | return | condition | loop | exception | declaration | break | continue | comment | raw
     expression: IRExpression | None = None
+    target: IRExpression | None = None
+    operator: str | None = None
     return_stmt: IRReturn | None = None
     condition_stmt: IRCondition | None = None
     loop_stmt: IRLoop | None = None
@@ -365,6 +372,8 @@ class IRStatement:
             "id": self.id,
             "kind": self.kind,
             "expression": self.expression.to_dict() if self.expression else None,
+            "target": self.target.to_dict() if self.target else None,
+            "operator": self.operator,
             "return_stmt": self.return_stmt.to_dict() if self.return_stmt else None,
             "condition_stmt": self.condition_stmt.to_dict() if self.condition_stmt else None,
             "loop_stmt": self.loop_stmt.to_dict() if self.loop_stmt else None,
@@ -381,6 +390,8 @@ class IRStatement:
             id=str(data["id"]),
             kind=str(data["kind"]),
             expression=IRExpression.from_dict(data["expression"]) if data.get("expression") else None,
+            target=IRExpression.from_dict(data["target"]) if data.get("target") else None,
+            operator=data.get("operator"),
             return_stmt=IRReturn.from_dict(data["return_stmt"]) if data.get("return_stmt") else None,
             condition_stmt=IRCondition.from_dict(data["condition_stmt"]) if data.get("condition_stmt") else None,
             loop_stmt=IRLoop.from_dict(data["loop_stmt"]) if data.get("loop_stmt") else None,
@@ -431,6 +442,9 @@ class IRLoop:
     loop_kind: str  # for | foreach | while | do_while
     condition: IRExpression | None = None
     iterable: IRExpression | None = None
+    binding_name: str | None = None
+    init_stmt: IRStatement | None = None
+    update_stmt: IRStatement | None = None
     body: tuple[IRStatement, ...] = ()
     location: SourceLocation | None = None
 
@@ -441,6 +455,9 @@ class IRLoop:
             "loop_kind": self.loop_kind,
             "condition": self.condition.to_dict() if self.condition else None,
             "iterable": self.iterable.to_dict() if self.iterable else None,
+            "binding_name": self.binding_name,
+            "init_stmt": self.init_stmt.to_dict() if self.init_stmt else None,
+            "update_stmt": self.update_stmt.to_dict() if self.update_stmt else None,
             "body": [s.to_dict() for s in self.body],
             "location": self.location.to_dict() if self.location else None,
         }
@@ -453,6 +470,9 @@ class IRLoop:
             loop_kind=str(data["loop_kind"]),
             condition=IRExpression.from_dict(data["condition"]) if data.get("condition") else None,
             iterable=IRExpression.from_dict(data["iterable"]) if data.get("iterable") else None,
+            binding_name=data.get("binding_name"),
+            init_stmt=IRStatement.from_dict(data["init_stmt"]) if data.get("init_stmt") else None,
+            update_stmt=IRStatement.from_dict(data["update_stmt"]) if data.get("update_stmt") else None,
             body=tuple(IRStatement.from_dict(s) for s in data.get("body", [])),
             location=SourceLocation.from_dict(loc) if loc else None,
         )
@@ -466,6 +486,7 @@ class IRException:
     action: str  # try_catch | raise
     error_type: IRType | None = None
     binding_name: str | None = None
+    message_expr: IRExpression | None = None
     try_body: tuple[IRStatement, ...] = ()
     catch_body: tuple[IRStatement, ...] = ()
     finally_body: tuple[IRStatement, ...] = ()
@@ -478,6 +499,7 @@ class IRException:
             "action": self.action,
             "error_type": self.error_type.to_dict() if self.error_type else None,
             "binding_name": self.binding_name,
+            "message_expr": self.message_expr.to_dict() if self.message_expr else None,
             "try_body": [s.to_dict() for s in self.try_body],
             "catch_body": [s.to_dict() for s in self.catch_body],
             "finally_body": [s.to_dict() for s in self.finally_body],
@@ -492,6 +514,7 @@ class IRException:
             action=str(data["action"]),
             error_type=IRType.from_dict(data["error_type"]) if data.get("error_type") else None,
             binding_name=data.get("binding_name"),
+            message_expr=IRExpression.from_dict(data["message_expr"]) if data.get("message_expr") else None,
             try_body=tuple(IRStatement.from_dict(s) for s in data.get("try_body", [])),
             catch_body=tuple(IRStatement.from_dict(s) for s in data.get("catch_body", [])),
             finally_body=tuple(IRStatement.from_dict(s) for s in data.get("finally_body", [])),
@@ -549,7 +572,7 @@ class IRMethod:
 
     id: str
     name: str
-    visibility: str = "public"  # public | protected | private
+    visibility: str = "public"
     is_static: bool = False
     is_async: bool = False
     parameters: tuple[IRParameter, ...] = ()
@@ -643,6 +666,8 @@ class IRModule:
     variables: tuple[IRVariable, ...] = ()
     functions: tuple[IRFunction, ...] = ()
     classes: tuple[IRClass, ...] = ()
+    statements: tuple[IRStatement, ...] = ()
+    comments: tuple[str, ...] = ()
     diagnostics: tuple[Diagnostic, ...] = ()
     location: SourceLocation | None = None
 
@@ -660,6 +685,8 @@ class IRModule:
             "variables": [v.to_dict() for v in self.variables],
             "functions": [f.to_dict() for f in self.functions],
             "classes": [c.to_dict() for c in self.classes],
+            "statements": [s.to_dict() for s in self.statements],
+            "comments": list(self.comments),
             "diagnostics": [d.to_dict() for d in self.diagnostics],
             "location": self.location.to_dict() if self.location else None,
         }
@@ -680,6 +707,8 @@ class IRModule:
             variables=tuple(IRVariable.from_dict(v) for v in data.get("variables", [])),
             functions=tuple(IRFunction.from_dict(f) for f in data.get("functions", [])),
             classes=tuple(IRClass.from_dict(c) for c in data.get("classes", [])),
+            statements=tuple(IRStatement.from_dict(s) for s in data.get("statements", [])),
+            comments=tuple(str(c) for c in data.get("comments", [])),
             diagnostics=tuple(Diagnostic.from_dict(d) for d in data.get("diagnostics", [])),
             location=SourceLocation.from_dict(loc) if loc else None,
         )

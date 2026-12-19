@@ -97,8 +97,9 @@ export function DashboardView({ onNavigate }: { onNavigate: (s: NavSection) => v
 
       <NoticeBanner
         tone="info"
-        title="IA désactivée par défaut et aucune traduction active"
+        title="Moteur déterministe Python ↔ TypeScript actif sans IA"
       >
+        Passerelle unique : <code className="font-mono">{health.engine_source_of_truth ?? 'engine.cli'}</code> ·
         Assistance IA : {health.ai_enabled ? 'activée (aucun transfert automatique)' : 'désactivée'} ·
         Isolation sandbox : {health.sandbox_isolation_available ? 'active' : 'non active (contrats uniquement)'}.
       </NoticeBanner>

@@ -113,7 +113,7 @@ export async function requestAnalysis(input: {
     body: JSON.stringify(input),
   });
   const data = (await response.json()) as TranslationOutcome;
-  if (!response.ok && response.status !== 501) {
+  if (!response.ok && response.status !== 501 && response.status !== 422) {
     throw new ApiError(data.message || 'Erreur lors de l’analyse.', response.status);
   }
   return data;
@@ -133,7 +133,7 @@ export async function requestTranslationPreview(input: {
     body: JSON.stringify(input),
   });
   const data = (await response.json()) as TranslationOutcome;
-  if (!response.ok && response.status !== 501) {
+  if (!response.ok && response.status !== 501 && response.status !== 422) {
     throw new ApiError(data.message || 'Erreur lors de la prévisualisation.', response.status);
   }
   return data;

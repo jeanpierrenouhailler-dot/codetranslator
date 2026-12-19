@@ -10,7 +10,7 @@ from engine.diagnostics.models import DiagnosticBag
 from .schema import CURRENT_IR_VERSION, IRModule, IRStatement
 
 VALID_TYPE_KINDS = {"primitive", "named", "generic", "union", "optional", "callable", "unknown"}
-VALID_EXPR_KINDS = {"literal", "identifier", "call", "binary", "unary", "member", "raw"}
+VALID_EXPR_KINDS = {"literal", "identifier", "call", "binary", "unary", "member", "array", "index", "raw"}
 VALID_STMT_KINDS = {
     "expression",
     "assignment",
@@ -19,6 +19,9 @@ VALID_STMT_KINDS = {
     "loop",
     "exception",
     "declaration",
+    "break",
+    "continue",
+    "comment",
     "raw",
 }
 VALID_LOOP_KINDS = {"for", "foreach", "while", "do_while"}

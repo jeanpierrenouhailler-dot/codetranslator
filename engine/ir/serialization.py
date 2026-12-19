@@ -20,6 +20,16 @@ def register_migration(from_version: str, to_version: str, fn: MigrationFn) -> N
     _MIGRATIONS[(from_version, to_version)] = fn
 
 
+def _migrate_0_1_0_to_0_2_0(payload: dict[str, Any]) -> dict[str, Any]:
+    migrated = dict(payload)
+    migrated.setdefault("statements", [])
+    migrated.setdefault("comments", [])
+    return migrated
+
+
+register_migration("0.1.0", "0.2.0", _migrate_0_1_0_to_0_2_0)
+
+
 def migrate_ir_dict(payload: dict[str, Any], target_version: str = CURRENT_IR_VERSION) -> dict[str, Any]:
     """Apply registered schema migrations until reaching target_version."""
     current = dict(payload)

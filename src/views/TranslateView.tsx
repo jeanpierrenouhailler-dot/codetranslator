@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, FileCode2, Play, ShieldAlert } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  FileCode2,
+  Play,
+  ShieldAlert,
+} from 'lucide-react';
 import { CodeSurface } from '../components/CodeSurface';
 import { NoticeBanner } from '../components/StatusView';
 import {
@@ -10,21 +18,52 @@ import {
 } from '../lib/api';
 import type { IRValidationResult, TranslationOutcome } from '../types/api';
 
-const INITIAL_SAMPLE = `# Exemple de fichier expérimental (.ctdemo)
-# Aucune traduction réelle n'est exécutée en Phase 0.
-def add(a: int, b: int) -> int:
-    return a + b
+const PYTHON_SAMPLE = `import math
+
+# Exemple Phase 1 : calcul déterministe Python -> IR -> TypeScript
+def hypotenuse(a: float, b: float) -> float:
+    return math.sqrt(a * a + b * b)
+
+
+def sum_even(limit: int) -> int:
+    total: int = 0
+    for i in range(0, limit, 2):
+        total += i
+    return total
+`;
+
+const TS_SAMPLE = `// Exemple Phase 1 : calcul déterministe TypeScript -> IR -> Python
+export function sumEven(limit: number): number {
+  let total: number = 0;
+  for (let i = 0; i < limit; i += 2) {
+    total += i;
+  }
+  return total;
+}
+
+export function safePos(x: number): number {
+  try {
+    if (x < 0) {
+      throw new Error("Valeur négative");
+    }
+    return x;
+  } catch (err) {
+    return -1;
+  }
+}
 `;
 
 export function TranslateView({ isDark }: { isDark: boolean }) {
   const [tab, setTab] = useState<'workspace' | 'ir'>('workspace');
   const [sourceLang, setSourceLang] = useState('python');
   const [targetLang, setTargetLang] = useState('typescript');
-  const [filePath, setFilePath] = useState('examples/sample.py');
-  const [sourceCode, setSourceCode] = useState(INITIAL_SAMPLE);
+  const [filePath, setFilePath] = useState('examples/math_utils.py');
+  const [sourceCode, setSourceCode] = useState(PYTHON_SAMPLE);
   const [busy, setBusy] = useState<'analyze' | 'preview' | 'ir' | null>(null);
   const [outcome, setOutcome] = useState<TranslationOutcome | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [showIrJson, setShowIrJson] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const [irText, setIrText] = useState('');
   const [irResult, setIrResult] = useState<IRValidationResult | null>(null);
@@ -33,9 +72,33 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     void fetchExampleIr()
       .then((json) => setIrText(json))
       .catch(() => {
-        setIrText('{\n  "schema_version": "0.1.0"\n}');
+        setIrText('{\n  "schema_version": "0.2.0"\n}');
       });
   }, []);
+
+  const handleSwapDirection = () => {
+    const nextSrc = targetLang === 'demo-exp' ? 'python' : targetLang;
+    const nextDst = sourceLang === 'demo-exp' ? 'typescript' : sourceLang;
+    if (nextSrc === nextDst) return;
+    setSourceLang(nextSrc);
+    setTargetLang(nextDst);
+    if (outcome?.translated_code) {
+      setSourceCode(outcome.translated_code);
+    } else {
+      setSourceCode(nextSrc === 'python' ? PYTHON_SAMPLE : TS_SAMPLE);
+    }
+    setFilePath(nextSrc === 'python' ? 'examples/math_utils.py' : 'examples/math_utils.ts');
+    setOutcome(null);
+    setRequestError(null);
+  };
+
+  const handleSourceLangChange = (val: string) => {
+    setSourceLang(val);
+    if (val === 'python' && targetLang === 'python') setTargetLang('typescript');
+    if (val === 'typescript' && targetLang === 'typescript') setTargetLang('python');
+    setFilePath(val === 'python' ? 'examples/math_utils.py' : val === 'typescript' ? 'examples/math_utils.ts' : 'examples/sample.ctdemo');
+    setOutcome(null);
+  };
 
   const handleAnalyze = async () => {
     setBusy('analyze');
@@ -55,10 +118,11 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     }
   };
 
-  const handlePreview = async () => {
+  const handleTranslate = async () => {
     setBusy('preview');
     setRequestError(null);
     setOutcome(null);
+    setCopied(false);
     try {
       const res = await requestTranslationPreview({
         source_language: sourceLang,
@@ -69,10 +133,17 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
       });
       setOutcome(res);
     } catch (err) {
-      setRequestError(err instanceof Error ? err.message : 'Erreur de prévisualisation.');
+      setRequestError(err instanceof Error ? err.message : 'Erreur de traduction.');
     } finally {
       setBusy(null);
     }
+  };
+
+  const handleCopyOutput = async () => {
+    if (!outcome?.translated_code) return;
+    await navigator.clipboard.writeText(outcome.translated_code);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
   };
 
   const handleValidateIr = async () => {
@@ -85,8 +156,8 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     }
   };
 
-  const monacoSourceLang =
-    sourceLang === 'demo-exp' ? 'python' : sourceLang === 'typescript' ? 'typescript' : 'python';
+  const monacoSourceLang = sourceLang === 'typescript' ? 'typescript' : 'python';
+  const monacoTargetLang = targetLang === 'typescript' ? 'typescript' : 'python';
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -96,7 +167,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Intégration Monaco Editor et validateur de schéma IR v0.1.0 branché sur l’API locale.
+            Moteur déterministe Python ↔ IR v0.2.0 ↔ TypeScript (sans IA) avec validation cible réelle.
           </p>
         </div>
         <div
@@ -115,7 +186,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            Code source / cible
+            Traducteur Python ↔ TS
           </button>
           <button
             type="button"
@@ -128,51 +199,54 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            Validateur IR v0.1.0
+            Validateur IR v0.2.0
           </button>
         </div>
       </div>
 
       {tab === 'workspace' ? (
         <div className="space-y-5">
-          <NoticeBanner
-            tone="unavailable"
-            title="Fonctionnalité de traduction non implémentée en Phase 0"
-          >
-            Les requêtes d’analyse et de prévisualisation appellent réellement{' '}
-            <code className="font-mono">/api/v1/translation/*</code> et retournent un statut
-            explicite <code className="font-mono">unavailable</code>. Aucun code traduit simulé
-            n’est produit.
-          </NoticeBanner>
-
           <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-400">
               Source
               <select
                 value={sourceLang}
-                onChange={(e) => setSourceLang(e.target.value)}
+                onChange={(e) => handleSourceLangChange(e.target.value)}
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="python">Python (non implémenté)</option>
-                <option value="typescript">TypeScript (non implémenté)</option>
-                <option value="demo-exp">demo-exp (expérimental)</option>
+                <option value="python">Python (Phase 1)</option>
+                <option value="typescript">TypeScript (Phase 1)</option>
+                <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
+
+            <button
+              type="button"
+              onClick={handleSwapDirection}
+              title="Inverser la direction"
+              aria-label="Inverser la direction de traduction"
+              className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+            </button>
 
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-400">
               Cible
               <select
                 value={targetLang}
-                onChange={(e) => setTargetLang(e.target.value)}
+                onChange={(e) => {
+                  setTargetLang(e.target.value);
+                  setOutcome(null);
+                }}
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="typescript">TypeScript (non implémenté)</option>
-                <option value="python">Python (non implémenté)</option>
-                <option value="rust">Rust (planifié)</option>
+                <option value="typescript">TypeScript (Phase 1)</option>
+                <option value="python">Python (Phase 1)</option>
+                <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
 
-            <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-400">
               Chemin relatif
               <input
                 type="text"
@@ -190,18 +264,63 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
               >
                 <FileCode2 className="h-4 w-4" aria-hidden="true" />
-                {busy === 'analyze' ? 'Analyse en cours...' : 'Analyser'}
+                {busy === 'analyze' ? 'Analyse...' : 'Analyser IR'}
               </button>
               <button
                 type="button"
                 disabled={busy !== null}
-                onClick={() => void handlePreview()}
+                onClick={() => void handleTranslate()}
                 className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
               >
                 <Play className="h-4 w-4" aria-hidden="true" />
-                {busy === 'preview' ? 'Exécution...' : 'Prévisualiser'}
+                {busy === 'preview' ? 'Traduction...' : 'Traduire'}
               </button>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span>Exemples :</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('python');
+                setTargetLang('typescript');
+                setFilePath('examples/math_utils.py');
+                setSourceCode(PYTHON_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              Python → TypeScript
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('typescript');
+                setTargetLang('python');
+                setFilePath('examples/math_utils.ts');
+                setSourceCode(TS_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              TypeScript → Python
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('python');
+                setTargetLang('typescript');
+                setFilePath('examples/unsupported.py');
+                setSourceCode('class Service:\n    async def run(self):\n        return 42\n');
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              Cas non pris en charge (bloqué)
+            </button>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -216,25 +335,72 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 onChange={setSourceCode}
                 language={monacoSourceLang}
                 isDark={isDark}
-                height="340px"
+                height="360px"
               />
             </div>
 
             <div className="flex flex-col overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">
-                <span className="font-medium text-slate-900 dark:text-slate-100">Sortie cible</span>
-                <span className="font-mono">{targetLang} · indisponible</span>
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4 py-2 text-xs text-slate-600 dark:text-slate-400">
+                <span className="font-medium text-slate-900 dark:text-slate-100">
+                  Code cible ({targetLang})
+                </span>
+                <div className="flex items-center gap-2">
+                  {outcome?.validation && (
+                    <span
+                      className={`font-mono ${
+                        outcome.validation.syntax_valid
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-red-700 dark:text-red-400'
+                      }`}
+                    >
+                      {outcome.validation.syntax_valid ? 'validation : ok' : 'validation : échec'}
+                    </span>
+                  )}
+                  {outcome?.translated_code && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyOutput()}
+                      className="inline-flex items-center gap-1 rounded border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[11px] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                          Copié
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" aria-hidden="true" />
+                          Copier
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-                <ShieldAlert className="h-6 w-6 text-slate-400 dark:text-slate-500 mb-3" aria-hidden="true" />
-                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                  Aucun code généré en Phase 0
-                </p>
-                <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  Le générateur de code cible sera activé après implémentation des connecteurs
-                  Tree-sitter et validation de la suite de conformité.
-                </p>
-              </div>
+              {outcome?.translated_code ? (
+                <CodeSurface
+                  ariaLabel="Code cible généré"
+                  value={outcome.translated_code}
+                  language={monacoTargetLang}
+                  isDark={isDark}
+                  readOnly
+                  height="360px"
+                />
+              ) : (
+                <div className="flex flex-1 min-h-[360px] flex-col items-center justify-center p-8 text-center">
+                  <ShieldAlert className="h-6 w-6 text-slate-400 dark:text-slate-500 mb-3" aria-hidden="true" />
+                  <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                    {outcome?.blocked
+                      ? 'Traduction bloquée par sécurité'
+                      : 'En attente de traduction'}
+                  </p>
+                  <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    {outcome?.blocked
+                      ? 'Des constructions hors sous-ensemble Phase 1 ou des erreurs de syntaxe ont été détectées. Aucune approximation n’a été générée.'
+                      : 'Cliquez sur « Traduire » pour exécuter le pipeline Python ↔ IR ↔ TypeScript.'}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -245,25 +411,54 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
           )}
 
           {outcome && (
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  Réponse réelle de l’API
+                  {outcome.message}
                 </span>
-                <span className="font-mono text-amber-700 dark:text-amber-400">
+                <span className="font-mono text-slate-500 dark:text-slate-400">
                   statut : {outcome.status}
-                  {outcome.job_id ? ` · job ${outcome.job_id.slice(0, 8)}` : ''}
+                  {outcome.parser_backend ? ` · ${outcome.parser_backend}` : ''}
+                  {outcome.ai_used === false ? ' · IA : non' : ''}
                 </span>
               </div>
-              <p className="text-sm text-slate-700 dark:text-slate-300">{outcome.message}</p>
+
               {outcome.diagnostics.length > 0 && (
-                <ul className="space-y-1 pt-1 text-xs font-mono text-slate-500 dark:text-slate-400">
+                <ul className="space-y-1.5 border-t border-slate-100 dark:border-slate-800 pt-3 font-mono text-xs">
                   {outcome.diagnostics.map((d, idx) => (
-                    <li key={`${d.code}-${idx}`}>
-                      [{d.severity}] {d.code} — {d.message}
+                    <li
+                      key={`${d.code}-${idx}`}
+                      className={
+                        d.severity === 'error' || d.severity === 'fatal'
+                          ? 'text-red-700 dark:text-red-400'
+                          : d.severity === 'warning'
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-slate-600 dark:text-slate-400'
+                      }
+                    >
+                      [{d.severity}] {d.code}
+                      {d.location ? ` (L${d.location.start.line}:${d.location.start.column})` : ''} :{' '}
+                      {d.message}
                     </li>
                   ))}
                 </ul>
+              )}
+
+              {outcome.ir_module && (
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowIrJson((prev) => !prev)}
+                    className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    {showIrJson ? 'Masquer l’IR v0.2.0 générée' : 'Afficher l’IR v0.2.0 générée'}
+                  </button>
+                  {showIrJson && (
+                    <pre className="mt-2 max-h-64 overflow-auto rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 font-mono text-[11px] leading-5 text-slate-800 dark:text-slate-200">
+                      {JSON.stringify(outcome.ir_module, null, 2)}
+                    </pre>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -272,9 +467,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Modifiez le document IR JSON ci-dessous (ex. changez{' '}
-              <code className="font-mono">schema_version</code> ou dupliquez un identifiant) pour
-              tester la validation serveur réelle.
+              Les documents IR v0.1.0 sont automatiquement migrés vers v0.2.0 avant validation par le moteur Python.
             </p>
             <div className="flex items-center gap-2">
               <button
@@ -318,7 +511,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                   }`}
                 >
                   {irResult.valid
-                    ? 'Document IR v0.1.0 valide'
+                    ? `Document IR v${irResult.schema_version} valide`
                     : 'Document IR invalide'}
                 </span>
                 <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">

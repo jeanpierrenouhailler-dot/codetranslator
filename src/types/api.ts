@@ -12,6 +12,7 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 export interface HealthResponse {
   status: string;
   service: string;
+  engine_source_of_truth?: string;
   fastapi_reference?: string;
   engine_version: string;
   ir_schema_version: string;
@@ -39,6 +40,13 @@ export interface EngineCapabilities {
   supports_sandbox_execution: boolean;
   ai_required: boolean;
   registered_languages: number;
+  tree_sitter?: {
+    core_installed: boolean;
+    python_grammar_installed: boolean;
+    typescript_grammar_installed: boolean;
+    python_grammar_spec: string;
+    typescript_grammar_spec: string;
+  };
 }
 
 export interface LanguageAdapterInfo {
@@ -58,6 +66,10 @@ export interface LanguageAdapterInfo {
   external_dependencies: string[];
   limitations: string[];
   conformance_verified: boolean;
+  metadata?: {
+    parser_backend?: string;
+    tree_sitter_installed?: boolean;
+  };
 }
 
 export interface CompatibilityEntry {
@@ -86,17 +98,37 @@ export interface DiagnosticItem {
   severity: 'info' | 'warning' | 'error' | 'fatal';
   source: string;
   hint?: string;
+  location?: {
+    file_path: string;
+    start: { line: number; column: number };
+    end: { line: number; column: number };
+    language_id?: string;
+  };
+}
+
+export interface ValidationReportInfo {
+  status: string;
+  language_id: string;
+  message: string;
+  syntax_valid: boolean | null;
+  functional_valid: boolean | null;
+  diagnostics: DiagnosticItem[];
+  metadata?: { validator?: string };
 }
 
 export interface TranslationOutcome {
   job_id?: string;
-  status: 'unavailable' | 'not_implemented' | 'error' | 'experimental';
+  status: 'completed' | 'blocked' | 'unavailable' | 'not_implemented' | 'error' | 'experimental';
   source_language: string;
   target_language?: string;
   file_path: string;
   translated_code?: string | null;
-  ir_module?: unknown;
+  ir_module?: Record<string, unknown> | null;
+  validation?: ValidationReportInfo | null;
+  blocked?: boolean;
+  parser_backend?: string | null;
   ai_used?: boolean;
+  warnings?: string[];
   message: string;
   diagnostics: DiagnosticItem[];
 }

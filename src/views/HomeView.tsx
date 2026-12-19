@@ -37,15 +37,16 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     <div className="mx-auto max-w-5xl space-y-10">
       <section className="space-y-5 pt-2">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Phase 0 · Fondations architecturales · Licence MIT
+          Phase 1 · Moteur Python ↔ TypeScript (sous-ensemble déterministe) · Licence MIT
         </p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
-          CodeTranslator pose une base modulaire pour traduire du code entre langages.
+          CodeTranslator traduit désormais un sous-ensemble réel entre Python et TypeScript.
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
-          Cette version initiale livre le monorepo, le contrat d’API versionné, le schéma IR typé,
-          le registre de connecteurs, les politiques de sandbox et la persistance SQLite. Aucune
-          traduction factice ni validation simulée n’est affichée.
+          Les deux directions passent par une source de vérité Python unique (analyse AST, IR
+          versionnée v0.2.0, génération structurée et validation cible via{' '}
+          <code className="font-mono text-sm">ast.parse</code> et{' '}
+          <code className="font-mono text-sm">tsc --noEmit --strict</code>), sans IA.
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <button
@@ -91,7 +92,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
 
       <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
         <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-          Périmètre réel de la Phase 0
+          Périmètre réel de la Phase 1
         </h2>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -104,31 +105,31 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
               <tr>
+                <td className="py-2.5 pr-4 font-medium">Python ↔ TypeScript</td>
+                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  34 scénarios de référence validés (fonctions, primitifs, boucles, tableaux, exceptions simples).
+                </td>
+              </tr>
+              <tr>
                 <td className="py-2.5 pr-4 font-medium">API /api/v1 & SQLite</td>
                 <td className="py-2.5 pr-4 text-emerald-700 dark:text-emerald-400">Opérationnel</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                  Projets, historique, paramètres, santé et validation IR persistants.
+                  Passerelle unique vers le moteur Python (<code className="font-mono text-xs">engine.cli</code>).
                 </td>
               </tr>
               <tr>
-                <td className="py-2.5 pr-4 font-medium">Schéma IR v0.1.0</td>
+                <td className="py-2.5 pr-4 font-medium">Schéma IR v0.2.0</td>
                 <td className="py-2.5 pr-4 text-emerald-700 dark:text-emerald-400">Opérationnel</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                  Modèles Python typés, JSON Schema, sérialisation et validation.
+                  Évolution rétrocompatible avec migration automatique depuis v0.1.0.
                 </td>
               </tr>
               <tr>
-                <td className="py-2.5 pr-4 font-medium">Registre de connecteurs</td>
-                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Expérimental</td>
-                <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                  Un seul connecteur de démonstration enregistré (demo-exp).
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2.5 pr-4 font-medium">Traduction & Tree-sitter</td>
+                <td className="py-2.5 pr-4 font-medium">Projets multi-fichiers</td>
                 <td className="py-2.5 pr-4 text-slate-500 dark:text-slate-400">Non implémenté</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                  Prévu à partir de la Phase 1 après validation des contrats.
+                  Planifié en Phase 2 (classes, modules liés, graphe de dépendances).
                 </td>
               </tr>
               <tr>

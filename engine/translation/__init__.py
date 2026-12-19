@@ -10,7 +10,7 @@ from engine.diagnostics.models import Diagnostic
 
 @dataclass(frozen=True)
 class TranslationRequest:
-    """Request to analyze or preview translation between two languages."""
+    """Request to analyze or translate code between two languages."""
 
     source_language: str
     target_language: str
@@ -22,9 +22,9 @@ class TranslationRequest:
 
 @dataclass(frozen=True)
 class TranslationResult:
-    """Structured translation output preserving explicit unavailability in Phase 0."""
+    """Structured translation output carrying IR, diagnostics, and target validation."""
 
-    status: str  # unavailable | not_implemented | error | experimental
+    status: str  # completed | blocked | unavailable | not_implemented | error | experimental
     source_language: str
     target_language: str
     message: str
@@ -32,6 +32,10 @@ class TranslationResult:
     diagnostics: tuple[Diagnostic, ...] = ()
     ai_used: bool = False
     warnings: tuple[str, ...] = ()
+    blocked: bool = False
+    parser_backend: str | None = None
+    ir_module: dict[str, Any] | None = None
+    validation: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -43,4 +47,8 @@ class TranslationResult:
             "diagnostics": [d.to_dict() for d in self.diagnostics],
             "ai_used": self.ai_used,
             "warnings": list(self.warnings),
+            "blocked": self.blocked,
+            "parser_backend": self.parser_backend,
+            "ir_module": self.ir_module,
+            "validation": self.validation,
         }

@@ -83,7 +83,7 @@ class TestAdaptersEngineAISandbox(unittest.TestCase):
         engine = TranslationEngine(create_default_registry())
         caps = engine.get_capabilities()
         self.assertFalse(caps.ai_required)
-        self.assertFalse(caps.supports_translation_preview)
+        self.assertTrue(caps.supports_translation_preview)
 
         analysis = engine.analyze(AnalysisRequest(source_language="demo-exp", file_path="a.ctdemo", content=""))
         self.assertEqual(analysis.status, "unavailable")

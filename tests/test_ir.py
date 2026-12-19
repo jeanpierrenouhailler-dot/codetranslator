@@ -151,7 +151,7 @@ class TestIRSchemaAndValidation(unittest.TestCase):
     def test_rejects_invalid_json_and_missing_fields(self) -> None:
         with self.assertRaises(IRValidationError):
             deserialize_module("{not valid json")
-        bag = validate_module_dict({"schema_version": "0.1.0"})
+        bag = validate_module_dict({"schema_version": CURRENT_IR_VERSION})
         self.assertTrue(bag.has_errors)
         self.assertIn("IR_MISSING_FIELD", {d.code for d in bag.items})
 

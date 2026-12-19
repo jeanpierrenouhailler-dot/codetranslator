@@ -46,7 +46,7 @@ class CompatibilityMatrix:
 
 
 class LanguageRegistry:
-    """Thread-safe style registry allowing adapters to plug in without editing engine core."""
+    """Registry allowing adapters to plug in without editing engine core."""
 
     def __init__(self) -> None:
         self._adapters: dict[str, LanguageAdapter] = {}
@@ -97,13 +97,17 @@ class LanguageRegistry:
                     status = "conformant"
                     notes = "Paire validée par la suite de conformité."
                     passed = True
-                elif src.status == AdapterStatus.EXPERIMENTAL and dst.status == AdapterStatus.EXPERIMENTAL:
-                    status = "unavailable"
-                    notes = "Connecteur expérimental Phase 0 : traduction non prise en charge."
+                elif src.capabilities.to_ir and dst.capabilities.from_ir:
+                    status = "experimental"
+                    notes = (
+                        "Sous-ensemble Phase 1 opérationnel (fonctions, primitifs, expressions, "
+                        "conditions, boucles, tableaux, exceptions simples, imports math). "
+                        "Ne couvre pas tout le langage."
+                    )
                     passed = False
                 else:
                     status = "unavailable"
-                    notes = "Non implémenté en Phase 0 — aucun connecteur validé."
+                    notes = "Non implémenté — aucun connecteur de traduction opérationnel."
                     passed = False
                 entries.append(
                     CompatibilityEntry(
@@ -118,9 +122,13 @@ class LanguageRegistry:
 
 
 def create_default_registry() -> LanguageRegistry:
-    """Create a registry populated only with the Phase 0 experimental demo connector."""
+    """Create the default registry with Phase 1 Python & TypeScript adapters plus demo-exp."""
     from languages.experimental_demo.adapter import ExperimentalDemoAdapter
+    from languages.python.adapter import PythonAdapter
+    from languages.typescript.adapter import TypeScriptAdapter
 
     registry = LanguageRegistry()
+    registry.register(PythonAdapter())
+    registry.register(TypeScriptAdapter())
     registry.register(ExperimentalDemoAdapter())
     return registry
