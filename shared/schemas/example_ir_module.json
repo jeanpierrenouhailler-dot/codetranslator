@@ -1,0 +1,117 @@
+{
+  "schema_version": "0.1.0",
+  "id": "module_8f42ab91cd02ef10",
+  "name": "example_calculator",
+  "path": "src/example_calculator.py",
+  "provenance": {
+    "source_language": "demo-exp",
+    "adapter_id": "demo-exp",
+    "adapter_version": "0.1.0-exp",
+    "parser": "hand-authored-example",
+    "generated_at": "2026-12-19T00:00:00Z",
+    "ai_assisted": false,
+    "ai_provider_id": null,
+    "confidence": 1.0,
+    "notes": ["Exemple illustratif de sérialisation IR v0.1.0 pour tests et documentation."]
+  },
+  "dependencies": [
+    {
+      "id": "dep_math_stdlib",
+      "name": "math",
+      "version_constraint": null,
+      "scope": "stdlib",
+      "location": null
+    }
+  ],
+  "imports": [
+    {
+      "id": "imp_math_sqrt",
+      "source": "math",
+      "symbols": ["sqrt"],
+      "alias": null,
+      "is_relative": false,
+      "dependency_ref": "dep_math_stdlib",
+      "location": {
+        "file_path": "src/example_calculator.py",
+        "start": { "line": 1, "column": 1 },
+        "end": { "line": 1, "column": 22 },
+        "language_id": "demo-exp"
+      }
+    }
+  ],
+  "types": [
+    {
+      "id": "type_float64",
+      "name": "float64",
+      "kind": "primitive",
+      "type_args": [],
+      "nullable": false,
+      "location": null
+    }
+  ],
+  "constants": [
+    {
+      "id": "const_default_scale",
+      "name": "DEFAULT_SCALE",
+      "value": {
+        "id": "expr_lit_1",
+        "kind": "literal",
+        "raw": "1.0",
+        "value_type": null,
+        "operator": null,
+        "operands": [],
+        "target_ref": null,
+        "location": null
+      },
+      "type_ref": null,
+      "exported": true,
+      "location": null
+    }
+  ],
+  "variables": [],
+  "functions": [
+    {
+      "id": "fn_hypotenuse",
+      "name": "hypotenuse",
+      "parameters": [
+        { "id": "param_a", "name": "a", "type_ref": null, "default_value": null, "is_variadic": false, "location": null },
+        { "id": "param_b", "name": "b", "type_ref": null, "default_value": null, "is_variadic": false, "location": null }
+      ],
+      "return_type": null,
+      "body": [
+        {
+          "id": "stmt_ret_hyp",
+          "kind": "return",
+          "expression": null,
+          "return_stmt": {
+            "id": "ret_hyp",
+            "node_type": "return",
+            "value": {
+              "id": "expr_call_sqrt",
+              "kind": "call",
+              "raw": "sqrt(a*a + b*b)",
+              "value_type": null,
+              "operator": null,
+              "operands": [],
+              "target_ref": null,
+              "location": null
+            },
+            "location": null
+          },
+          "condition_stmt": null,
+          "loop_stmt": null,
+          "exception_stmt": null,
+          "variable_decl": null,
+          "text": null,
+          "location": null
+        }
+      ],
+      "is_async": false,
+      "exported": true,
+      "docstring": "Exemple IR illustratif d'une fonction pure.",
+      "location": null
+    }
+  ],
+  "classes": [],
+  "diagnostics": []
+}

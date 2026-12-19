@@ -1,0 +1,132 @@
+import { useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { ErrorState, LoadingState, NoticeBanner } from '../components/StatusView';
+import { fetchCapabilities, fetchHealth, fetchLanguages } from '../lib/api';
+import type { EngineCapabilities, HealthResponse, LanguageAdapterInfo } from '../types/api';
+
+export function EngineStatusView() {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [caps, setCaps] = useState<EngineCapabilities | null>(null);
+  const [languages, setLanguages] = useState<LanguageAdapterInfo[]>([]);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [h, c, l] = await Promise.all([
+        fetchHealth(),
+        fetchCapabilities(),
+        fetchLanguages(),
+      ]);
+      setHealth(h);
+      setCaps(c);
+      setLanguages(l.languages);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur de lecture du moteur.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  if (loading) return <LoadingState label="Interrogation de l’état du moteur..." />;
+  if (error || !health || !caps) {
+    return <ErrorState message={error ?? 'Impossible de lire l’état du moteur.'} onRetry={() => void load()} />;
+  }
+
+  const rows = [
+    ['Version du moteur', health.engine_version],
+    ['Version du schéma IR', health.ir_schema_version],
+    ['Phase active', caps.phase],
+    ['Service actif (aperçu)', health.service],
+    ['Référence FastAPI', health.fastapi_reference ?? 'backend/api/app.py'],
+    ['Persistance SQLite', health.persistence.ready ? 'Prête' : 'Indisponible'],
+    ['Dépendance IA requise', caps.ai_required ? 'Oui' : 'Non'],
+    ['IA activée', health.ai_enabled ? `Oui (${health.ai_provider})` : 'Non (désactivée)'],
+    ['Analyse syntaxique', caps.supports_syntax_analysis ? 'Oui' : 'Non (Phase 1+)'],
+    ['Analyse sémantique', caps.supports_semantic_analysis ? 'Oui' : 'Non (Phase 1+)'],
+    ['Prévisualisation traduction', caps.supports_translation_preview ? 'Oui' : 'Non (Phase 1+)'],
+    ['Traduction projet complet', caps.supports_full_project_translation ? 'Oui' : 'Non (Phase 2+)'],
+    ['Isolation Sandbox active', health.sandbox_isolation_available ? 'Oui' : 'Non (exécution interdite)'],
+    ['Appels réseau sortants', health.network_calls_allowed ? 'Autorisés' : 'Interdits par défaut'],
+  ];
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            État du moteur
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Capacités déclarées par <code className="font-mono">/api/v1/health</code> et{' '}
+            <code className="font-mono">/api/v1/translation/capabilities</code>.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          Actualiser
+        </button>
+      </div>
+
+      <NoticeBanner tone="info" title="Avertissement d’isolation sécurité">
+        Aucun backend d’isolation sandbox (conteneur, microVM ou WASM) n’est actif en Phase 0.
+        Le contrat <code className="font-mono">UnimplementedSandboxRunner</code> refuse toute
+        exécution directe de code importé.
+      </NoticeBanner>
+
+      <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <th className="px-4 py-3">Propriété</th>
+              <th className="px-4 py-3">Valeur réelle</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {rows.map(([label, value]) => (
+              <tr key={label}>
+                <td className="px-4 py-2.5 text-slate-600 dark:text-slate-400">{label}</td>
+                <td className="px-4 py-2.5 font-mono text-xs text-slate-900 dark:text-slate-100">
+                  {value}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          Limitations déclarées des connecteurs
+        </h2>
+        {languages.map((lang) => (
+          <div key={lang.language_id} className="space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-medium text-slate-900 dark:text-slate-100">
+                {lang.display_name}
+              </span>
+              <span className="font-mono text-xs text-amber-700 dark:text-amber-400">
+                {lang.status} · conformité : {lang.conformance_verified ? 'oui' : 'non'}
+              </span>
+            </div>
+            <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600 dark:text-slate-400">
+              {lang.limitations.map((lim) => (
+                <li key={lim}>{lim}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}

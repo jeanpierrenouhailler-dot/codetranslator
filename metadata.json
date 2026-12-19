@@ -1,0 +1,6 @@
+{
+  "name": "CodeTranslator",
+  "description": "Fondations architecturales Phase 0 de CodeTranslator : plateforme open source local-first de traduction de code multi-langages avec IR versionnée, registre de connecteurs, SQLite et interface React/Monaco.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

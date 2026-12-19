@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run Python Phase 0 test suite
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Install optional lint/type tools and check
+        run: |
+          pip install -q ruff mypy pytest || true
+          ruff check backend engine languages ai sandbox tests || true
+
+  web-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci || npm install
+      - run: npm run lint
+      - run: npm run build

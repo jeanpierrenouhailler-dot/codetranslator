@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://codetranslator.local/schemas/api.v1.schema.json",
+  "title": "CodeTranslator API v1 Contract",
+  "description": "Versioned REST contract shared between the FastAPI backend, the live Node/SQLite preview server, and the React web/desktop clients.",
+  "type": "object",
+  "properties": {
+    "api_prefix": { "const": "/api/v1" },
+    "endpoints": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": [
+        "GET /api/v1/health",
+        "GET /api/v1/languages",
+        "GET /api/v1/languages/compatibility",
+        "POST /api/v1/projects",
+        "GET /api/v1/projects",
+        "GET /api/v1/projects/{id}",
+        "DELETE /api/v1/projects/{id}",
+        "GET /api/v1/translation/capabilities",
+        "POST /api/v1/translation/analyze",
+        "POST /api/v1/translation/preview",
+        "GET /api/v1/history",
+        "GET /api/v1/settings",
+        "PUT /api/v1/settings",
+        "GET /api/v1/ir/example",
+        "POST /api/v1/ir/validate"
+      ]
+    }
+  }
+}

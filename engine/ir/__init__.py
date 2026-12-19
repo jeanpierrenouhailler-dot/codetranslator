@@ -1,0 +1,58 @@
+"""Versioned Intermediate Representation (IR) package for CodeTranslator."""
+
+from .schema import (
+    CURRENT_IR_VERSION,
+    IRClass,
+    IRCondition,
+    IRConstant,
+    IRDependency,
+    IRException,
+    IRExpression,
+    IRFunction,
+    IRImport,
+    IRLoop,
+    IRMethod,
+    IRModule,
+    IRParameter,
+    IRReturn,
+    IRStatement,
+    IRType,
+    IRVariable,
+    ProvenanceMetadata,
+    generate_stable_id,
+)
+from .serialization import (
+    deserialize_module,
+    migrate_ir_dict,
+    register_migration,
+    serialize_module,
+)
+from .validation import validate_module, validate_module_dict
+
+__all__ = [
+    "CURRENT_IR_VERSION",
+    "IRModule",
+    "IRImport",
+    "IRFunction",
+    "IRParameter",
+    "IRVariable",
+    "IRConstant",
+    "IRType",
+    "IRClass",
+    "IRMethod",
+    "IRExpression",
+    "IRStatement",
+    "IRReturn",
+    "IRCondition",
+    "IRLoop",
+    "IRException",
+    "IRDependency",
+    "ProvenanceMetadata",
+    "generate_stable_id",
+    "serialize_module",
+    "deserialize_module",
+    "migrate_ir_dict",
+    "register_migration",
+    "validate_module",
+    "validate_module_dict",
+]

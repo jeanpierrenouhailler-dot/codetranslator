@@ -1,0 +1,126 @@
+"""Language connector registry and source-to-target compatibility matrix."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from engine.diagnostics.errors import AdapterNotFoundError
+
+from .base import AdapterDescriptor, AdapterStatus, LanguageAdapter
+
+
+@dataclass(frozen=True)
+class CompatibilityEntry:
+    """Explicit compatibility status for a directed (source -> target) pair."""
+
+    source: str
+    target: str
+    status: str  # unavailable | experimental | conformant
+    conformance_tests_passed: bool
+    notes: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "source": self.source,
+            "target": self.target,
+            "status": self.status,
+            "conformance_tests_passed": self.conformance_tests_passed,
+            "notes": self.notes,
+        }
+
+
+class CompatibilityMatrix:
+    """Directed compatibility matrix between registered source and target adapters."""
+
+    def __init__(self, entries: list[CompatibilityEntry]) -> None:
+        self._entries = {
+            (entry.source, entry.target): entry for entry in entries
+        }
+
+    def get_entry(self, source: str, target: str) -> CompatibilityEntry | None:
+        return self._entries.get((source, target))
+
+    def to_list(self) -> list[dict[str, Any]]:
+        return [entry.to_dict() for entry in self._entries.values()]
+
+
+class LanguageRegistry:
+    """Thread-safe style registry allowing adapters to plug in without editing engine core."""
+
+    def __init__(self) -> None:
+        self._adapters: dict[str, LanguageAdapter] = {}
+
+    def register(self, adapter: LanguageAdapter) -> None:
+        """Register an adapter, enforcing honest conformance status."""
+        if adapter.status == AdapterStatus.CONFORMANT and not adapter.conformance_verified:
+            raise ValueError(
+                f"Adapter '{adapter.language_id}' cannot be declared 'conformant' "
+                "without passing conformance tests."
+            )
+        self._adapters[adapter.language_id] = adapter
+
+    def get(self, language_id: str) -> LanguageAdapter:
+        adapter = self._adapters.get(language_id)
+        if adapter is None:
+            raise AdapterNotFoundError(language_id)
+        return adapter
+
+    def get_or_none(self, language_id: str) -> LanguageAdapter | None:
+        return self._adapters.get(language_id)
+
+    def list_adapters(self) -> list[AdapterDescriptor]:
+        return [adapter.describe() for adapter in self._adapters.values()]
+
+    def detect_language(self, file_path: str, content: str) -> tuple[str | None, float]:
+        best_id: str | None = None
+        best_score = 0.0
+        for adapter in self._adapters.values():
+            if not adapter.capabilities.detection:
+                continue
+            score = adapter.detect(file_path, content)
+            if score > best_score:
+                best_score = score
+                best_id = adapter.language_id
+        return best_id, best_score
+
+    def compatibility_matrix(self) -> CompatibilityMatrix:
+        entries: list[CompatibilityEntry] = []
+        ids = list(self._adapters.keys())
+        for src_id in ids:
+            src = self._adapters[src_id]
+            for dst_id in ids:
+                if src_id == dst_id:
+                    continue
+                dst = self._adapters[dst_id]
+                if src.conformance_verified and dst.conformance_verified and src.capabilities.to_ir and dst.capabilities.from_ir:
+                    status = "conformant"
+                    notes = "Paire validée par la suite de conformité."
+                    passed = True
+                elif src.status == AdapterStatus.EXPERIMENTAL and dst.status == AdapterStatus.EXPERIMENTAL:
+                    status = "unavailable"
+                    notes = "Connecteur expérimental Phase 0 : traduction non prise en charge."
+                    passed = False
+                else:
+                    status = "unavailable"
+                    notes = "Non implémenté en Phase 0 — aucun connecteur validé."
+                    passed = False
+                entries.append(
+                    CompatibilityEntry(
+                        source=src_id,
+                        target=dst_id,
+                        status=status,
+                        conformance_tests_passed=passed,
+                        notes=notes,
+                    )
+                )
+        return CompatibilityMatrix(entries)
+
+
+def create_default_registry() -> LanguageRegistry:
+    """Create a registry populated only with the Phase 0 experimental demo connector."""
+    from languages.experimental_demo.adapter import ExperimentalDemoAdapter
+
+    registry = LanguageRegistry()
+    registry.register(ExperimentalDemoAdapter())
+    return registry

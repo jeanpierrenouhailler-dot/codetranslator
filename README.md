@@ -1,11 +1,42 @@
-<div align="center">
+# CodeTranslator — Phase 0 (Fondations architecturales)
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Plateforme open source local-first destinée à traduire du code informatique d'un langage de programmation vers un autre.
 
-  <h1>Built with AI Studio</h2>
+> **Statut Phase 0** : cette version livre l'architecture, les contrats, le schéma IR v0.1.0, la persistance SQLite, le squelette Tauri 2, l'API `/api/v1` et l'interface React/Monaco. **Aucun traducteur complet n'est encore implémenté.**
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Architecture du monorepo
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+- `src/` (et `apps/web/README.md`) : Interface React + TypeScript + Tailwind v4 + Monaco Editor.
+- `apps/desktop/` : Squelette Tauri 2 avec permissions minimales.
+- `server.ts` : Serveur Express + `node:sqlite` implémentant `/api/v1` en direct pour l'aperçu local.
+- `backend/` : Architecture Python FastAPI + SQLite (`api`, `application`, `projects`, `persistence`).
+- `engine/` : Cœur modulaire Python sans dépendance frontend ni IA (`core`, `ir`, `analysis`, `translation`, `validation`, `diagnostics`).
+- `languages/` : Contrat `LanguageAdapter`, registre, matrice de compatibilité et connecteur expérimental `demo-exp`.
+- `ai/` : Interfaces de fournisseurs IA optionnels (désactivés par défaut).
+- `sandbox/` : Contrats d'exécution isolée et politiques de sécurité (refus réseau et exécution directe interdite).
+- `shared/schemas/` : Schémas JSON Schema versionnés et exemple IR v0.1.0.
+- `tests/` : Tests unitaires, sécurité, IR, connecteurs et persistance SQLite.
+- `docs/` : Documentation d'architecture, feuille de route et ADR.
 
-</div>
+## Commandes principales
+
+```bash
+# Serveur de développement Web + API SQLite (port 3000)
+npm run dev
+
+# Vérification TypeScript
+npm run lint
+
+# Build frontend
+npm run build
+
+# Tests automatisés Python (Phase 0)
+npm run test:python
+
+# API FastAPI (si FastAPI et Uvicorn sont installés)
+uvicorn backend.api.main:app --reload --port 8000
+```
+
+## Licence
+
+MIT — voir `LICENSE`.

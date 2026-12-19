@@ -1,0 +1,147 @@
+import { ArrowRight, Code2, Cpu, Database, Shield } from 'lucide-react';
+import type { NavSection } from '../types/api';
+
+interface HomeViewProps {
+  onNavigate: (section: NavSection) => void;
+}
+
+const PRINCIPLES = [
+  {
+    icon: Database,
+    title: 'Local-first & SQLite',
+    description:
+      'Les projets, paramètres et historiques sont stockés localement dans SQLite sans cloud obligatoire ni transfert automatique.',
+  },
+  {
+    icon: Code2,
+    title: 'IR versionnée typée',
+    description:
+      'Représentation intermédiaire v0.1.0 structurée couvrant 17 types de nœuds, identifiants stables, provenance et validation.',
+  },
+  {
+    icon: Cpu,
+    title: 'IA hybride facultative',
+    description:
+      'Le moteur central fonctionne sans IA. Aucun appel vers un fournisseur distant n’est effectué sans confirmation explicite.',
+  },
+  {
+    icon: Shield,
+    title: 'Sécurité par défaut',
+    description:
+      'Aucun code importé n’est exécuté directement dans le processus backend. Les chemins de fichiers sont strictement confinés.',
+  },
+];
+
+export function HomeView({ onNavigate }: HomeViewProps) {
+  return (
+    <div className="mx-auto max-w-5xl space-y-10">
+      <section className="space-y-5 pt-2">
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          Phase 0 · Fondations architecturales · Licence MIT
+        </p>
+        <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
+          CodeTranslator pose une base modulaire pour traduire du code entre langages.
+        </h1>
+        <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
+          Cette version initiale livre le monorepo, le contrat d’API versionné, le schéma IR typé,
+          le registre de connecteurs, les politiques de sandbox et la persistance SQLite. Aucune
+          traduction factice ni validation simulée n’est affichée.
+        </p>
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => onNavigate('translate')}
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 transition-colors whitespace-nowrap shrink-0"
+          >
+            Ouvrir l’espace de traduction
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('engine')}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+          >
+            Consulter l’état du moteur
+          </button>
+        </div>
+      </section>
+
+      <section
+        aria-label="Principes architecturaux"
+        className="grid gap-4 sm:grid-cols-2 border-t border-slate-200 dark:border-slate-800 pt-8"
+      >
+        {PRINCIPLES.map((item) => {
+          const Icon = item.icon;
+          return (
+            <article
+              key={item.title}
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-2"
+            >
+              <div className="flex items-center gap-2.5 text-slate-900 dark:text-slate-100">
+                <Icon className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
+                <h2 className="text-sm font-semibold">{item.title}</h2>
+              </div>
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {item.description}
+              </p>
+            </article>
+          );
+        })}
+      </section>
+
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+          Périmètre réel de la Phase 0
+        </h2>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <th className="py-2.5 pr-4">Composant</th>
+                <th className="py-2.5 pr-4">État réel</th>
+                <th className="py-2.5">Note</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">API /api/v1 & SQLite</td>
+                <td className="py-2.5 pr-4 text-emerald-700 dark:text-emerald-400">Opérationnel</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Projets, historique, paramètres, santé et validation IR persistants.
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">Schéma IR v0.1.0</td>
+                <td className="py-2.5 pr-4 text-emerald-700 dark:text-emerald-400">Opérationnel</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Modèles Python typés, JSON Schema, sérialisation et validation.
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">Registre de connecteurs</td>
+                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Expérimental</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Un seul connecteur de démonstration enregistré (demo-exp).
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">Traduction & Tree-sitter</td>
+                <td className="py-2.5 pr-4 text-slate-500 dark:text-slate-400">Non implémenté</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Prévu à partir de la Phase 1 après validation des contrats.
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">Isolation Sandbox</td>
+                <td className="py-2.5 pr-4 text-slate-500 dark:text-slate-400">Contrat uniquement</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Exécution directe refusée par défaut dans le processus serveur.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
