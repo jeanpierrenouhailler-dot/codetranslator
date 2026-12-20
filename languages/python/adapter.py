@@ -1,4 +1,4 @@
-"""Python LanguageAdapter implementation for Phase 1."""
+"""Python LanguageAdapter: the subset described by the conformance catalogue."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from .validator import validate_python_syntax
 
 
 class PythonAdapter(LanguageAdapter):
-    """Real Phase 1 Python adapter covering the documented common subset."""
+    """Python adapter covering the subset of the conformance catalogue."""
 
     @property
     def language_id(self) -> str:
@@ -24,11 +24,11 @@ class PythonAdapter(LanguageAdapter):
 
     @property
     def display_name(self) -> str:
-        return "Python (sous-ensemble Phase 1)"
+        return "Python (sous-ensemble)"
 
     @property
     def version(self) -> str:
-        return "0.2.0-phase1"
+        return "0.3.0"
 
     @property
     def status(self) -> AdapterStatus:
@@ -56,9 +56,10 @@ class PythonAdapter(LanguageAdapter):
     @property
     def limitations(self) -> tuple[str, ...]:
         return (
-            "Classes, décorateurs, async/await, générateurs, lambdas et compréhensions non pris en charge en Phase 1.",
-            "Seuls les imports stdlib avec équivalence prouvée (math) sont convertis automatiquement.",
-            "La validation vérifie la syntaxe via ast.parse sans exécuter de code utilisateur non fiable.",
+            "Classes, héritage, décorateurs, async, générateurs, lambdas, compréhensions, dictionnaires, tuples et ensembles : refusés.",
+            "Seul le module math a des équivalences démontrées (sqrt, floor, ceil) ; les autres imports externes sont refusés.",
+            "L'état de chaque construction, dans chaque sens, vient de la suite de conformité : voir la matrice de compatibilité.",
+            "La validation de la cible Python vérifie la syntaxe (ast.parse) et les imports internes, pas les types.",
         )
 
     @property
@@ -99,7 +100,7 @@ class PythonAdapter(LanguageAdapter):
             status="completed",
             source_language=self.language_id,
             file_path=module.path,
-            message="Validation structurelle IR effectuée (pas d'analyse sémantique inter-modules en Phase 1).",
+            message="Validation structurelle IR effectuée (les règles d'équivalence s'appliquent pendant la génération).",
             ir_module=module,
         )
 

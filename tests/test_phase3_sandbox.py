@@ -280,12 +280,16 @@ class AttackTests(unittest.TestCase):
             seen.append(bool(marked(marker)))
             return seen[-1] and time.monotonic() - started > 0.5
 
-        result = RUNNER.execute(ExecutionRequest("python", str(self.work), "attack.py", RUN, (marker,)), cancel)
+        units: list[str] = []
+        kill = BubblewrapRunner.kill
+        with mock.patch.object(BubblewrapRunner, "kill", lambda _self, unit: (units.append(unit), kill(unit))):
+            result = RUNNER.execute(ExecutionRequest("python", str(self.work), "attack.py", RUN, (marker,)), cancel)
         self.assertEqual(result.status, "cancelled")
         self.assertTrue(any(seen), "the guest was really running")
         time.sleep(0.2)
         self.assertEqual(marked(marker), [])
-        self.assertEqual(scopes(), "")
+        self.assertEqual(len(units), 1)
+        self.assertNotIn(units[0], scopes())  # only this run: others may be active on the machine
 
     def test_guest_dies_if_the_application_is_killed(self) -> None:
         marker = f"ct-orphan-{os.getpid()}"

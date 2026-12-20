@@ -1,16 +1,19 @@
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
+import { accessGuard, developmentFiles, isLocalRequest, readAccessConfig } from './server/access.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
+const ACCESS = readAccessConfig(process.env);
 const DATA_DIR = path.resolve(__dirname, 'data');
 const WORKSPACE_ROOT = path.resolve(process.env.CODETRANSLATOR_WORKSPACE || path.join(DATA_DIR, 'workspaces'));
 // Folders from which local projects may be imported; the home directory by default.
@@ -119,8 +122,10 @@ function callPythonEngine(
       }
     });
     child.stderr.on('data', (chunk: string) => {
-      stderr += chunk;
+      if (stderr.length < 20_000) stderr += chunk;
     });
+    // An engine that stops before reading its input must not stop the server with it.
+    child.stdin.on('error', () => undefined);
 
     child.on('error', (err) => {
       clearTimeout(timeout);
@@ -343,13 +348,16 @@ function readSettings(): Record<string, unknown> {
 // ---------------------------------------------------------------------------
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '1mb' }));
 
 app.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   next();
 });
+// Before anything reads the request body.
+app.use(accessGuard(ACCESS.token));
+app.use(express.json({ limit: '1mb' }));
 
 const api = express.Router();
 
@@ -532,14 +540,6 @@ function callProject(action: string, id: string, payload: Record<string, unknown
     { ...payload, project_id: id, workspace_root: WORKSPACE_ROOT, allowed_roots: IMPORT_ROOTS },
     action === 'project_translate' ? { ...PROJECT_LIMITS, timeoutMs: 15 * 60_000 } : PROJECT_LIMITS
   );
-}
-
-/** The server may listen on every interface: folders of this machine stay reserved to its own user. */
-function isLocalRequest(req: Request): boolean {
-  const address = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
-  const local = address === '::1' || address.startsWith('127.');
-  // The Host check stops a web page from reaching this API through DNS rebinding.
-  return local && ['localhost', '127.0.0.1', '[::1]'].includes(req.hostname) && !req.headers['x-forwarded-for'];
 }
 
 function refuseRemote(res: Response): void {
@@ -1216,11 +1216,17 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     res.status(413).json({ error: 'Contenu trop volumineux.', code: 'PROJECT_TOO_LARGE' });
     return;
   }
+  const status = (err as { status?: number }).status;
+  if (status !== undefined && status >= 400 && status < 500) {
+    res.status(status).json({ error: 'Requête mal formée.', code: 'BAD_REQUEST' });
+    return;
+  }
   console.error('Unhandled server error:', err.message);
   res.status(500).json({ error: 'Erreur interne du serveur local.' });
 });
 
 async function start(): Promise<void> {
+  const server = http.createServer(app);
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
@@ -1234,14 +1240,30 @@ async function start(): Promise<void> {
         middlewareMode: true,
         // Imported projects contain tsconfig.json files: watching them would reload the page.
         watch: process.env.DISABLE_HMR === 'true' ? null : { ignored: [`${WORKSPACE_ROOT}/**`] },
+        // Reloading shares this server: on its own port, Vite would listen on every interface.
+        ...(process.env.DISABLE_HMR === 'true' ? { ws: false as const } : { hmr: { server } }),
+        fs: { allow: [path.join(__dirname, 'src'), path.join(__dirname, 'node_modules'), path.join(__dirname, 'index.html')] },
       },
       appType: 'spa',
     });
-    app.use(vite.middlewares);
+    app.use(developmentFiles, vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CodeTranslator Phase 4 gateway listening on http://0.0.0.0:${PORT}`);
+  server.listen(PORT, ACCESS.host, () => {
+    console.log(`CodeTranslator : http://localhost:${PORT}`);
+    if (ACCESS.token !== null) {
+      console.warn(
+        [
+          `ATTENTION : le serveur est joignable depuis le réseau (CODETRANSLATOR_HOST=${ACCESS.host}).`,
+          'Le trafic n’est pas chiffré. Qui possède le lien ci-dessous lit et modifie vos projets :',
+          `  http://<adresse de cette machine>:${PORT}/?token=${ACCESS.token}`,
+        ].join('\n')
+      );
+    }
+  });
+  server.on('error', (err) => {
+    console.error(`Impossible d’écouter sur ${ACCESS.host}:${PORT} :`, err.message);
+    process.exit(1);
   });
 }
 

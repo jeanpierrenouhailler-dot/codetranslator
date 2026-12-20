@@ -6,13 +6,14 @@ import ast
 import hashlib
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from engine.analysis.outline import ModuleOutline
 from engine.core import ENGINE_VERSION
 from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
 from languages.python.outline import outline_python
-from languages.typescript.validator import validate_typescript_project
+from languages.typescript.validator import ProjectCheck, validate_typescript_project
 
 from .graph import ModuleResolver, is_test_file
 from .model import ProjectModel, is_blocking
@@ -163,7 +164,8 @@ def translate_project(
     modules = {targets[p]: codes[p] or _empty(model.target_language) for p in targets}
     ready = set(targets) - incomplete
     generated, launches = scaffold(model, ready, taken | set(modules), name)
-    status, message, found = _validate(model, {**modules, **generated}, {targets[p] for p in incomplete})
+    check = _validate(model, {**modules, **generated}, {targets[p] for p in incomplete})
+    status, message, found = check.status, check.message, check.diagnostics
 
     owners = {t: p for p, t in targets.items()}
     invalid: set[str] = set()
@@ -252,6 +254,7 @@ def translate_project(
         "reused": reused,
         "validation": {
             "status": status, "message": message, "syntax_valid": {"passed": True, "failed": False}.get(status),
+            "isolation": check.isolation,
             "functional_valid": None,
             "functional_note": "Équivalence fonctionnelle non prouvée : la traduction n'exécute aucun code.",
         },
@@ -264,9 +267,10 @@ def _empty(language: str) -> str:
 
 def _validate(
     model: ProjectModel, files: dict[str, str], incomplete: set[str]
-) -> tuple[str, str, dict[str, list[Diagnostic]]]:
+) -> ProjectCheck:
     if model.target_language == "typescript":
-        status, message, found = validate_typescript_project(files)
+        check = validate_typescript_project(files)
+        found = dict(check.diagnostics)
         expected = 0
         for target in incomplete & set(found):
             kept = []
@@ -277,13 +281,13 @@ def _validate(
                     kept.append(item)
             found[target] = kept
         found = {k: v for k, v in found.items() if v}
-        if status == "failed" and not found and expected:
-            return "passed", f"Types valides, hormis {expected} import(s) vers des modules bloqués.", {}
-        return status, message, found
+        if check.status == "failed" and not found and expected:
+            return ProjectCheck("passed", f"Types valides, hormis {expected} import(s) vers des modules bloqués.", {}, check.isolation)
+        return replace(check, diagnostics=found)
     return _validate_python(files, incomplete)
 
 
-def _validate_python(files: dict[str, str], incomplete: set[str]) -> tuple[str, str, dict[str, list[Diagnostic]]]:
+def _validate_python(files: dict[str, str], incomplete: set[str]) -> ProjectCheck:
     """Check syntax, then that each internal import names an existing symbol."""
     sources = {p: t for p, t in files.items() if p.endswith(".py")}
     found: dict[str, list[Diagnostic]] = {}
@@ -314,5 +318,5 @@ def _validate_python(files: dict[str, str], incomplete: set[str]) -> tuple[str, 
                     if outlines[res.path].symbol(name) is None and resolver.submodule(res.path, name) is None:
                         problem(path, f"Ligne {imp.line} : '{name}' absent de '{imp.display}'.")
     if found:
-        return "failed", f"{sum(map(len, found.values()))} erreur(s) de syntaxe ou d'import.", found
-    return "passed", "Syntaxe et imports internes vérifiés (aucune exécution, types non vérifiés).", {}
+        return ProjectCheck("failed", f"{sum(map(len, found.values()))} erreur(s) de syntaxe ou d'import.", found)
+    return ProjectCheck("passed", "Syntaxe et imports internes vérifiés (aucune exécution, types non vérifiés).", {})

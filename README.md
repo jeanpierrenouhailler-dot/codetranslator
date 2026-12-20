@@ -2,7 +2,7 @@
 
 Plateforme open source local-first destinée à traduire du code informatique d'un langage de programmation vers un autre.
 
-> **Statut Phase 4** : CodeTranslator traduit un sous-ensemble de Python et de TypeScript, dans les deux sens, pour un fichier ou un projet complet. Ce qu'il ne sait pas traduire est bloqué et expliqué. **Un projet exporté n'est pas prouvé équivalent : testez-le.** Sous Linux x86-64, l'onglet **Validation** exécute la source et la cible dans une sandbox et signale leurs différences ; ailleurs, l'exécution est refusée.
+> **Statut Phase 4.1** : CodeTranslator traduit un sous-ensemble de Python et de TypeScript, dans les deux sens, pour un fichier ou un projet complet. Ce sous-ensemble est défini par une [suite de conformité](docs/audit/phase-4.1-conformance.md) de 245 cas, exécutée en sandbox ; « État du moteur » montre l'état de chaque construction. Aucun des deux langages n'est pris en charge dans son ensemble. Ce qu'il ne sait pas traduire est bloqué et expliqué. **Un projet exporté n'est pas prouvé équivalent : testez-le.** Sous Linux x86-64, l'onglet **Validation** exécute la source et la cible dans une sandbox et signale leurs différences ; ailleurs, l'exécution est refusée.
 
 Une **assistance IA** facultative, désactivée par défaut, peut proposer du code pour les éléments bloqués, avec un modèle local Ollama. Chaque proposition est vérifiée, puis vous l'acceptez ou la refusez. Voir [l'assistance IA](docs/architecture/ai.md).
 
@@ -26,10 +26,10 @@ Pour migrer un projet, ouvrez l'espace **Projets**. Voir [la migration de projet
 ## Commandes principales
 
 ```bash
-# Dépendances (--legacy-peer-deps contourne un conflit de versions entre paquets)
-npm install --legacy-peer-deps
+# Dépendances, aux versions exactes de package-lock.json (Node >= 22.18, voir .nvmrc)
+npm ci
 
-# Serveur de développement Web + API SQLite (port 3000)
+# Serveur de développement Web + API SQLite : http://localhost:3000, accessible depuis cette machine seulement
 npm run dev
 
 # Vérification TypeScript
@@ -41,9 +41,37 @@ npm run build
 # Tests automatisés Python (nécessitent les dépendances npm et Node.js >= 22.18)
 npm run test:python
 
+# Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
+npm run test:server
+
+# Suite de conformité Python <-> TypeScript (sandbox requise) ; --write enregistre les résultats de la matrice
+python3 -m engine.conformance.suite
+
+# Mesures de performance
+python3 scripts/benchmark_engine.py
+
 # API FastAPI (si FastAPI et Uvicorn sont installés)
 uvicorn backend.api.main:app --reload --port 8000
 ```
+
+## Accès au serveur
+
+Le serveur écoute sur `127.0.0.1` : il n'est accessible que depuis cette machine, et refuse les autres sites (en-têtes
+`Host` et `Origin`).
+
+| Variable | Effet |
+| --- | --- |
+| `CODETRANSLATOR_HOST` | Adresse d'écoute. Une adresse non locale (`0.0.0.0`, adresse du réseau) exige un jeton. |
+| `CODETRANSLATOR_ACCESS_TOKEN` | Jeton d'accès (24 à 200 caractères `A-Z a-z 0-9 . _ ~ -`). Sans lui, un jeton aléatoire est affiché au démarrage. |
+| `CODETRANSLATOR_REQUIRE_SANDBOX=1` | Sans sandbox, ne lance pas `tsc` sur la machine : la compilation reste « non vérifiée ». |
+
+Même avec le jeton, l'import d'un dossier local et l'exécution restent réservés à la machine elle-même. Voir
+[SECURITY.md](SECURITY.md) et [l'audit de sécurité](docs/audit/phase-4.1-security.md).
+
+## Audit de la Phase 4.1
+
+[Audit](docs/audit/phase-4.1-audit.md) · [conformité](docs/audit/phase-4.1-conformance.md) ·
+[sécurité](docs/audit/phase-4.1-security.md) · [performances](docs/audit/phase-4.1-performance.md)
 
 ## Licence
 

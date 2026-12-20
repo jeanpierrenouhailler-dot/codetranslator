@@ -29,6 +29,13 @@ Une politique par langage et par étape (`sandbox/policy.py`) : `python-check`, 
 
 L'application web et l'application de bureau passent par le même moteur local, donc par la même sandbox. Choix des technologies : [ADR-004](../decisions/ADR-004-sandbox-bubblewrap.md).
 
+## Vérification de types pendant la traduction
+
+`languages/typescript/validator.py` lance `tsc --noEmit` dans la sandbox (politique `typescript-check`). Sans sandbox, il le
+lance sur la machine avec le compilateur du dépôt, un environnement réduit et des limites, et le résultat porte
+`isolation: "none"`. Avec `CODETRANSLATOR_REQUIRE_SANDBOX=1`, il ne le lance pas. Voir
+[l'audit de sécurité de la Phase 4.1](../audit/phase-4.1-security.md).
+
 ## Validation
 
 La source et la cible reçoivent les mêmes entrées : valeurs limites choisies d'après les types, plus les appels de l'utilisateur. Chaque exécution est faite deux fois ; un résultat variable n'est pas comparé.

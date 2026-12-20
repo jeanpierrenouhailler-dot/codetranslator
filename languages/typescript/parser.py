@@ -345,6 +345,18 @@ class _TSParser:
         while self.match("OP", ";"):
             pass
 
+    def end_statement(self) -> None:
+        """A statement ends with ';', before '}', at the end of the file, or at a line break (ASI).
+
+        Without this rule `x = a as number` would read as three statements.
+        """
+        previous = self.tokens[self.pos - 1] if self.pos else None
+        nxt = self.peek()
+        if nxt.value == ";" and nxt.kind == "OP":
+            self.skip_semi()
+        elif not (nxt.kind == "EOF" or nxt.kind == "OP" and nxt.value == "}" or previous is not None and nxt.line > previous.line):
+            raise _ParseFailure(f"Fin d'instruction attendue avant '{nxt.value}'.", nxt.line, nxt.col)
+
     def parse_type(self) -> IRType:
         tok = self.peek()
         if tok.kind == "IDENT" and tok.value == "Array" and self.peek(1).value == "<":
@@ -428,7 +440,7 @@ class _TSParser:
                     t_ref = self.parse_type()
                 self.expect("OP", "=")
                 init_expr = self.parse_expr()
-                self.skip_semi()
+                self.end_statement()
                 if decl_kw.value == "const":
                     constants.append(
                         IRConstant(
@@ -510,7 +522,7 @@ class _TSParser:
             bindings.append(IRImportBinding(name="default", local_name=symbols[0]))
             self.expect("KW", "from")
         src_tok = self.expect("STRING")
-        self.skip_semi()
+        self.end_statement()
         dep_id = self.next_id("dep")
         if src_tok.value not in PROVEN_TS_IMPORTS:
             self.diag(
@@ -602,7 +614,7 @@ class _TSParser:
             init_expr: IRExpression | None = None
             if self.match("OP", "="):
                 init_expr = self.parse_expr()
-            self.skip_semi()
+            self.end_statement()
             return IRStatement(
                 id=self.next_id("stmt"),
                 kind="declaration",
@@ -629,7 +641,7 @@ class _TSParser:
                     location=self.loc(ret_tok),
                 )
             val = self.parse_expr()
-            self.skip_semi()
+            self.end_statement()
             return IRStatement(
                 id=self.next_id("stmt"),
                 kind="return",
@@ -672,7 +684,7 @@ class _TSParser:
                 self.expect("OP", "(")
                 msg_expr = self.parse_expr() if self.peek().value != ")" else None
                 self.expect("OP", ")")
-                self.skip_semi()
+                self.end_statement()
                 return IRStatement(
                     id=self.next_id("stmt"),
                     kind="exception",
@@ -686,7 +698,7 @@ class _TSParser:
                     location=self.loc(t_tok),
                 )
             msg_expr = self.parse_expr()
-            self.skip_semi()
+            self.end_statement()
             return IRStatement(
                 id=self.next_id("stmt"),
                 kind="exception",
@@ -701,19 +713,19 @@ class _TSParser:
 
         if tok.kind == "KW" and tok.value == "break":
             self.advance()
-            self.skip_semi()
+            self.end_statement()
             return IRStatement(id=self.next_id("stmt"), kind="break", location=self.loc(tok))
 
         if tok.kind == "KW" and tok.value == "continue":
             self.advance()
-            self.skip_semi()
+            self.end_statement()
             return IRStatement(id=self.next_id("stmt"), kind="continue", location=self.loc(tok))
 
         expr = self.parse_expr()
         # Handle postfix ++ / --
         if self.peek().value in ("++", "--"):
             op_tok = self.advance()
-            self.skip_semi()
+            self.end_statement()
             return IRStatement(
                 id=self.next_id("stmt"),
                 kind="assignment",
@@ -726,7 +738,7 @@ class _TSParser:
         if self.peek().value in ("=", "+=", "-=", "*=", "/=", "%="):
             op_tok = self.advance()
             rhs = self.parse_expr()
-            self.skip_semi()
+            self.end_statement()
             return IRStatement(
                 id=self.next_id("stmt"),
                 kind="assignment",
@@ -735,7 +747,7 @@ class _TSParser:
                 expression=rhs,
                 location=self.loc(tok, op_tok),
             )
-        self.skip_semi()
+        self.end_statement()
         return IRStatement(id=self.next_id("stmt"), kind="expression", expression=expr, location=self.loc(tok))
 
     def parse_if(self) -> IRStatement:

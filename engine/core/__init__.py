@@ -15,7 +15,7 @@ from engine.validation.semantics import check_module_semantics
 from sandbox import select_runner
 from languages.registry import LanguageRegistry
 
-ENGINE_VERSION = "0.5.0-phase4"
+ENGINE_VERSION = "0.5.1-phase4.1"
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,7 @@ class TranslationEngine:
         return EngineCapabilities(
             engine_version=ENGINE_VERSION,
             ir_schema_version=CURRENT_IR_VERSION,
-            phase="Phase 4 — Projets Python ↔ TypeScript : moteur déterministe, validation en sandbox, assistance IA facultative",
+            phase="Phase 4.1 — Python ↔ TypeScript : sous-ensemble vérifié par la suite de conformité, validation en sandbox, assistance IA facultative",
             supports_syntax_analysis=has_to_ir,
             supports_semantic_analysis=False,
             supports_translation_preview=has_to_ir and has_from_ir,
@@ -167,7 +167,7 @@ class TranslationEngine:
                 target_language=request.target_language,
                 message=(
                     f"La traduction entre '{request.source_language}' et '{request.target_language}' "
-                    "n'est pas disponible. Seul le couple Python ↔ TypeScript (sous-ensemble Phase 1) "
+                    "n'est pas disponible. Seul le couple Python ↔ TypeScript (sous-ensemble défini) "
                     "est implémenté."
                 ),
                 translated_code=None,

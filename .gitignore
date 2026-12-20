@@ -10,5 +10,8 @@ coverage/
 # Espaces de travail des projets importés
 data/workspaces/
 
+# Base locale : elle contient les projets et l'historique de l'utilisateur
+data/*.sqlite*
+
 __pycache__/
 *.pyc

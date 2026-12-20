@@ -38,7 +38,7 @@ def _dispatch(action: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]
         }
 
     if action == "compatibility":
-        return 200, {"matrix": registry.compatibility_matrix().to_list()}
+        return 200, {"matrix": registry.compatibility_matrix(with_verification=True).to_list()}
 
     if action == "analyze":
         req = AnalysisRequest(

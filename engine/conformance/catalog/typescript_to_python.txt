@@ -1,0 +1,259 @@
+# Catalogue des constructions TypeScript -> Python. Même format que python_to_typescript.txt.
+
+#### const | variables | same | |
+export const MAX: number = 10;
+const NAME = "é\n\"q\"\u00e9";
+export function f(n: number): string { return NAME + "x"; }
+#### let_and_assignment | variables | same | |
+export function f(a: number): number { let x = 1; if (a > 0) { x = 2; } return x + a; }
+#### several_declarators | variables | blocked | PARSE_ERROR |
+export function f(a: number): number { let x = 1, y = 2; return a + x + y; }
+#### block_scope | variables | blocked | PARSE_ERROR,SCOPE_MISMATCH |
+export function f(a: number): number { let x = 1; { let x = 2; a += x; } return a + x; }
+#### shadowing_loop_variable | variables | blocked | SCOPE_MISMATCH |
+export function f(a: number): number { let i = 7; for (let i = 0; i < 3; i++) { a += i; } return a + i; }
+#### destructuring | variables | blocked | PARSE_ERROR |
+export function f(a: number[]): number { const [x, y] = a; return x + y; }
+#### logical_assignment | variables | blocked | PARSE_ERROR |
+export function f(a: number | null): number { a ??= 1; return a; }
+#### reserved_target_names | variables | blocked | RESERVED_NAME |
+export function f(lambda: number, def: number): number { const pass = lambda + def; return pass; }
+#### python_builtin_names | variables | same | |
+export function f(len: number, print: number, str: number): number { return len + print + str; }
+#### automatic_semicolons | variables | same | |
+export function f(a: number): number {
+  const x = a
+  const y = x
+  return x + y
+}
+#### arithmetic | primitifs | same | |
+export function f(a: number, b: number): number { return a - (b - 1) - -a * (2 + b) / 2; }
+#### division | primitifs | warned | DIVISION_BY_ZERO |
+export function f(a: number, b: number): number { return a / b; }
+#### modulo | primitifs | warned | DIVISION_BY_ZERO,MODULO_SIGN |
+export function f(a: number, b: number): number { return a % b; }
+#### power | primitifs | warned | MATH_DOMAIN |
+export function f(a: number, b: number): number { return a ** b; }
+#### square_of_negative | primitifs | same | |
+export function f(a: number): number { return (-a) ** 2; }
+#### compound_assignment | primitifs | warned | MODULO_SIGN |
+export function f(a: number): number { a *= 2; a /= 4; a -= 1; a %= 3; return a; }
+#### loose_equality | primitifs | warned | LOOSE_EQUALITY |
+export function f(a: number, b: number): boolean { return a == b; }
+#### strict_equality | primitifs | same | |
+export function f(a: number, b: number): boolean { return a !== b && !(a < b) === true; }
+#### boolean_equality | primitifs | same | |
+export function f(a: boolean, b: boolean, c: boolean): boolean { return (a === b) === c; }
+#### truthy_number | primitifs | same | |
+export function f(a: number): string { if (a) { return "y"; } return "n"; }
+#### truthy_string | primitifs | same | |
+export function f(a: string): string { if (a) { return "y"; } return "n"; }
+#### not_number | primitifs | same | |
+export function f(a: number): boolean { return !a; }
+#### or_value | primitifs | same | |
+export function f(a: number, b: number): number { return a || b; }
+#### untyped_addition | primitifs | warned | TYPE_UNKNOWN_OPERATION |
+export function f(a, b) { return a + b; }
+#### any_addition | primitifs | warned | TYPE_UNKNOWN_OPERATION |
+export function f(a: any): any { return a + 1; }
+#### string_plus_number | primitifs | blocked | IMPLICIT_CONVERSION |
+export function f(a: string, n: number): string { return a + n; }
+#### literal_beyond_2_53 | primitifs | blocked | LITERAL_PRECISION |
+export function f(a: number): number { return a + 9007199254740993; }
+#### hexadecimal_literal | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(a: number): number { return a + 0xff; }
+#### bigint | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(a: bigint): bigint { return a + 1n; }
+#### increment_statement | primitifs | same | |
+export function f(a: number): number { a++; a--; a++; return a; }
+#### increment_in_expression | primitifs | blocked | PARSE_ERROR |
+export function f(a: number): number { const b = a++; return a + b; }
+#### bitwise | primitifs | blocked | PARSE_ERROR |
+export function f(a: number, b: number): number { return a & b; }
+#### null_type | primitifs | same | |
+export function f(): null { return null; }
+#### undefined_type | primitifs | blocked | PARSE_ERROR |
+export function f(a: number): undefined { return undefined; }
+#### nan_and_infinity | primitifs | blocked | UNDEFINED_SYMBOL |
+export function f(a: number): number { return Infinity; }
+#### typeof_operator | primitifs | blocked | UNDEFINED_SYMBOL,PARSE_ERROR |
+export function f(a: number): string { return typeof a; }
+#### type_assertion | primitifs | blocked | PARSE_ERROR |
+export function f(a: number): number { const x = a as number; return x; }
+#### string_length | chaines | warned | STRING_LENGTH_UNITS | [["f", ["a😀b"]], ["f", ["abc"]]]
+export function f(a: string): number { return a.length; }
+#### string_index | chaines | warned | INDEX_OUT_OF_RANGE,STRING_INDEX_UNITS |
+export function f(a: string): string { return a[0]; }
+#### string_comparison | chaines | same | |
+export function f(a: string, b: string): boolean { return a < b; }
+#### string_iteration | chaines | same | | [["f", ["a😀b"]]]
+export function f(a: string): number { let t = 0; for (const c of a) { t += 1; } return t; }
+#### template_literal | chaines | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(a: number): string { return `v=${a}`; }
+#### regular_expression | chaines | blocked | PARSE_ERROR |
+export function f(a: string): boolean { return /a/.test(a); }
+#### string_of_number | conversions | warned | TEXT_REPRESENTATION |
+export function f(a: number): string { return String(a); }
+#### string_of_boolean | conversions | warned | TEXT_REPRESENTATION |
+export function f(a: boolean): string { return String(a); }
+#### number_of_text | conversions | warned | NUMBER_PARSING |
+export function f(a: string): number { return Number(a); }
+#### console_log | conversions | warned | TEXT_REPRESENTATION |
+export function f(a: number, b: boolean): void { console.log(a, b); }
+#### console_log_array | conversions | warned | TEXT_REPRESENTATION |
+export function f(a: number[]): void { console.log(a); }
+#### math_functions | modules | warned | MATH_DOMAIN,ROUNDING_MODE |
+export function f(a: number): number { return Math.floor(a) + Math.ceil(a) + Math.abs(a); }
+export function g(a: number): number { return Math.sqrt(a); }
+export function h(a: number): number { return Math.round(a); }
+export function k(a: number, b: number): number { return Math.max(a, b) + Math.min(a, b); }
+export function m(a: number): number { return Math.trunc(a); }
+#### math_constant | modules | blocked | UNSUPPORTED_MEMBER |
+export function f(a: number): number { return Math.PI * a; }
+#### math_without_arguments | modules | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(a: number): number { return Math.max(); }
+#### math_spread | modules | blocked | PARSE_ERROR |
+export function f(a: number[]): number { return Math.max(...a); }
+#### node_library | modules | blocked | DEPENDENCY_NO_EQUIVALENT,UNDEFINED_SYMBOL,UNSUPPORTED_CONSTRUCT,PARSE_ERROR,IMPORT_NOT_RESOLVED |
+import { readFileSync } from "node:fs";
+export function f(a: string): string { return readFileSync(a, "utf-8"); }
+#### internal_import | modules | same | |
+--- util.ts
+export function inc(x: number): number { return x + 1; }
+--- main.ts
+import { inc } from "./util";
+export function f(n: number): number { return inc(n) - 1; }
+#### simple_function | fonctions | same | |
+export function add(a: number, b: number): number { return a + b; }
+#### local_helper_function | fonctions | same | |
+function helper(a: number): number { return a * 2; }
+export function f(a: number): number { return helper(a) + 1; }
+#### void_function | fonctions | same | |
+export function f(a: number): void { a += 1; return; }
+#### empty_function | fonctions | same | |
+export function f(a: number): void {}
+#### comments | fonctions | same | |
+// héhé """
+/* a ''' */
+/** Doc """ x \d */
+export function f(a: number): number { /* in */ return a; // end
+}
+#### camel_case_names | fonctions | same | |
+export function myFunc(someArg: number): number { return someArg; }
+#### nested_function | fonctions | blocked | PARSE_ERROR,UNSUPPORTED_CONSTRUCT |
+export function f(a: number): number { function g(b: number): number { return a + b; } return g(1); }
+#### rest_parameter | fonctions | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(...a: number[]): number { return a.length; }
+#### optional_parameter | fonctions | blocked | PARSE_ERROR |
+export function f(a: number, b?: number): number { return a; }
+#### generic_function | fonctions | blocked | PARSE_ERROR |
+export function f<T>(a: T): T { return a; }
+#### overload | fonctions | blocked | PARSE_ERROR |
+export function f(a: number): number;
+export function f(a: number): number { return a; }
+#### default_export | fonctions | blocked | UNDEFINED_SYMBOL,PARSE_ERROR,UNSUPPORTED_CONSTRUCT |
+export default function f(a: number): number { return a; }
+#### default_parameter | parametres_defaut | same | |
+export function f(a: number, b: number = 2): number { return a * b; }
+#### arrow_function | fonctions_anonymes | blocked | UNSUPPORTED_CONSTRUCT |
+export const f = (a: number): number => a + 1;
+#### arrow_callback | fonctions_anonymes | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(a: number[]): number[] { return a.map((x) => x + 1); }
+#### if_else_if | conditions | same | |
+export function f(n: number): number { if (n > 0) { return 1; } else if (n < 0) { return -1; } else { return 0; } }
+#### logical_operators | conditions | same | |
+export function f(x: number): boolean { return x >= 1 && x <= 10; }
+#### if_without_braces | conditions | blocked | PARSE_ERROR |
+export function f(a: number): number { if (a > 0) return 1; return 0; }
+#### conditional_operator | conditions | blocked | PARSE_ERROR |
+export function f(a: number): number { return a > 0 ? 1 : 2; }
+#### switch | conditions | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(a: number): number { switch (a) { case 1: return 1; default: return 2; } }
+#### truthy_array | conditions | blocked | TRUTHINESS_MISMATCH |
+export function f(a: number[]): string { if (a) { return "y"; } return "n"; }
+#### nullish_coalescing | conditions | blocked | PARSE_ERROR |
+export function f(a: number | null, b: number): number { return a ?? b; }
+#### counting_loop | boucles | warned | LOOP_BOUND_INTEGER |
+export function f(n: number): number { let t = 0; for (let i = 0; i < n; i++) { t += i; } return t; }
+#### descending_loop | boucles | warned | LOOP_BOUND_INTEGER |
+export function f(n: number): number { let t = 0; for (let i = n; i >= 0; i--) { t += i; } return t; }
+#### loop_over_length | boucles | warned | INDEX_OUT_OF_RANGE |
+export function f(a: number[]): number { let t = 0; for (let i = 0; i < a.length; i++) { t += a[i]; } return t; }
+#### decimal_step | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(n: number): number { let t = 0; for (let i = 0; i < n; i += 0.5) { t += i; } return t; }
+#### loop_variable_mutated | boucles | blocked | LOOP_BOUND_MUTATED |
+export function f(n: number): number { let t = 0; for (let i = 0; i < n; i++) { i += 1; t += i; } return t; }
+#### loop_bound_grows | boucles | blocked | LOOP_BOUND_MUTATED |
+export function f(a: number[]): number { for (let i = 0; i < a.length; i++) { if (a.length < 9) { a.push(i); } } return a.length; }
+#### for_of | boucles | same | |
+export function f(items: number[]): number { let total: number = 0; for (const x of items) { total += x; } return total; }
+#### for_in | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(a: number[]): number { let t = 0; for (const i in a) { t += 1; } return t; }
+#### while_break | boucles | same | |
+export function f(a: number): number { while (a > 0) { a -= 1; if (a === 3) { break; } } return a; }
+#### do_while | boucles | blocked | PARSE_ERROR |
+export function f(a: number): number { do { a -= 1; } while (a > 0); return a; }
+#### labelled_continue | boucles | blocked | PARSE_ERROR |
+export function f(a: number): number { outer: for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) { if (j === 1) { continue outer; } a += j; } } return a; }
+#### loop_without_braces | boucles | blocked | PARSE_ERROR |
+export function f(a: number): number { for (let i = 0; i < 3; i++) a += i; return a; }
+#### push_and_length | listes | same | |
+export function f(items: number[], val: number): number { items.push(val); return items.length; }
+#### index_write | listes | warned | INDEX_OUT_OF_RANGE |
+export function f(a: number[]): number[] { a[0] = 5; return a; }
+#### nested_index | listes | warned | INDEX_OUT_OF_RANGE |
+export function f(a: number[][]): number { return a[0][0]; }
+#### negative_index | listes | blocked | NEGATIVE_INDEX |
+export function f(a: number[]): number { return a[-1]; }
+#### array_identity | listes | blocked | ARRAY_EQUALITY |
+export function f(a: number[], b: number[]): boolean { return a === b; }
+#### array_includes | listes | blocked | UNSUPPORTED_MEMBER |
+export function f(a: number[]): boolean { return a.includes(1); }
+#### array_concat | listes | blocked | UNSUPPORTED_MEMBER |
+export function f(a: number[], b: number[]): number[] { return a.concat(b); }
+#### array_spread | listes | blocked | PARSE_ERROR |
+export function f(a: number[]): number[] { return [...a, 1]; }
+#### in_operator | listes | blocked | PARSE_ERROR |
+export function f(a: number): boolean { return 1 in [a]; }
+#### optional_chaining | listes | blocked | PARSE_ERROR |
+export function f(a: number[] | null): number | undefined { return a?.length; }
+#### object_literal | dictionnaires | blocked | PARSE_ERROR |
+export function f(a: number): number { const o = { x: a }; return o.x; }
+#### record_type | dictionnaires | blocked | PARSE_ERROR |
+export function f(a: Record<string, number>): number { return a["x"]; }
+#### class | classes | blocked | UNSUPPORTED_CONSTRUCT |
+export class A { x: number = 1; }
+#### inheritance | heritage | blocked | UNSUPPORTED_CONSTRUCT |
+class A {}
+export class B extends A {}
+#### try_catch_finally | exceptions | same | |
+export function f(a: number): number { let x = 0; try { if (a > 0) { throw new Error("b"); } x = 1; } catch (e) { x = 2; } finally { x += 10; } return x; }
+#### throw_type_error | exceptions | same | |
+export function f(a: number): number { throw new TypeError("bad"); }
+#### catch_without_binding | exceptions | same | |
+export function f(a: number): number { try { throw new Error("b"); } catch { return 1; } }
+#### throw_string | exceptions | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(a: number): number { throw "bad"; }
+#### error_message | exceptions | blocked | PARSE_ERROR,UNSUPPORTED_CONSTRUCT |
+export function f(a: number): string { try { throw new Error("b"); } catch (e) { return (e as Error).message; } }
+#### async_function | async | blocked | UNSUPPORTED_CONSTRUCT |
+export async function f(a: number): Promise<number> { return a; }
+#### generator | generateurs | blocked | PARSE_ERROR,UNSUPPORTED_CONSTRUCT |
+export function* f(a: number): Generator<number> { yield a; }
+#### array_map | comprehensions | blocked | UNSUPPORTED_CONSTRUCT |
+export function f(a: number[]): number[] { return a.map((x) => x * 2); }
+#### decorator | decorateurs | blocked | PARSE_ERROR,UNSUPPORTED_CONSTRUCT |
+function dec(target: unknown) {}
+@dec
+export class A {}
+#### interface | types_complexes | blocked | UNSUPPORTED_CONSTRUCT |
+interface P { x: number }
+export function f(a: number): number { return a; }
+#### type_alias | types_complexes | blocked | UNSUPPORTED_CONSTRUCT |
+type N = number;
+export function f(a: N): number { return a; }
+#### enum | types_complexes | blocked | UNSUPPORTED_CONSTRUCT |
+enum E { A, B }
+export function f(a: number): number { return a; }
+#### union_with_null | types_complexes | blocked | PARSE_ERROR |
+export function f(a: number | null): number { if (a === null) { return 0; } return a; }

@@ -147,7 +147,7 @@ export function DashboardView({ onNavigate }: { onNavigate: (s: NavSection) => v
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3 font-medium">Paire</th>
                   <th className="py-2 pr-3 font-medium">Statut</th>
-                  <th className="py-2 font-medium">Conformité</th>
+                  <th className="py-2 font-medium">Vérification</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
@@ -158,7 +158,9 @@ export function DashboardView({ onNavigate }: { onNavigate: (s: NavSection) => v
                     </td>
                     <td className="py-2.5 pr-3 text-slate-500 dark:text-slate-400">{entry.status}</td>
                     <td className="py-2.5">
-                      {entry.conformance_tests_passed ? 'Validé' : 'Non validé'}
+                      {entry.verification
+                        ? `${entry.verification.label} (${entry.verification.cases.passed}/${entry.verification.cases.total} cas)`
+                        : entry.conformance_tests_passed ? 'Conforme' : 'Non vérifié'}
                     </td>
                   </tr>
                 ))}

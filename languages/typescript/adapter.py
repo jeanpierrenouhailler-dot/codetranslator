@@ -1,4 +1,4 @@
-"""TypeScript LanguageAdapter implementation for Phase 1."""
+"""TypeScript LanguageAdapter: the subset described by the conformance catalogue."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from .validator import validate_typescript_code
 
 
 class TypeScriptAdapter(LanguageAdapter):
-    """Real Phase 1 TypeScript adapter covering the documented common subset."""
+    """TypeScript adapter covering the subset of the conformance catalogue."""
 
     @property
     def language_id(self) -> str:
@@ -24,11 +24,11 @@ class TypeScriptAdapter(LanguageAdapter):
 
     @property
     def display_name(self) -> str:
-        return "TypeScript (sous-ensemble Phase 1)"
+        return "TypeScript (sous-ensemble)"
 
     @property
     def version(self) -> str:
-        return "0.2.0-phase1"
+        return "0.3.0"
 
     @property
     def status(self) -> AdapterStatus:
@@ -56,9 +56,10 @@ class TypeScriptAdapter(LanguageAdapter):
     @property
     def limitations(self) -> tuple[str, ...]:
         return (
-            "Classes, interfaces, type aliases, enums, async/await, arrow functions, JSX et template literals non pris en charge en Phase 1.",
-            "Le type TypeScript 'number' est mappé vers 'float' en Python avec avertissement TYPE_MAPPING_UNCERTAIN.",
-            "La validation appelle tsc --noEmit --strict sans jamais exécuter le code généré.",
+            "Classes, interfaces, alias de types, enums, génériques, async, fonctions fléchées, objets et template literals : refusés.",
+            "Le type 'number' devient 'float' en Python (information TYPE_MAPPING_UNCERTAIN).",
+            "L'état de chaque construction, dans chaque sens, vient de la suite de conformité : voir la matrice de compatibilité.",
+            "La validation appelle tsc --noEmit --strict dans la sandbox, ou hors sandbox avec l'avertissement correspondant ; le code n'est jamais exécuté.",
         )
 
     @property
@@ -99,7 +100,7 @@ class TypeScriptAdapter(LanguageAdapter):
             status="completed",
             source_language=self.language_id,
             file_path=module.path,
-            message="Validation structurelle IR effectuée (pas d'analyse sémantique inter-modules en Phase 1).",
+            message="Validation structurelle IR effectuée (les règles d'équivalence s'appliquent pendant la génération).",
             ir_module=module,
         )
 

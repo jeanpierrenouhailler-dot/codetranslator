@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { ErrorState, LoadingState } from '../components/StatusView';
-import { fetchCapabilities, fetchHealth, fetchLanguages, fetchSandbox } from '../lib/api';
+import { fetchCapabilities, fetchCompatibility, fetchHealth, fetchLanguages, fetchSandbox } from '../lib/api';
+import { CompatibilityMatrix } from '../components/CompatibilityMatrix';
 import { SandboxPanel } from '../components/ValidationReport';
 import type { SandboxStatus } from '../types/validation';
-import type { EngineCapabilities, HealthResponse, LanguageAdapterInfo } from '../types/api';
+import type { CompatibilityEntry, EngineCapabilities, HealthResponse, LanguageAdapterInfo } from '../types/api';
 
 export function EngineStatusView() {
   const [loading, setLoading] = useState(true);
@@ -14,17 +15,20 @@ export function EngineStatusView() {
   const [languages, setLanguages] = useState<LanguageAdapterInfo[]>([]);
 
   const [sandbox, setSandbox] = useState<SandboxStatus | null>(null);
+  const [matrix, setMatrix] = useState<CompatibilityEntry[]>([]);
 
   const load = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [h, c, l, s] = await Promise.all([
+      const [h, c, l, s, m] = await Promise.all([
         fetchHealth(),
         fetchCapabilities(),
         fetchLanguages(),
         fetchSandbox(),
+        fetchCompatibility(),
       ]);
+      setMatrix(m.matrix);
       setSandbox(s);
       setHealth(h);
       setCaps(c);
@@ -57,8 +61,8 @@ export function EngineStatusView() {
     ['IA activée', health.ai_enabled ? `Oui (${health.ai_provider})` : 'Non (désactivée)'],
     ['Analyse syntaxique', caps.supports_syntax_analysis ? 'Oui (Python / TypeScript)' : 'Non'],
     ['Analyse sémantique', caps.supports_semantic_analysis ? 'Oui' : 'Non'],
-    ['Traduction bidirectionnelle', caps.supports_translation_preview ? 'Oui (sous-ensemble Phase 1)' : 'Non'],
-    ['Traduction projet complet', caps.supports_full_project_translation ? 'Oui (sous-ensemble Phase 1)' : 'Non'],
+    ['Traduction bidirectionnelle', caps.supports_translation_preview ? 'Oui (sous-ensemble défini, voir la matrice)' : 'Non'],
+    ['Traduction projet complet', caps.supports_full_project_translation ? 'Oui (sous-ensemble défini, voir la matrice)' : 'Non'],
     ['Tree-sitter Python installé', caps.tree_sitter?.python_grammar_installed ? 'Oui' : 'Non (fallback ast stdlib)'],
     ['Tree-sitter TS installé', caps.tree_sitter?.typescript_grammar_installed ? 'Oui' : 'Non (fallback parser récursif)'],
     ['Isolation Sandbox active', health.sandbox_isolation_available ? 'Oui' : 'Non (exécution interdite)'],
@@ -115,6 +119,17 @@ export function EngineStatusView() {
 
       <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          Matrice de compatibilité vérifiée
+        </h2>
+        <p className="text-xs text-slate-600 dark:text-slate-400">
+          Chaque état vient de la suite de conformité (<code className="font-mono">python3 -m engine.conformance.suite</code>),
+          exécutée en sandbox sur des entrées générées. Rien n’est déclaré à la main.
+        </p>
+        <CompatibilityMatrix entries={matrix} />
+      </section>
+
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           Limitations déclarées des connecteurs
         </h2>
         {languages.map((lang) => (
@@ -124,7 +139,7 @@ export function EngineStatusView() {
                 {lang.display_name}
               </span>
               <span className="font-mono text-xs text-amber-700 dark:text-amber-400">
-                {lang.status} · conformité : {lang.conformance_verified ? 'oui' : 'non'}
+                {lang.status} · conformité de l’ensemble du langage : {lang.conformance_verified ? 'oui' : 'non'}
               </span>
             </div>
             <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600 dark:text-slate-400">

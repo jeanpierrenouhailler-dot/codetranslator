@@ -323,7 +323,13 @@ function TranslationTab({
         <>
           <NoticeBanner
             tone={translation.status === 'completed' ? 'success' : 'unavailable'}
-            title={{ completed: 'Tous les modules sont traduits', partial: 'Traduction partielle', blocked: 'Aucun module traduit' }[translation.status]}
+            title={
+              translation.status === 'partial' && translation.validation.status === 'failed'
+                ? 'Traduction partielle : le code généré ne compile pas'
+                : translation.status === 'partial' && translation.validation.status !== 'passed'
+                  ? 'Traduction partielle : compilation non vérifiée'
+                  : { completed: 'Tous les modules sont traduits', partial: 'Traduction partielle', blocked: 'Aucun module traduit' }[translation.status]
+            }
           >
             {translation.validation.message} {translation.validation.functional_note}
           </NoticeBanner>

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.5.1 — 2026-12-20 (Phase 4.1 : Consolidation du moteur Python ↔ TypeScript)
+
+### Ajouté
+- Suite de conformité (`engine/conformance/suite.py`) : 245 cas dans les deux sens, exécutés en sandbox, résultats enregistrés avec une empreinte du code.
+- Matrice de compatibilité fondée sur ces résultats : champ `verification` et états `SUPPORTED`, `PARTIAL`, `UNSUPPORTED`, `NOT_VERIFIED` par construction, affichés dans « État du moteur ».
+- Règles d'équivalence : `LITERAL_PRECISION`, `SEQUENCE_OPERATOR`, `BOOLEAN_ARITHMETIC`, `MIXED_TYPE_EQUALITY`, `RESERVED_NAME` (refus) ; `MATH_DOMAIN`, `INTEGER_PRECISION`, `STRING_LENGTH_UNITS`, `LOOP_BOUND_INTEGER`, `ZERO_DIVISION_MESSAGE`, `TYPE_UNKNOWN_OPERATION` (avertissements).
+- Modulo de Python reproduit exactement en TypeScript (`__pyMod`).
+- Jeton d'accès (`CODETRANSLATOR_ACCESS_TOKEN`) pour une écoute hors de la machine ; `CODETRANSLATOR_REQUIRE_SANDBOX`.
+- `npm run test:server`, `python3 -m sandbox.report`, `scripts/benchmark_engine.py`, `package-lock.json`, `.nvmrc`.
+- Audit : `docs/audit/phase-4.1-*.md`.
+
+### Modifié
+- Le serveur écoute sur `127.0.0.1`, refuse les noms d'hôte et origines étrangers, ne sert plus la base ni les projets, et n'ouvre plus le port 24678.
+- `tsc` tourne dans la sandbox pendant la traduction ; sinon sur la machine avec un environnement réduit, et le résultat le dit.
+- Une erreur de syntaxe dans un fichier ne masque plus les erreurs de types des autres.
+- Le parseur TypeScript exige une vraie fin d'instruction (`x = a as number;` n'est plus lu comme trois instructions).
+- Interface : « compilation : non vérifiée » quand rien n'a été vérifié, « (hors sandbox) » le cas échéant ; libellés « Phase 1 » retirés.
+- CI : tâches séparées, aucune erreur masquée, `npm ci`, versions fixées.
+- Référence FastAPI : les routes POST lisent leur corps JSON (elles répondaient toutes 422) ; contrôle des noms d'hôte.
+- Parcours de l'IR environ 25 % plus rapide sur un projet de 200 fichiers (mesuré).
+
+### Supprimé
+- `data/codetranslator.sqlite` n'est plus suivi par git (le fichier local est conservé).
+
 ## 0.5.0 — 2026-12-20 (Phase 4 : Assistance IA facultative)
 
 ### Ajouté

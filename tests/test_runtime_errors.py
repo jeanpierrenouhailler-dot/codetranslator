@@ -165,7 +165,10 @@ class DivisionTests(unittest.TestCase):
                     self.assertEqual(a, b)
 
     def test_nonzero_literal_needs_no_check_and_python_target_warns(self) -> None:
-        self.assertNotIn("__py", translate("python", "def f(a: int) -> float:\n    return a / 2 + a // -3 + a % 4\n").translated_code)
+        code = translate("python", "def f(a: int) -> float:\n    return a / 2 + a // -3 + a % 4\n").translated_code
+        self.assertNotIn("__pyDivisor", code)  # a literal divisor cannot be zero
+        # Since Phase 4.1 the modulo keeps the sign of Python (-7 % 4 == 1), hence its own helper.
+        self.assertIn("__pyMod(a, 4,", code)
         for body, expected in (("return a / b;", True), ("return a % b;", True), ("a /= b;\n  return a;", True), ("return a / 2;", False)):
             with self.subTest(body=body):
                 result = translate("typescript", f"function f(a: number, b: number): number {{\n  {body}\n}}\n")

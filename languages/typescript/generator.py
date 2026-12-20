@@ -58,6 +58,15 @@ function __pyItem<T>(values: ArrayLike<T>, index: number): T {
 function __pyStoreItem<T>(value: T, values: T[], index: number): void {
   values[__pyIndex(values.length, index, "list assignment index out of range")] = value;
 }""",
+    "__pyMod": """\
+/** Modulo Python : le résultat a le signe du diviseur (même calcul que CPython), zéro lève une exception. */
+function __pyMod(value: number, divisor: number, message: string): number {
+  if (divisor === 0) {
+    throw new RangeError(message);
+  }
+  const rest = value % divisor;
+  return rest !== 0 && rest < 0 !== divisor < 0 ? rest + divisor : rest;
+}""",
     "__pyDivisor": """\
 /** Diviseur Python : zéro lève une exception au lieu de donner Infinity ou NaN. */
 function __pyDivisor(value: number, message: string): number {
@@ -281,6 +290,10 @@ class TypeScriptGenerator:
 
         if stmt.kind == "assignment" and stmt.target is not None and stmt.expression is not None:
             op = stmt.operator or "="
+            if op == "%=" and self._python_source and stmt.target.kind == "identifier":
+                name = stmt.target.raw
+                modulo = f'{self._helper("__pyMod")}({name}, {self._emit_expr(stmt.expression)}, "{_ZERO_DIVISION["%"]}")'
+                return [f"{pad}{name} = {modulo};"]
             value = self._emit_divisor(op[:-1], stmt.expression) or self._emit_expr(stmt.expression)
             if self._declared is not None and stmt.target.kind == "identifier" and stmt.target.raw not in self._declared:
                 if op == "=" and indent == 1:
@@ -433,6 +446,9 @@ class TypeScriptGenerator:
 
         if expr.kind == "binary" and len(expr.operands) == 2:
             raw_op = expr.operator or ""
+            if raw_op == "%" and self._python_source:
+                operands = ", ".join(self._emit_expr(e) for e in expr.operands)
+                return f'{self._helper("__pyMod")}({operands}, "{_ZERO_DIVISION["%"]}")'
             right = self._emit_divisor(raw_op, expr.operands[1]) or self._emit_operand(expr.operands[1])
             if raw_op == "//":
                 return f"Math.floor({self._emit_operand(expr.operands[0])} / {right})"

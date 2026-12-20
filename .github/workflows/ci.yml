@@ -5,33 +5,92 @@ on:
     branches: [main]
   pull_request:
 
+# Every job reports its own result. No step hides a failure: a tool that cannot run makes its job fail,
+# except the sandbox, whose absence is reported as such (the tests that need it are then skipped).
+permissions:
+  contents: read
+
 jobs:
-  python-backend:
-    runs-on: ubuntu-latest
+  python-tests:
+    name: Tests Python (${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.13']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      # The tests validate generated TypeScript with tsc and run the demo projects with Node >= 22.18.
+          python-version: ${{ matrix.python }}
+      # The tests check generated TypeScript with the tsc of the lock file and run Node programs.
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - run: npm install --legacy-peer-deps --no-package-lock --no-audit --no-fund
-      - name: Run the Python test suite
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: FastAPI reference (optional extra, tested here)
+        run: pip install 'fastapi>=0.115,<1' 'httpx>=0.27,<1'
+      - name: Sandbox availability
+        run: python3 -m sandbox.report | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Unit, translation, project and AI tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
-      - name: Install optional lint/type tools and check
-        run: |
-          pip install -q ruff mypy pytest || true
-          ruff check backend engine languages ai sandbox tests || true
 
-  web-frontend:
-    runs-on: ubuntu-latest
+  conformance:
+    name: Conformité et sandbox
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - run: npm install --legacy-peer-deps --no-package-lock --no-audit --no-fund
-      - run: npm run lint
-      - run: npm run build
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Ubuntu 24.04 forbids unprivileged user namespaces through AppArmor; Bubblewrap needs them.
+      # Whether a systemd user manager is available on the runner is checked by the sandbox self-test.
+      - name: Install Bubblewrap
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo loginctl enable-linger "$USER"
+      - name: Sandbox availability
+        run: python3 -m sandbox.report | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Recorded results match the code
+        run: python3 -m unittest tests.test_phase41_conformance.CatalogueTests tests.test_phase41_conformance.MatrixTests -v
+      - name: Conformance suite and sandbox attacks (skipped without sandbox)
+        run: python3 -m unittest tests.test_phase41_conformance tests.test_phase3_sandbox -v
+
+  python-lint:
+    name: Lint Python (ruff)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install 'ruff==0.8.6'
+      - run: ruff check backend engine languages ai sandbox tests
+
+  frontend:
+    name: Frontend (types, build, serveur local)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: TypeScript
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      - name: Local server security tests
+        run: npm run test:server

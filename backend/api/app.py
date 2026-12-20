@@ -1,7 +1,5 @@
 """FastAPI v1 application factory exposing /api/v1 endpoints with OpenAPI schemas."""
 
-from __future__ import annotations
-
 import os
 from pathlib import Path
 from typing import Any
@@ -18,6 +16,7 @@ def create_app(
 ) -> Any:
     """Create and configure the FastAPI application instance."""
     from fastapi import FastAPI, HTTPException, status
+    from fastapi.middleware.trustedhost import TrustedHostMiddleware
     from pydantic import BaseModel, Field
 
     resolved_db = Path(db_path or os.getenv("CODETRANSLATOR_DB_PATH", "data/codetranslator.sqlite"))
@@ -53,6 +52,8 @@ def create_app(
         openapi_url=f"{API_PREFIX}/openapi.json",
         docs_url=f"{API_PREFIX}/docs",
     )
+    # This reference has no authentication: it only answers to local names (DNS rebinding).
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
     @app.get(f"{API_PREFIX}/health", tags=["system"])
     def get_health() -> dict[str, Any]:
@@ -64,7 +65,7 @@ def create_app(
 
     @app.get(f"{API_PREFIX}/languages/compatibility", tags=["languages"])
     def get_compatibility() -> dict[str, Any]:
-        return {"matrix": service.registry.compatibility_matrix().to_list()}
+        return {"matrix": service.registry.compatibility_matrix(with_verification=True).to_list()}
 
     @app.post(f"{API_PREFIX}/projects", status_code=status.HTTP_201_CREATED, tags=["projects"])
     def create_project(payload: ProjectCreatePayload) -> dict[str, Any]:

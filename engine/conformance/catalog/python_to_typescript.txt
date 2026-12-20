@@ -1,0 +1,556 @@
+# Catalogue des constructions Python -> TypeScript.
+# En-tête : #### identifiant | construction | attendu | codes | appels (JSON, facultatif)
+# attendu : same (traduit, aucune différence observée), warned (traduit, codes annoncés obligatoires,
+# différences possibles), blocked (non traduit, l'un des codes obligatoire).
+# Un fichier « --- nom.py » sépare les modules d'un cas multi-fichiers.
+
+#### const | variables | same | |
+MAX: int = 10
+NAME: str = "é\n\"q\""
+RATE = 0.5
+FLAG = True
+NOTHING = None
+def f(n: int) -> int:
+    return min(n, MAX)
+#### reassign | variables | same | |
+def f(a: int) -> int:
+    x = 1
+    if a > 0:
+        x = 2
+    return x
+#### first_assignment_in_block | variables | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    if a > 0:
+        y = 2
+    else:
+        y = 3
+    return y
+#### loop_variable_after_loop | variables | blocked | UNDEFINED_SYMBOL |
+def f(a: int) -> int:
+    for i in range(a):
+        pass
+    return i
+#### global_statement | variables | blocked | UNSUPPORTED_CONSTRUCT |
+COUNT = 0
+def f(a: int) -> int:
+    global COUNT
+    COUNT += a
+    return COUNT
+#### multiple_assignment | variables | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    x = y = a
+    return x + y
+#### tuple_unpacking | variables | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int, b: int) -> int:
+    a, b = b, a
+    return a - b
+#### walrus | variables | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    if (n := a + 1) > 0:
+        return n
+    return 0
+#### del_statement | variables | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: list[int]) -> int:
+    del a[0]
+    return len(a)
+#### reserved_target_names | variables | blocked | RESERVED_NAME |
+def f(new: int, delete: int, this: int) -> int:
+    var = new + delete
+    return var + this
+#### unicode_identifier | variables | same | |
+def été(a: int) -> int:
+    return a
+#### arithmetic | primitifs | same | |
+def f(a: int, b: int) -> int:
+    return (a - b) + 3 - -a
+#### true_division | primitifs | same | |
+def f(a: int, b: int) -> float:
+    return a / b
+#### floor_division | primitifs | same | |
+def f(a: int, b: int) -> int:
+    return a // b
+#### modulo | primitifs | same | |
+def f(a: int, b: int) -> int:
+    return a % b
+#### modulo_assignment | primitifs | same | |
+def f(a: int, b: int) -> int:
+    a %= b
+    return a
+#### float_modulo | primitifs | warned | ZERO_DIVISION_MESSAGE |
+def f(a: float, b: float) -> float:
+    return a % b
+#### large_products | primitifs | warned | INTEGER_PRECISION | [["f", [100000]]]
+def f(n: int) -> int:
+    return n * n * n * n
+#### literal_beyond_2_53 | primitifs | blocked | LITERAL_PRECISION |
+def f(n: int) -> int:
+    return n + 9007199254740993
+#### power | primitifs | warned | MATH_DOMAIN |
+def f(a: int, b: int) -> float:
+    return a ** b
+#### square | primitifs | warned | INTEGER_PRECISION |
+def f(a: float) -> float:
+    return a ** 2
+#### chained_comparison | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int, b: int) -> bool:
+    return 0 < a < b
+#### truthy_string | primitifs | same | |
+def f(s: str) -> str:
+    if s:
+        return "yes"
+    return "no"
+#### truthy_number | primitifs | same | |
+def f(n: int) -> bool:
+    return not n
+#### or_value | primitifs | same | |
+def f(a: str, b: str) -> str:
+    return a or b
+#### bool_arithmetic | primitifs | blocked | BOOLEAN_ARITHMETIC |
+def f(a: bool, b: int) -> int:
+    return a + b
+#### bool_equals_number | primitifs | blocked | MIXED_TYPE_EQUALITY |
+def f(a: bool, b: int) -> bool:
+    return a == b
+#### number_equals_string | primitifs | blocked | MIXED_TYPE_EQUALITY |
+def f(a: int) -> bool:
+    return a == "1"
+#### int_equals_float | primitifs | same | |
+def f(a: int, b: float) -> bool:
+    return a == b
+#### identity_operator | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int, b: int) -> bool:
+    return a is b
+#### bitwise | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int, b: int) -> int:
+    return (a & b) | (a ^ b)
+#### shift | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    return a << 33
+#### complex_number | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: float) -> float:
+    return (1j * a).real
+#### infinity_parse | primitifs | warned | NUMBER_PARSING |
+def f(a: float) -> float:
+    return a * float("inf")
+#### none_return | primitifs | same | |
+def f(a: int) -> None:
+    a += 1
+#### implicit_none | primitifs | same | |
+def f(a: int):
+    if a > 0:
+        return a
+#### augmented_assignment | primitifs | same | |
+def f(a: float) -> float:
+    a /= 3
+    a -= 1
+    a += 2
+    return a
+#### augmented_floor_division | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    a //= 2
+    return a
+#### string_length | chaines | warned | STRING_LENGTH_UNITS | [["f", ["a😀b"]], ["f", ["abc"]]]
+def f(a: str) -> int:
+    return len(a)
+#### string_index | chaines | same | | [["f", ["😀ab"]], ["f", ["abc"]], ["f", [""]]]
+def f(a: str) -> str:
+    return a[0]
+#### string_iteration | chaines | same | | [["f", ["a😀b"]]]
+def f(a: str) -> int:
+    n: int = 0
+    for c in a:
+        n += 1
+    return n
+#### string_comparison | chaines | same | |
+def f(a: str, b: str) -> bool:
+    return a < b
+#### string_concatenation | chaines | same | |
+def f(a: str) -> str:
+    return "Bonjour, " + a
+#### string_repetition | chaines | blocked | SEQUENCE_OPERATOR |
+def f(a: str) -> str:
+    return a * 3
+#### f_string | chaines | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int, s: str) -> str:
+    return f"{s}-{a}"
+#### string_method | chaines | blocked | UNSUPPORTED_MEMBER |
+def f(a: str) -> str:
+    return a.upper()
+#### substring_test | chaines | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: str, n: str) -> bool:
+    return n in a
+#### str_of_float | conversions | warned | TEXT_REPRESENTATION |
+def f(a: float) -> str:
+    return str(a)
+#### str_of_bool | conversions | warned | TEXT_REPRESENTATION |
+def f(a: bool) -> str:
+    return str(a)
+#### str_of_int | conversions | warned | TEXT_REPRESENTATION |
+def f(a: int) -> str:
+    return str(a)
+#### int_of_text | conversions | warned | NUMBER_PARSING |
+def f(a: str) -> int:
+    return int(a)
+#### int_of_float | conversions | same | |
+def f(a: float) -> int:
+    return int(a)
+#### float_of_text | conversions | warned | NUMBER_PARSING |
+def f(a: str) -> float:
+    return float(a)
+#### round_half | conversions | warned | ROUNDING_MODE | [["f", [0.5]], ["f", [1.5]], ["f", [2.5]], ["f", [-0.5]]]
+def f(a: float) -> int:
+    return round(a)
+#### min_max_values | conversions | same | |
+def f(a: float, b: float) -> float:
+    return max(a, b) - min(a, b)
+#### max_of_list | conversions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: list[int]) -> int:
+    return max(a)
+#### abs_value | conversions | same | |
+def f(a: float) -> float:
+    return abs(a)
+#### print_values | conversions | warned | TEXT_REPRESENTATION |
+def f(a: float, b: bool) -> None:
+    print(a, b)
+#### print_list | conversions | warned | TEXT_REPRESENTATION |
+def f(a: list[int]) -> None:
+    print(a)
+#### print_keyword | conversions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> None:
+    print(a, end="")
+#### math_functions | modules | warned | MATH_DOMAIN |
+import math
+def f(a: float) -> float:
+    return math.sqrt(a)
+def g(a: float) -> int:
+    return math.floor(a) + math.ceil(a)
+#### math_constant | modules | blocked | DEPENDENCY_NO_EQUIVALENT |
+import math
+def f(a: float) -> float:
+    return math.pi * a
+#### unknown_library | modules | blocked | DEPENDENCY_NO_EQUIVALENT,UNDEFINED_SYMBOL,UNSUPPORTED_CONSTRUCT |
+import json
+def f(a: str) -> str:
+    return json.dumps(a)
+#### internal_import | modules | same | |
+--- util.py
+def inc(x: int) -> int:
+    return x + 1
+--- main.py
+from util import inc
+def f(n: int) -> int:
+    return inc(n) - 1
+#### simple_function | fonctions | same | |
+def add(a: int, b: int) -> int:
+    return a + b
+#### recursion | fonctions | warned | INTEGER_PRECISION | [["f", [5]], ["f", [25]]]
+def f(n: int) -> int:
+    if n <= 1:
+        return 1
+    return n * f(n - 1)
+#### deep_recursion | fonctions | same | |
+def f(n: int) -> int:
+    if n <= 0:
+        return 0
+    return 1 + f(n - 1)
+#### nested_function | fonctions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    def g(b: int) -> int:
+        return a + b
+    return g(1)
+#### keyword_arguments | fonctions | blocked | UNSUPPORTED_CONSTRUCT |
+def g(a: int, b: int = 2) -> int:
+    return a - b
+def f(a: int) -> int:
+    return g(a=a, b=3)
+#### keyword_only_parameter | fonctions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int, *, b: int = 1) -> int:
+    return a + b
+#### variadic | fonctions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(*a: int) -> int:
+    return len(a)
+#### argument_unpacking | fonctions | blocked | UNSUPPORTED_CONSTRUCT |
+def g(a: int, b: int) -> int:
+    return a + b
+def f(a: list[int]) -> int:
+    return g(*a)
+#### reserved_function_name | fonctions | blocked | RESERVED_NAME |
+def typeof(a: int) -> int:
+    return a
+#### parameter_named_like_builtin | fonctions | same | |
+def f(len: int) -> int:
+    return len + 1
+#### redefined_builtin | fonctions | blocked | NAME_COLLISION |
+def print(a: int) -> int:
+    return a
+def f(a: int) -> int:
+    return print(a)
+#### docstring_and_comments | fonctions | same | |
+def f(a: int) -> int:
+    """Doc */ string"""
+    # comment */
+    return a
+#### default_parameter | parametres_defaut | same | |
+def f(a: int, b: int = 2) -> int:
+    return a - b
+#### default_text_parameter | parametres_defaut | same | |
+def f(a: str, b: str = "x") -> str:
+    return a + b
+#### mutable_default | parametres_defaut | blocked | MUTABLE_DEFAULT |
+def f(a: int, b: list[int] = []) -> int:
+    b.append(a)
+    return len(b)
+#### lambda | fonctions_anonymes | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    g = lambda x: x + 1
+    return g(a)
+#### if_elif_else | conditions | same | |
+def f(n: int) -> int:
+    if n > 0:
+        return 1
+    elif n < 0:
+        return -1
+    else:
+        return 0
+#### boolean_operators | conditions | same | |
+def f(x: int) -> bool:
+    return x >= 1 and x <= 10 and not (x == 5)
+#### conditional_expression | conditions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> str:
+    return "p" if a > 0 else "n"
+#### match_statement | conditions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    match a:
+        case 1:
+            return 1
+        case _:
+            return 2
+#### truthy_list | conditions | blocked | TRUTHINESS_MISMATCH |
+def f(x: list[int]) -> str:
+    if x:
+        return "yes"
+    return "no"
+#### or_on_lists | conditions | blocked | TRUTHINESS_MISMATCH |
+def f(a: list[int], b: list[int]) -> list[int]:
+    return a or b
+#### for_range | boucles | same | |
+def f(n: int) -> int:
+    total: int = 0
+    for i in range(n):
+        total += i
+    return total
+#### for_range_negative_step | boucles | same | |
+def f(a: int, b: int) -> int:
+    t = 0
+    for i in range(a, b, -1):
+        t += i
+    return t
+#### for_range_variable_step | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int, b: int, s: int) -> int:
+    t = 0
+    for i in range(a, b, s):
+        t += i
+    return t
+#### range_bound_mutated | boucles | blocked | LOOP_BOUND_MUTATED |
+def f(a: int) -> int:
+    t = 0
+    for i in range(a):
+        t += i
+        a = 0
+    return t
+#### loop_variable_mutated | boucles | blocked | LOOP_BOUND_MUTATED |
+def f(a: int) -> int:
+    t = 0
+    for i in range(a):
+        i += 5
+        t += i
+    return t
+#### for_each_growing_list | boucles | same | |
+def f(a: list[int]) -> int:
+    n = 0
+    for x in a:
+        n += 1
+        if n < 5:
+            a.append(x)
+    return n
+#### break_continue | boucles | same | |
+def f(a: list[int]) -> int:
+    for x in a:
+        if x == 0:
+            continue
+        if x > 5:
+            break
+        return x
+    return -1
+#### while_loop | boucles | same | |
+def f(n: int) -> int:
+    acc: int = 0
+    while n > 0:
+        acc += n
+        n -= 1
+    return acc
+#### for_else | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: list[int]) -> int:
+    for x in a:
+        if x == 0:
+            break
+    else:
+        return 1
+    return 0
+#### while_else | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    while a > 0:
+        a -= 1
+    else:
+        return 5
+    return 0
+#### enumerate | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: list[int]) -> int:
+    t = 0
+    for i, x in enumerate(a):
+        t += i * x
+    return t
+#### list_literal_and_append | listes | same | |
+def f(n: int) -> int:
+    values = [1, 2]
+    values.append(n)
+    return len(values)
+#### list_index | listes | same | |
+def f(a: list[int]) -> int:
+    return a[-1] + a[0]
+#### list_index_assignment | listes | same | |
+def f(a: list[int]) -> list[int]:
+    a[-1] = 5
+    return a
+#### nested_list | listes | same | |
+def f(a: list[list[int]]) -> int:
+    return a[0][0]
+#### list_concatenation | listes | blocked | SEQUENCE_OPERATOR |
+def f(a: list[int], b: list[int]) -> list[int]:
+    return a + b
+#### list_repetition | listes | blocked | SEQUENCE_OPERATOR |
+def f(a: list[int]) -> list[int]:
+    return a * 2
+#### list_equality | listes | blocked | ARRAY_EQUALITY |
+def f(a: list[int], b: list[int]) -> bool:
+    return a == b
+#### slicing | listes | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: list[int]) -> list[int]:
+    return a[1:3]
+#### membership | listes | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: list[int], n: int) -> bool:
+    return n in a
+#### list_pop | listes | blocked | UNSUPPORTED_MEMBER |
+def f(a: list[int]) -> int:
+    return a.pop()
+#### sorted_builtin | listes | blocked | UNDEFINED_SYMBOL |
+def f(a: list[int]) -> list[int]:
+    return sorted(a)
+#### sum_builtin | listes | blocked | UNDEFINED_SYMBOL |
+def f(a: list[int]) -> int:
+    return sum(a)
+#### tuple | listes | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> tuple[int, int]:
+    return (a, a + 1)
+#### dict_literal | dictionnaires | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: str) -> int:
+    d = {"a": 1}
+    return d[a]
+#### dict_get | dictionnaires | blocked | UNSUPPORTED_MEMBER |
+def f(a: dict[str, int]) -> int:
+    return a.get("x", 0)
+#### set_literal | dictionnaires | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    return len({a, 1})
+#### class | classes | blocked | UNSUPPORTED_CONSTRUCT |
+class Point:
+    def __init__(self, x: int) -> None:
+        self.x = x
+#### inheritance | heritage | blocked | UNSUPPORTED_CONSTRUCT |
+class A:
+    pass
+class B(A):
+    pass
+#### try_except_finally | exceptions | warned | EXCEPTION_TYPE_LOST |
+def f(a: int) -> int:
+    x = 0
+    try:
+        if a > 0:
+            raise ValueError("b")
+        x = 1
+    except ValueError:
+        x = 2
+    finally:
+        x += 10
+    return x
+#### except_specific_type | exceptions | warned | EXCEPTION_TYPE_LOST |
+def f(a: int, b: int) -> int:
+    try:
+        return a // b
+    except ValueError:
+        return 0
+#### several_except_blocks | exceptions | blocked | SEMANTIC_DIFFERENCE |
+def f(a: int) -> int:
+    try:
+        if a > 0:
+            raise KeyError("b")
+        raise ValueError("c")
+    except ValueError:
+        return 1
+    except KeyError:
+        return 2
+#### try_else | exceptions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    try:
+        a += 1
+    except ValueError:
+        return 0
+    else:
+        return a
+#### raise_message | exceptions | warned | TEXT_REPRESENTATION |
+def f(a: int) -> int:
+    raise RuntimeError("x" + str(a))
+#### bare_raise | exceptions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> int:
+    try:
+        raise ValueError("z")
+    except ValueError as e:
+        raise
+#### exception_text | exceptions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int) -> str:
+    try:
+        raise ValueError("z")
+    except ValueError as e:
+        return str(e)
+#### assert_statement | exceptions | same | |
+def f(a: int) -> int:
+    assert a > 0, "neg"
+    return a
+#### context_manager | exceptions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: str) -> str:
+    with open(a) as h:
+        return h.read()
+#### async_function | async | blocked | UNSUPPORTED_CONSTRUCT |
+async def f(a: int) -> int:
+    return a
+#### generator | generateurs | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int):
+    yield a
+#### list_comprehension | comprehensions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(xs: list[int]) -> list[int]:
+    return [x * 2 for x in xs]
+#### decorator | decorateurs | blocked | UNSUPPORTED_CONSTRUCT |
+def dec(fn):
+    return fn
+@dec
+def f(a: int) -> int:
+    return a
+#### optional_type | types_complexes | blocked | UNSUPPORTED_CONSTRUCT |
+from typing import Optional
+def f(a: Optional[int]) -> int:
+    if a is None:
+        return -1
+    return a
+#### union_type | types_complexes | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a: int | None) -> bool:
+    return a is not None

@@ -25,7 +25,7 @@ import type { IRValidationResult, TranslationOutcome } from '../types/api';
 
 const PYTHON_SAMPLE = `import math
 
-# Exemple Phase 1 : calcul déterministe Python -> IR -> TypeScript
+# Exemple : calcul déterministe Python -> IR -> TypeScript
 def hypotenuse(a: float, b: float) -> float:
     return math.sqrt(a * a + b * b)
 
@@ -37,7 +37,7 @@ def sum_even(limit: int) -> int:
     return total
 `;
 
-const TS_SAMPLE = `// Exemple Phase 1 : calcul déterministe TypeScript -> IR -> Python
+const TS_SAMPLE = `// Exemple : calcul déterministe TypeScript -> IR -> Python
 export function sumEven(limit: number): number {
   let total: number = 0;
   for (let i = 0; i < limit; i += 2) {
@@ -257,8 +257,8 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 onChange={(e) => handleSourceLangChange(e.target.value)}
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="python">Python (Phase 1)</option>
-                <option value="typescript">TypeScript (Phase 1)</option>
+                <option value="python">Python (sous-ensemble)</option>
+                <option value="typescript">TypeScript (sous-ensemble)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -283,8 +283,8 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 }}
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="typescript">TypeScript (Phase 1)</option>
-                <option value="python">Python (Phase 1)</option>
+                <option value="typescript">TypeScript (sous-ensemble)</option>
+                <option value="python">Python (sous-ensemble)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -390,13 +390,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 <div className="flex items-center gap-2">
                   {outcome?.validation && (
                     <span
+                      title={outcome.validation.message}
                       className={`font-mono ${
-                        outcome.validation.syntax_valid
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-red-700 dark:text-red-400'
+                        outcome.validation.syntax_valid === null
+                          ? 'text-amber-700 dark:text-amber-400'
+                          : outcome.validation.syntax_valid
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-red-700 dark:text-red-400'
                       }`}
                     >
-                      {outcome.validation.syntax_valid ? 'validation : ok' : 'validation : échec'}
+                      {outcome.validation.syntax_valid === null
+                        ? 'compilation : non vérifiée'
+                        : outcome.validation.syntax_valid
+                          ? `compilation : ok${outcome.validation.metadata?.isolation === 'none' ? ' (hors sandbox)' : ''}`
+                          : 'compilation : échec'}
                     </span>
                   )}
                   {outcome?.translated_code && (
@@ -439,7 +446,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                   </p>
                   <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                     {outcome?.blocked
-                      ? 'Des constructions hors sous-ensemble Phase 1 ou des erreurs de syntaxe ont été détectées. Aucune approximation n’a été générée.'
+                      ? 'Des constructions hors du sous-ensemble pris en charge, ou des erreurs de syntaxe, ont été détectées. Aucune approximation n’a été générée. Le détail est dans les diagnostics.'
                       : 'Cliquez sur « Traduire » pour exécuter le pipeline Python ↔ IR ↔ TypeScript.'}
                   </p>
                 </div>

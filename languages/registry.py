@@ -19,15 +19,19 @@ class CompatibilityEntry:
     status: str  # unavailable | experimental | conformant
     conformance_tests_passed: bool
     notes: str = ""
+    verification: dict[str, Any] | None = None  # recorded results of the conformance suite
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data = {
             "source": self.source,
             "target": self.target,
             "status": self.status,
             "conformance_tests_passed": self.conformance_tests_passed,
             "notes": self.notes,
         }
+        if self.verification is not None:
+            data["verification"] = self.verification
+        return data
 
 
 class CompatibilityMatrix:
@@ -84,7 +88,8 @@ class LanguageRegistry:
                 best_id = adapter.language_id
         return best_id, best_score
 
-    def compatibility_matrix(self) -> CompatibilityMatrix:
+    def compatibility_matrix(self, with_verification: bool = False) -> CompatibilityMatrix:
+        """`with_verification` adds the recorded results of the conformance suite (reads and hashes files)."""
         entries: list[CompatibilityEntry] = []
         ids = list(self._adapters.keys())
         for src_id in ids:
@@ -100,15 +105,23 @@ class LanguageRegistry:
                 elif src.capabilities.to_ir and dst.capabilities.from_ir:
                     status = "experimental"
                     notes = (
-                        "Sous-ensemble Phase 1 opérationnel (fonctions, primitifs, expressions, "
-                        "conditions, boucles, tableaux, exceptions simples, imports math). "
-                        "Ne couvre pas tout le langage."
+                        "Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état "
+                        "de chaque construction. Ne couvre pas tout le langage."
                     )
                     passed = False
                 else:
                     status = "unavailable"
                     notes = "Non implémenté — aucun connecteur de traduction opérationnel."
                     passed = False
+                verified = None
+                if with_verification and status == "experimental":
+                    from engine.conformance.matrix import verification
+
+                    verified = verification(src_id, dst_id)
+                    if verified is not None:
+                        # `conformance_tests_passed` keeps its meaning: the whole language pair. It stays
+                        # false; what the suite verified for a subset is in `verification`.
+                        notes = f"{verified['label']}. {notes}"
                 entries.append(
                     CompatibilityEntry(
                         source=src_id,
@@ -116,6 +129,7 @@ class LanguageRegistry:
                         status=status,
                         conformance_tests_passed=passed,
                         notes=notes,
+                        verification=verified,
                     )
                 )
         return CompatibilityMatrix(entries)

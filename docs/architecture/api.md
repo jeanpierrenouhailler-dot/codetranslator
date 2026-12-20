@@ -1,5 +1,14 @@
 # Contrat API v1 (`/api/v1`)
 
+Accès : la passerelle Express écoute sur `127.0.0.1`, accepte seulement les noms `localhost`, `127.0.0.1` et `[::1]`, et
+refuse une origine étrangère (403 `HOST_REFUSED`, `ORIGIN_REFUSED`). Sur une autre adresse, chaque requête porte le jeton
+(`Authorization: Bearer …` ou le cookie posé par `/?token=…`), sinon 401 `ACCESS_TOKEN_REQUIRED`. Un JSON invalide reçoit
+400 `BAD_REQUEST`.
+
+`GET /api/v1/languages/compatibility` : chaque paire couverte par la suite de conformité porte un champ `verification`
+(niveau, cas réussis, état `SUPPORTED`, `PARTIAL`, `UNSUPPORTED` ou `NOT_VERIFIED` par construction). Le champ
+`conformance_tests_passed` concerne la paire entière : il reste faux.
+
 - `GET /api/v1/health`
 - `GET /api/v1/languages`
 - `GET /api/v1/languages/compatibility`

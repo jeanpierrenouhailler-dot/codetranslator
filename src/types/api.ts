@@ -78,6 +78,33 @@ export interface CompatibilityEntry {
   status: 'unavailable' | 'experimental' | 'conformant';
   conformance_tests_passed: boolean;
   notes: string;
+  /** Recorded results of the conformance suite (Python <-> TypeScript only). */
+  verification?: PairVerification;
+}
+
+export type ConstructStatus = 'SUPPORTED' | 'PARTIAL' | 'UNSUPPORTED' | 'NOT_VERIFIED';
+
+export interface PairVerification {
+  level: 'verified_subset' | 'partially_verified' | 'experimental';
+  label: string;
+  reason: string;
+  results_current: boolean;
+  recorded_at: string | null;
+  environment: Record<string, string> | null;
+  command: string;
+  cases: { total: number; passed: number; failed: number };
+  constructs: {
+    id: string;
+    label: string;
+    status: ConstructStatus;
+    cases: number;
+    same: number;
+    warned: string[];
+    blocked: string[];
+    failed: { id: string; reason: string }[];
+  }[];
+  statuses: Record<ConstructStatus, string>;
+  scope: string;
 }
 
 export interface ProjectRecord {
@@ -114,7 +141,8 @@ export interface ValidationReportInfo {
   syntax_valid: boolean | null;
   functional_valid: boolean | null;
   diagnostics: DiagnosticItem[];
-  metadata?: { validator?: string };
+  /** isolation: where tsc ran ('bubblewrap', or 'none' for the host fallback). */
+  metadata?: { validator?: string; isolation?: string };
 }
 
 export interface TranslationOutcome {

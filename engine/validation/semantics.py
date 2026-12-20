@@ -8,8 +8,11 @@ Nothing here executes code, and nothing here proves functional equivalence.
 
 from __future__ import annotations
 
+import keyword
+import re
 from collections.abc import Iterable, Iterator
 from dataclasses import fields, is_dataclass
+from functools import cached_property
 from typing import Any
 
 from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
@@ -35,20 +38,44 @@ _INDEX_HELPERS = {
     "python": {"read": ("_ts_item",), "write": ("_ts_store_item", "_ts_index"), "update": ("_ts_index",)},
 }
 _INDEX_HELPER_GLOBALS = {"typescript": {"Array", "Number", "RangeError", "TypeError"}, "python": {"IndexError", "int", "len"}}
+# Names a declaration cannot take in the target language.
+_RESERVED = {
+    "python": set(keyword.kwlist),
+    "typescript": {
+        "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else", "enum",
+        "export", "extends", "false", "finally", "for", "function", "if", "import", "in", "instanceof", "new", "null",
+        "return", "super", "switch", "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield",
+        "let", "static", "implements", "interface", "package", "private", "protected", "public", "await", "arguments", "eval",
+    },
+}
+_EXACT_INTEGER = 2**53  # beyond it a JavaScript number no longer holds every integer
 _PRIMITIVES = {"int": "number", "float": "number", "number": "number", "string": "string", "bool": "bool"}
 
 
+_NESTED: dict[type, tuple[str, ...] | None] = {}
+
+
+def _nested_fields(cls: type) -> tuple[str, ...] | None:
+    """Field names of an IR dataclass, read once per class; None for anything else."""
+    if cls not in _NESTED:
+        _NESTED[cls] = tuple(f.name for f in fields(cls)) if is_dataclass(cls) else None
+    return _NESTED[cls]
+
+
 def walk(node: Any) -> Iterator[Any]:
-    """Yield every IR dataclass nested in `node`, itself included."""
-    if isinstance(node, tuple):
-        for item in node:
-            yield from walk(item)
-    elif is_dataclass(node):
-        yield node
-        for f in fields(node):
-            value = getattr(node, f.name)
-            if isinstance(value, tuple) or is_dataclass(value):
-                yield from walk(value)
+    """Yield every IR dataclass nested in `node`, itself included, parents before children."""
+    pending = [node]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, tuple):
+            pending.extend(reversed(item))
+            continue
+        names = _nested_fields(type(item))
+        if names is None:
+            continue
+        yield item
+        children = [getattr(item, name) for name in names]
+        pending.extend(reversed([c for c in children if isinstance(c, tuple) or _nested_fields(type(c)) is not None]))
 
 
 def identifiers(node: Any) -> set[str]:
@@ -97,6 +124,17 @@ def _mutated_names(stmts: tuple[IRStatement, ...]) -> set[str]:
                 if root:
                     names.add(root)
     return names
+
+
+def _integral(expr: IRExpression | None, positive: bool = False) -> bool:
+    """True for an integer literal (non-negative if asked), or for the length of a collection."""
+    if expr is None:
+        return False
+    if expr.kind == "member" and expr.raw == "length" or expr.kind == "call" and expr.callee == "len":
+        return True
+    if expr.kind == "unary" and expr.operator == "-" and expr.operands and not positive:
+        expr = expr.operands[0]
+    return expr.kind == "literal" and bool(re.fullmatch(r"\d+", expr.raw or ""))
 
 
 def _type_name(ir_type: IRType | None) -> str | None:
@@ -151,6 +189,24 @@ class _Checker:
             self.module_env[fn.name] = None
         self.bound |= {c.name for c in module.constants} | {v.name for v in module.variables} | set(self.functions)
 
+    @cached_property
+    def _has_float(self) -> bool:
+        """Read only when a division needs it: the walk is costly on large modules."""
+        return any(
+            isinstance(n, IRType) and n.name == "float" or isinstance(n, IRExpression) and n.kind == "literal" and n.literal_type == "float"
+            for n in walk(self.module)
+        )
+
+    def bind(self, name: str | None, node: Any) -> None:
+        """Every name the generated code declares goes through here."""
+        if name and name in _RESERVED.get(self.target, set()):
+            self.error(
+                "RESERVED_NAME",
+                f"'{name}' est un mot réservé en {self.target} : le code généré ne serait pas valide.",
+                node,
+                hint="Renommez ce symbole dans la source.",
+            )
+
     # -- reporting ---------------------------------------------------------
     def error(self, code: str, message: str, node: Any = None, hint: str | None = None) -> None:
         self._add(code, message, DiagnosticSeverity.ERROR, node, hint)
@@ -176,6 +232,8 @@ class _Checker:
     # -- entry point -------------------------------------------------------
     def run(self) -> list[Diagnostic]:
         self._check_order()
+        for item in (*self.module.constants, *self.module.variables, *self.module.functions):
+            self.bind(item.name, item)
         for item in self.module.constants:
             self.expr(item.value, self.module_env)
         for var in self.module.variables:
@@ -227,6 +285,7 @@ class _Checker:
     def _function(self, fn: IRFunction) -> None:
         env = dict(self.module_env)
         for param in fn.parameters:
+            self.bind(param.name, param)
             env[param.name] = _type_name(param.type_ref)
             self.bound.add(param.name)
             default = param.default_value
@@ -260,6 +319,7 @@ class _Checker:
         self.block(stmts, {**env, **names}, in_function=in_function, own=own | set(names))
 
     def _bind_loop(self, name: str, node: Any, own: set[str], in_function: bool) -> None:
+        self.bind(name, node)
         self.bound.add(name)
         if name in own or (not in_function and name in self.module_env):
             self.error(
@@ -281,6 +341,7 @@ class _Checker:
                     f"'{var.name}' masque une variable d'un bloc englobant ; Python n'a pas de portée de bloc et l'écraserait.",
                     stmt,
                 )
+            self.bind(var.name, stmt)
             env[var.name] = _type_name(var.type_ref) or inferred
             own.add(var.name)
             self.bound.add(var.name)
@@ -291,6 +352,8 @@ class _Checker:
             self._divisor((stmt.operator or "")[:-1], stmt.expression)
             if target.kind == "index" and len(target.operands) == 2:
                 self._index(target, env, "write" if stmt.operator == "=" else "update")
+                if stmt.operator == "%=":  # only `name %= x` is rewritten with Python's modulo
+                    self.warn("MODULO_SIGN", "Le signe du modulo diffère entre Python et TypeScript pour des opérandes négatifs.", stmt)
             elif target.kind != "identifier":
                 self.expr(target, env)
             elif self.source == "typescript" and in_function and target.raw not in own and target.raw in self.module_env:
@@ -308,6 +371,7 @@ class _Checker:
                 elif target.raw not in own:
                     if self.source == "typescript" and target.raw not in env:
                         self.error("UNDEFINED_SYMBOL", f"Affectation à '{target.raw}', jamais déclarée.", stmt)
+                    self.bind(target.raw, stmt)
                     env[target.raw] = value
                     own.add(target.raw)
                     self.bound.add(target.raw)
@@ -342,6 +406,7 @@ class _Checker:
                         f"'except {exc.error_type.name}' devient un catch général : les autres exceptions seraient aussi interceptées.",
                         stmt,
                     )
+                self.bind(exc.binding_name, stmt)
                 self._nested(exc.try_body, env, in_function, own)
                 self._nested(exc.catch_body, env, in_function, own, **{exc.binding_name or "err": "error"})
                 self._nested(exc.finally_body, env, in_function, own)
@@ -364,6 +429,14 @@ class _Checker:
             if loop.init_stmt and loop.init_stmt.variable_decl and loop.init_stmt.variable_decl.initializer:
                 self.expr(loop.init_stmt.variable_decl.initializer, env)
             self.expr(loop.condition, {**env, name: "number"})
+            init = loop.init_stmt.variable_decl.initializer if loop.init_stmt and loop.init_stmt.variable_decl else None
+            stop = loop.condition.operands[1] if loop.condition.kind == "binary" and len(loop.condition.operands) == 2 else None
+            if self.target == "python" and not all(_integral(e) for e in (init, stop) if e is not None):
+                self.warn(
+                    "LOOP_BOUND_INTEGER",
+                    "La boucle devient range(), qui n'accepte que des entiers : une borne décimale lève TypeError en Python.",
+                    stmt,
+                )
             changed = mutated & (identifiers(loop.condition) | {name})
             if changed:
                 self.error(
@@ -403,19 +476,60 @@ class _Checker:
             self.warn("TRUTHINESS_UNCERTAIN", "Condition sur une valeur de type inconnu : la véracité peut différer.", expr)
 
     def _operator(self, op: str, left: str | None, right: str | None, node: Any) -> str | None:
+        types = {left, right}
+        sequence = any(t and t.startswith("array") for t in types) or op == "*" and "string" in types
+        if self.source == "python" and op in ("+", "*") and sequence:
+            self.error(
+                "SEQUENCE_OPERATOR",
+                f"'{op}' sur une liste ou une chaîne (concaténation, répétition) n'a pas d'équivalent établi en TypeScript.",
+                node,
+            )
+            return None
+        if self.source == "python" and "bool" in types and op in ("+", "-", "*", "/", "//", "%", "**"):
+            self.error("BOOLEAN_ARITHMETIC", "Python calcule avec True et False ; TypeScript strict refuse un booléen dans un calcul.", node)
+            return "number"
+        if self.source == "typescript" and op == "+" and None in types:
+            self.warn(
+                "TYPE_UNKNOWN_OPERATION",
+                "'+' sur une valeur de type inconnu : TypeScript concatène un texte et un nombre, Python lève TypeError.",
+                node,
+                hint="Annotez les types dans la source.",
+            )
+        if self.source == "python" and op in ("*", "**"):
+            self.warn(
+                "INTEGER_PRECISION",
+                "Les entiers Python n'ont pas de limite ; au-delà de 2^53, un nombre TypeScript perd des chiffres.",
+                node,
+            )
+        if op == "**" and not _integral(node.operands[1] if isinstance(node, IRExpression) and len(node.operands) == 2 else None, positive=True):
+            self.warn(
+                "MATH_DOMAIN",
+                "Puissance : 0 ** -1, une base négative avec un exposant décimal ou un débordement lèvent une exception en "
+                "Python, alors que TypeScript rend Infinity ou NaN.",
+                node,
+            )
         if op == "+":
             pair = {left, right}
             if "string" in pair and pair & {"number", "bool"}:
                 self.error("IMPLICIT_CONVERSION", "Concaténer une chaîne et un nombre échoue en Python.", node,
                            hint="Convertissez explicitement le nombre en chaîne.")
             return left if left == right else None
-        if op == "%":
+        if op == "%" and self.source == "python":
+            self.used_target_names.add("__pyMod")  # Python's modulo is reproduced exactly
+        elif op == "%":
             self.warn("MODULO_SIGN", "Le signe du modulo diffère entre Python et TypeScript pour des opérandes négatifs.", node)
         return "number" if op in ("-", "*", "/", "//", "%", "**") else None
 
     def expr(self, expr: IRExpression, env: dict[str, str | None], statement: bool = False) -> str | None:
         kind = expr.kind
         if kind == "literal":
+            if re.fullmatch(r"\d+", expr.raw or "") and int(expr.raw) > _EXACT_INTEGER:
+                self.error(
+                    "LITERAL_PRECISION",
+                    f"Le nombre {expr.raw} dépasse 2^53 : TypeScript ne le représente pas exactement, les deux versions "
+                    "calculeraient des valeurs différentes.",
+                    expr,
+                )
             return _PRIMITIVES.get(expr.literal_type or "")
 
         if kind == "identifier":
@@ -520,6 +634,13 @@ class _Checker:
         if self.target == "typescript":  # reproduced by a generated check
             self.used_target_names.add("__pyDivisor")
             self.used_helper_globals.add("RangeError")
+            if self._has_float:
+                self.warn(
+                    "ZERO_DIVISION_MESSAGE",
+                    "Diviser un nombre décimal par zéro lève bien une exception, mais son message est celui des entiers "
+                    "(« division by zero » au lieu de « float division by zero ») : TypeScript ne distingue pas 3.0 de 3.",
+                    divisor,
+                )
         else:
             self.warn(
                 "DIVISION_BY_ZERO",
@@ -549,6 +670,12 @@ class _Checker:
                     types.append(self.expr(side, env))
             if any(t and t.startswith("array") for t in types):
                 self.error("ARRAY_EQUALITY", "Python compare le contenu des listes, TypeScript leur identité.", expr)
+            elif self.source == "python" and None not in types and len(set(types)) == 2:
+                self.error(
+                    "MIXED_TYPE_EQUALITY",
+                    f"Comparaison entre {types[0]} et {types[1]} : Python l'accepte (True == 1 est vrai), TypeScript strict la refuse.",
+                    expr,
+                )
             if self.source == "typescript" and op in ("==", "!="):
                 self.warn("LOOSE_EQUALITY", "L'égalité '==' de TypeScript convertit les types, celle de Python non.", expr)
             return "bool"
@@ -569,9 +696,11 @@ class _Checker:
             if called and name in allowed:
                 return "number" if base.raw == "Math" else None
         else:
-            self.expr(base, env)
+            base_type = self.expr(base, env)
             if self.source == "typescript" and name == "length" and not called:
                 self.used_target_names.add("len")
+                if base_type == "string":
+                    self._string_length(expr)
                 return "number"
             if called and name == ("append" if self.source == "python" else "push"):
                 return None
@@ -594,6 +723,7 @@ class _Checker:
                 return None
             if base.kind == "identifier" and base.raw in self.math_aliases:
                 self.used_target_names.add("Math")
+                self._math_domain(name, expr)
                 return "number"
             if self.source == "typescript" and base.kind == "identifier" and base.raw not in env:
                 if base.raw == "console":
@@ -607,6 +737,7 @@ class _Checker:
                 if not minimum <= len(args) <= maximum:
                     self.error("UNSUPPORTED_CONSTRUCT", f"Math.{name} avec {len(args)} argument(s) n'est pas traduit.", expr)
                 self._rounding(name, expr)
+                self._math_domain(name, expr)
                 return "number"
             return None
 
@@ -627,12 +758,15 @@ class _Checker:
         if name in env:
             if is_math_symbol:
                 self.used_target_names.add("Math")
+                self._math_domain(name, expr)
                 return "number"
             fn = self.functions.get(name)
             return _type_name(fn.return_type) if fn else None
         if name in SOURCE_GLOBALS.get(self.source, set()) and name not in ("Math", "console"):
-            if len(args) != 1 and name not in ("print", "min", "max"):
+            if len(args) != 1 and name not in ("print", "min", "max") or name in ("min", "max") and len(args) < 2:
                 self.error("UNSUPPORTED_CONSTRUCT", f"{name}() avec {len(args)} argument(s) n'est pas traduit.", expr)
+            if name == "len" and arg_types[:1] == ["string"]:
+                self._string_length(expr)
             if name in mapped:
                 self.used_target_names.add(mapped[name])
             self._rounding(name, expr)
@@ -644,6 +778,22 @@ class _Checker:
             return "number"
         self.expr(callee, env)
         return None
+
+    def _math_domain(self, name: str, expr: IRExpression) -> None:
+        if name in PROVEN_MATH_FUNCTIONS:
+            self.warn(
+                "MATH_DOMAIN",
+                "sqrt d'un nombre négatif, floor ou ceil d'un infini ou de NaN lèvent une exception en Python ; "
+                "TypeScript rend NaN ou l'infini.",
+                expr,
+            )
+
+    def _string_length(self, expr: IRExpression) -> None:
+        self.warn(
+            "STRING_LENGTH_UNITS",
+            "Python compte les caractères d'une chaîne, TypeScript ses unités UTF-16 : la longueur diffère avec un emoji.",
+            expr,
+        )
 
     def _rounding(self, name: str, expr: IRExpression) -> None:
         if name == "round":
