@@ -941,7 +941,11 @@ async function start(): Promise<void> {
   } else {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        // Imported projects contain tsconfig.json files: watching them would reload the page.
+        watch: process.env.DISABLE_HMR === 'true' ? null : { ignored: [`${WORKSPACE_ROOT}/**`] },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
