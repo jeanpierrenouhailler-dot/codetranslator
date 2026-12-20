@@ -1,4 +1,4 @@
-"""Python AST -> IR v0.2.0 parser with exact spans and strict subset diagnostics.
+"""Python AST -> IR parser with exact spans and strict subset diagnostics.
 
 Uses Tree-sitter when `tree_sitter` + `tree_sitter_python` are available in Python,
 and otherwise falls back transparently to Python's stdlib `ast` module (never executing
@@ -29,6 +29,7 @@ from engine.ir.schema import (
     IRExpression,
     IRFunction,
     IRImport,
+    IRImportBinding,
     IRLoop,
     IRModule,
     IRParameter,
@@ -560,10 +561,20 @@ class _PythonIRBuilder:
                         scope="local",
                     ),
                 )
+                step_sign = _literal_int_sign(args[2]) if len(args) == 3 else 1
+                if step_sign is None:
+                    self.diag(
+                        "UNSUPPORTED_CONSTRUCT",
+                        "range() avec un pas non littéral ou nul : le sens de la boucle ne peut pas être établi.",
+                        DiagnosticSeverity.ERROR,
+                        node,
+                        blocking=True,
+                    )
+                    return None
                 cond_expr = IRExpression(
                     id=self.ids.next("expr"),
                     kind="binary",
-                    operator="<",
+                    operator="<" if step_sign > 0 else ">",
                     operands=(
                         IRExpression(id=self.ids.next("expr"), kind="identifier", raw=binding),
                         stop_expr,
@@ -615,9 +626,10 @@ class _PythonIRBuilder:
             if len(node.handlers) > 1:
                 self.diag(
                     "SEMANTIC_DIFFERENCE",
-                    "Plusieurs blocs 'except' fusionnés : seul le premier est traduit fidèlement en Phase 1.",
-                    DiagnosticSeverity.WARNING,
+                    "Plusieurs blocs 'except' ne peuvent pas être fusionnés sans changer le comportement.",
+                    DiagnosticSeverity.ERROR,
                     node,
+                    blocking=True,
                 )
             if node.handlers:
                 handler = node.handlers[0]
@@ -691,6 +703,40 @@ class _PythonIRBuilder:
                 location=loc,
             )
 
+        if isinstance(node, ast.Assert):
+            message = self.convert_expr(node.msg) if node.msg is not None else IRExpression(
+                id=self.ids.next("expr"), kind="literal", raw="assertion échouée", literal_type="string", location=loc
+            )
+            raise_stmt = IRStatement(
+                id=self.ids.next("stmt"),
+                kind="exception",
+                exception_stmt=IRException(
+                    id=self.ids.next("exc"),
+                    action="raise",
+                    error_type=IRType(id=self.ids.next("type"), name="AssertionError", kind="named"),
+                    message_expr=message,
+                    location=loc,
+                ),
+                location=loc,
+            )
+            return IRStatement(
+                id=self.ids.next("stmt"),
+                kind="condition",
+                condition_stmt=IRCondition(
+                    id=self.ids.next("cond"),
+                    test=IRExpression(
+                        id=self.ids.next("expr"),
+                        kind="unary",
+                        operator="not",
+                        operands=(self.convert_expr(node.test),),
+                        location=loc,
+                    ),
+                    consequent=(raise_stmt,),
+                    location=loc,
+                ),
+                location=loc,
+            )
+
         if isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.With, ast.AsyncWith, ast.Match, ast.FunctionDef)):
             self.diag(
                 "UNSUPPORTED_CONSTRUCT",
@@ -720,7 +766,7 @@ class _PythonIRBuilder:
                 node,
                 blocking=True,
             )
-        if node.args.vararg or node.args.kwarg or node.args.kwonlyargs:
+        if node.args.vararg or node.args.kwarg or node.args.kwonlyargs or node.args.posonlyargs:
             self.diag(
                 "UNSUPPORTED_CONSTRUCT",
                 f"Les paramètres *args / **kwargs / keyword-only sur '{node.name}' ne sont pas pris en charge en Phase 1.",
@@ -765,8 +811,31 @@ class _PythonIRBuilder:
         )
 
 
+def _literal_int_sign(node: ast.expr) -> int | None:
+    """Sign of a literal integer step, or None when it is dynamic or zero."""
+    sign = 1
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        node, sign = node.operand, -1
+    if isinstance(node, ast.Constant) and type(node.value) is int and node.value != 0:
+        return sign if node.value > 0 else -sign
+    return None
+
+
+def _is_main_guard(node: ast.stmt) -> bool:
+    """Match exactly `if __name__ == "__main__":` without an else branch."""
+    if not (isinstance(node, ast.If) and not node.orelse and isinstance(node.test, ast.Compare)):
+        return False
+    test = node.test
+    if len(test.ops) != 1 or not isinstance(test.ops[0], ast.Eq):
+        return False
+    sides = [test.left, test.comparators[0]]
+    return any(isinstance(s, ast.Name) and s.id == "__name__" for s in sides) and any(
+        isinstance(s, ast.Constant) and s.value == "__main__" for s in sides
+    )
+
+
 def parse_python_to_ir(file_path: str, source: str) -> AnalysisResult:
-    """Parse Python source into a versioned IRModule v0.2.0 without executing code."""
+    """Parse Python source into a versioned IRModule without executing code."""
     ts_parser = create_python_parser()
     parser_label = (
         "tree-sitter-python (available)" if ts_parser is not None else "python-stdlib-ast (tree-sitter non installé)"
@@ -806,6 +875,7 @@ def parse_python_to_ir(file_path: str, source: str) -> AnalysisResult:
     variables: list[IRVariable] = []
     functions: list[IRFunction] = []
     statements: list[IRStatement] = []
+    entry_statements: list[IRStatement] = []
 
     module_name = file_path.rsplit("/", 1)[-1].removesuffix(".py") or "module"
 
@@ -827,6 +897,7 @@ def parse_python_to_ir(file_path: str, source: str) -> AnalysisResult:
                         source=alias.name,
                         alias=alias.asname,
                         dependency_ref=dep_id,
+                        import_kind="namespace",
                         location=_loc(file_path, node),
                     )
                 )
@@ -843,7 +914,7 @@ def parse_python_to_ir(file_path: str, source: str) -> AnalysisResult:
             dependencies.append(
                 IRDependency(
                     id=dep_id,
-                    name=mod,
+                    name="." * node.level + mod,
                     scope="stdlib" if mod in PROVEN_STDLIB_IMPORTS else "runtime",
                     location=_loc(file_path, node),
                 )
@@ -854,6 +925,8 @@ def parse_python_to_ir(file_path: str, source: str) -> AnalysisResult:
                     source=mod,
                     symbols=tuple(a.name for a in node.names),
                     is_relative=node.level > 0,
+                    level=node.level,
+                    bindings=tuple(IRImportBinding(name=a.name, local_name=a.asname or a.name) for a in node.names),
                     dependency_ref=dep_id,
                     location=_loc(file_path, node),
                 )
@@ -865,6 +938,11 @@ def parse_python_to_ir(file_path: str, source: str) -> AnalysisResult:
                     DiagnosticSeverity.WARNING,
                     node,
                 )
+        elif _is_main_guard(node):
+            for sub in node.body:
+                converted = builder.convert_stmt(sub)
+                if converted is not None:
+                    entry_statements.append(converted)
         elif isinstance(node, ast.FunctionDef):
             functions.append(builder.convert_function(node))
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
@@ -948,6 +1026,7 @@ def parse_python_to_ir(file_path: str, source: str) -> AnalysisResult:
         variables=tuple(variables),
         functions=tuple(functions),
         statements=tuple(statements),
+        entry_statements=tuple(entry_statements),
         comments=_extract_comments(source),
         diagnostics=tuple(builder.diagnostics),
     )
@@ -956,7 +1035,7 @@ def parse_python_to_ir(file_path: str, source: str) -> AnalysisResult:
     msg = (
         "Constructions non prises en charge détectées — traduction bloquée."
         if builder.blocked
-        else "Analyse Python vers IR v0.2.0 réussie."
+        else f"Analyse Python vers IR v{CURRENT_IR_VERSION} réussie."
     )
     return AnalysisResult(
         status=status,

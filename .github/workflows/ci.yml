@@ -13,7 +13,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Run Python Phase 0 test suite
+      # The tests validate generated TypeScript with tsc and run the demo projects with Node >= 22.18.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --legacy-peer-deps --no-package-lock --no-audit --no-fund
+      - name: Run the Python test suite
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Install optional lint/type tools and check
         run: |
@@ -27,6 +32,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci || npm install
+      - run: npm install --legacy-peer-deps --no-package-lock --no-audit --no-fund
       - run: npm run lint
       - run: npm run build

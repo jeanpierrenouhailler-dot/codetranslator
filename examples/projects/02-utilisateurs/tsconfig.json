@@ -1,0 +1,4 @@
+{
+  // Configuration d'origine, remplacée lors de la migration
+  "compilerOptions": { "target": "ES2022", "module": "NodeNext", "strict": true, "allowImportingTsExtensions": true, "noEmit": true }
+}

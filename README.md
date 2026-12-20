@@ -1,8 +1,10 @@
-# CodeTranslator — Phase 0 (Fondations architecturales)
+# CodeTranslator
 
 Plateforme open source local-first destinée à traduire du code informatique d'un langage de programmation vers un autre.
 
-> **Statut Phase 0** : cette version livre l'architecture, les contrats, le schéma IR v0.1.0, la persistance SQLite, le squelette Tauri 2, l'API `/api/v1` et l'interface React/Monaco. **Aucun traducteur complet n'est encore implémenté.**
+> **Statut Phase 2** : CodeTranslator traduit un sous-ensemble de Python et de TypeScript, dans les deux sens, pour un fichier ou un projet complet. Ce qu'il ne sait pas traduire est bloqué et expliqué. **Un projet exporté n'est pas prouvé équivalent : testez-le.**
+
+Pour migrer un projet, ouvrez l'espace **Projets**. Voir [la migration de projets](docs/architecture/projects.md).
 
 ## Architecture du monorepo
 
@@ -10,17 +12,21 @@ Plateforme open source local-first destinée à traduire du code informatique d'
 - `apps/desktop/` : Squelette Tauri 2 avec permissions minimales.
 - `server.ts` : Serveur Express + `node:sqlite` implémentant `/api/v1` en direct pour l'aperçu local.
 - `backend/` : Architecture Python FastAPI + SQLite (`api`, `application`, `projects`, `persistence`).
-- `engine/` : Cœur modulaire Python sans dépendance frontend ni IA (`core`, `ir`, `analysis`, `translation`, `validation`, `diagnostics`).
+- `engine/` : Cœur modulaire Python sans dépendance frontend ni IA (`core`, `ir`, `analysis`, `project`, `translation`, `validation`, `diagnostics`).
 - `languages/` : Contrat `LanguageAdapter`, registre, matrice de compatibilité et connecteur expérimental `demo-exp`.
 - `ai/` : Interfaces de fournisseurs IA optionnels (désactivés par défaut).
 - `sandbox/` : Contrats d'exécution isolée et politiques de sécurité (refus réseau et exécution directe interdite).
 - `shared/schemas/` : Schémas JSON Schema versionnés et exemple IR v0.1.0.
+- `examples/projects/` : Cinq projets de démonstration multi-fichiers.
 - `tests/` : Tests unitaires, sécurité, IR, connecteurs et persistance SQLite.
 - `docs/` : Documentation d'architecture, feuille de route et ADR.
 
 ## Commandes principales
 
 ```bash
+# Dépendances (--legacy-peer-deps contourne un conflit de versions entre paquets)
+npm install --legacy-peer-deps
+
 # Serveur de développement Web + API SQLite (port 3000)
 npm run dev
 
@@ -30,7 +36,7 @@ npm run lint
 # Build frontend
 npm run build
 
-# Tests automatisés Python (Phase 0)
+# Tests automatisés Python (nécessitent les dépendances npm et Node.js >= 22.18)
 npm run test:python
 
 # API FastAPI (si FastAPI et Uvicorn sont installés)

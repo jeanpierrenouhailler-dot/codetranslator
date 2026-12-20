@@ -8,6 +8,7 @@ from enum import Enum
 from typing import Any
 
 from engine.analysis import AnalysisResult
+from engine.analysis.outline import ModuleOutline
 from engine.ir.schema import IRModule
 from engine.validation import ValidationReport
 
@@ -146,6 +147,10 @@ class LanguageAdapter(ABC):
     @abstractmethod
     def parse_to_ir(self, file_path: str, content: str) -> AnalysisResult:
         """Convert source code into a versioned IRModule."""
+
+    def outline(self, file_path: str, content: str) -> ModuleOutline | None:
+        """Extract imports and symbols, even from files that cannot be translated."""
+        return None
 
     @abstractmethod
     def generate_from_ir(self, module: IRModule) -> str:

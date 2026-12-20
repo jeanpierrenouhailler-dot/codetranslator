@@ -1,0 +1,182 @@
+"""Generate target configuration, launchers and test runners."""
+
+from __future__ import annotations
+
+import json
+import posixpath
+import re
+from typing import Any
+
+from engine.validation.semantics import executable
+from languages.typescript.generator import ENTRY_FUNCTION_NAME
+
+from .graph import _ancestors, is_test_file
+from .model import ProjectModel
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
+
+
+def _relative(importer: str, imported: str) -> str:
+    path = posixpath.relpath(imported, posixpath.dirname(importer) or ".")
+    return path if path.startswith(".") else f"./{path}"
+
+
+def _test_functions(model: ProjectModel, path: str) -> list[str]:
+    linked = model.linked[path].module
+    return [f.name for f in linked.functions if f.name.lower().startswith("test") and not f.parameters]
+
+
+def scaffold(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Build generated files from the modules in `ready`; returns files and launch scripts."""
+    if model.target_language == "typescript":
+        return _typescript(model, ready, set(taken), _slug(name))
+    return _python(model, ready, set(taken), _slug(name))
+
+
+def _launch_record(script: dict[str, Any], target: str | None, note: str = "") -> dict[str, Any]:
+    return {
+        "name": script["name"], "origin": script["origin"], "source_command": script["command"],
+        "target_command": target, "status": "adapted" if target else "manual",
+        "note": note or ("" if target else "À adapter manuellement."),
+    }
+
+
+def _typescript(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    files: dict[str, str] = {}
+    scripts: dict[str, str] = {"typecheck": "tsc --noEmit", "build": "tsc"}
+    launches: list[dict[str, Any]] = []
+
+    def launcher(label: str, module: str, function: str) -> str:
+        path = model.layout.unique(f"launch/{_slug(label)}.ts", taken | set(files))
+        files[path] = (
+            f"// Lanceur généré : équivalent de l'exécution directe de {module}.\n"
+            f'import {{ {function} }} from "{_relative(path, model.layout.paths[module])}";\n\n{function}();\n'
+        )
+        return f"node {path}"
+
+    started: list[tuple[str, str]] = []
+    for entry in model.graph.entry_points:
+        path = entry["path"]
+        if path not in ready:
+            launches.append(_launch_record({"name": path, "origin": path, "command": f"python {path}"}, None, "Point d'entrée non traduit."))
+            continue
+        module = model.linked[path].module
+        if module.entry_statements:
+            command = launcher(path.removesuffix(".py"), path, ENTRY_FUNCTION_NAME)
+        elif executable(module.statements):
+            command = f"node {model.layout.paths[path]}"
+        else:
+            continue  # reached through a declared script, handled below
+        started.append((path, command))
+        launches.append(_launch_record({"name": path, "origin": path, "command": f"python {path}"}, command))
+    for script in model.launch_scripts:
+        module_path, function = script["module"], script["function"]
+        target = None
+        if module_path in ready and function:
+            fn = next((f for f in model.linked[module_path].module.functions if f.name == function), None)
+            if fn and fn.exported and all(p.default_value for p in fn.parameters):
+                target = launcher(script["name"], module_path, function)
+                started.append((script["name"], target))
+        launches.append(_launch_record(script, target))
+    for index, (label, command) in enumerate(started):
+        scripts["start" if index == 0 else f"start:{_slug(label.removesuffix('.py'))}"] = command
+
+    tests = [p for p in model.modules if p in ready and is_test_file(p) and _test_functions(model, p)]
+    if tests:
+        path = model.layout.unique("run_tests.ts", taken | set(files))
+        lines = ["// Exécute les fonctions de test traduites ; une exception signale un échec."]
+        calls: list[str] = []
+        for number, test in enumerate(tests):
+            lines.append(f'import * as t{number} from "{_relative(path, model.layout.paths[test])}";')
+            calls += [f'  ["{test}::{fn}", t{number}.{fn}],' for fn in _test_functions(model, test)]
+        lines += [
+            "", "const tests: Array<[string, () => unknown]> = [", *calls, "];", "",
+            "let failures = 0;", "for (const [name, run] of tests) {", "  try {", "    run();", "    console.log(`ok - ${name}`);",
+            "  } catch (error) {", "    failures += 1;", "    console.log(`not ok - ${name}: ${String(error)}`);", "  }", "}",
+            "if (failures > 0) {", "  throw new Error(`${failures} test(s) en échec`);", "}",
+        ]
+        files[path] = "\n".join(lines) + "\n"
+        scripts["test"] = f"node {path}"
+
+    files["package.json"] = json.dumps(
+        {
+            "name": name, "version": "0.0.0", "private": True, "type": "module",
+            "engines": {"node": ">=22.18"}, "scripts": scripts, "devDependencies": {"typescript": ">=5.7"},
+        },
+        indent=2,
+    ) + "\n"
+    files["tsconfig.json"] = json.dumps(
+        {
+            "compilerOptions": {
+                "target": "ES2022", "module": "NodeNext", "lib": ["ES2022", "DOM"], "types": [], "strict": True,
+                "moduleDetection": "force", "rewriteRelativeImportExtensions": True, "skipLibCheck": True,
+                "rootDir": ".", "outDir": "dist",
+            },
+            "include": ["**/*.ts"], "exclude": ["node_modules", "dist"],
+        },
+        indent=2,
+    ) + "\n"
+    return files, launches
+
+
+def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    files: dict[str, str] = {}
+    launches: list[dict[str, Any]] = []
+    for path in ready:
+        for directory in _ancestors(model.layout.paths[path]):
+            if directory and f"{directory}/__init__.py" not in taken:
+                files[f"{directory}/__init__.py"] = ""
+
+    entries: dict[str, str] = {}
+    for entry in model.graph.entry_points:
+        path = entry["path"]
+        if path in ready:
+            entries[path.removesuffix(".ts")] = model.layout.paths[path].removesuffix(".py").replace("/", ".")
+    runner = model.layout.unique("run.py", taken | set(files))
+    for script in model.launch_scripts:
+        module = script["module"]
+        key = module.removesuffix(".ts") if module else None
+        launches.append(_launch_record(script, f"python {runner} {key}" if key in entries else None))
+    declared = {s["module"] for s in model.launch_scripts}
+    for entry in model.graph.entry_points:
+        path = entry["path"]
+        key = path.removesuffix(".ts")
+        if path not in declared:
+            record = {"name": path, "origin": path, "command": f"node {path}"}
+            launches.append(_launch_record(record, f"python {runner} {key}" if key in entries else None))
+    if entries:
+        files[runner] = (
+            '"""Lanceur généré : exécute un point d\'entrée du projet migré depuis sa racine."""\n\n'
+            "import runpy\nimport sys\nfrom pathlib import Path\n\n"
+            f"ENTRY_POINTS = {json.dumps(entries, indent=4, ensure_ascii=False)}\n\n"
+            'if __name__ == "__main__":\n'
+            "    sys.path.insert(0, str(Path(__file__).resolve().parent))\n"
+            "    name = sys.argv[1] if len(sys.argv) > 1 else next(iter(ENTRY_POINTS))\n"
+            "    if name not in ENTRY_POINTS:\n"
+            '        raise SystemExit("Points d\'entrée : " + ", ".join(ENTRY_POINTS))\n'
+            '    runpy.run_module(ENTRY_POINTS[name], run_name="__main__")\n'
+        )
+
+    tests = [p for p in model.modules if p in ready and is_test_file(p) and _test_functions(model, p)]
+    if tests:
+        runner_path = model.layout.unique("run_tests.py", taken | set(files))
+        cases = [
+            f'    ("{model.layout.paths[t].removesuffix(".py").replace("/", ".")}", "{fn}"),'
+            for t in tests for fn in _test_functions(model, t)
+        ]
+        files[runner_path] = "\n".join([
+            '"""Exécute les fonctions de test traduites ; une exception signale un échec."""', "",
+            "import importlib", "import sys", "from pathlib import Path", "",
+            "TESTS = [", *cases, "]", "", 'if __name__ == "__main__":',
+            "    sys.path.insert(0, str(Path(__file__).resolve().parent))", "    failures = 0", "    for module, name in TESTS:",
+            "        try:", "            getattr(importlib.import_module(module), name)()",
+            '            print(f"ok - {module}::{name}")', "        except Exception as error:", "            failures += 1",
+            '            print(f"not ok - {module}::{name}: {error}")', "    sys.exit(1 if failures else 0)",
+        ]) + "\n"
+    files["pyproject.toml"] = (
+        f'[project]\nname = "{name}"\nversion = "0.0.0"\nrequires-python = ">=3.11"\n'
+        "# Aucune dépendance ajoutée : voir _codetranslator/dependencies.md\ndependencies = []\n"
+    )
+    return files, launches

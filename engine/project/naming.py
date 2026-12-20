@@ -1,0 +1,68 @@
+"""Map source module paths to target paths, keeping the project layout."""
+
+from __future__ import annotations
+
+import keyword
+import posixpath
+import re
+import sys
+from dataclasses import dataclass, field
+
+from .graph import _ancestors
+
+
+@dataclass
+class TargetLayout:
+    paths: dict[str, str] = field(default_factory=dict)
+    renamed: dict[str, str] = field(default_factory=dict)  # source path -> reason
+    collisions: dict[str, str] = field(default_factory=dict)  # source path -> conflicting target
+
+    def unique(self, wanted: str, taken: set[str]) -> str:
+        """Find a free path for a generated file next to project files."""
+        stem, ext = posixpath.splitext(wanted)
+        candidate, n = wanted, 2
+        lowered = {t.lower() for t in taken}
+        while candidate.lower() in lowered:
+            candidate, n = f"{stem}_{n}{ext}", n + 1
+        return candidate
+
+
+def _python_identifier(segment: str) -> str:
+    name = re.sub(r"\W", "_", segment)
+    if not name or name[0].isdigit():
+        name = f"m_{name}"
+    return f"{name}_" if keyword.iskeyword(name) else name
+
+
+def plan_layout(paths: list[str], source: str, occupied: set[str]) -> TargetLayout:
+    """`occupied` holds non-module files that keep their path in the target."""
+    layout = TargetLayout()
+    taken = {p.lower(): p for p in occupied}
+    if source == "python":
+        for path in sorted(paths):
+            stem = path.removesuffix(".py")
+            target = (posixpath.join(posixpath.dirname(stem), "index") if stem.endswith("__init__") else stem) + ".ts"
+            _claim(layout, taken, path, target)
+        return layout
+
+    directories = {d for p in paths for d in _ancestors(p) if d}
+    for path in sorted(paths):
+        original = path.removesuffix(".ts").split("/")
+        segments = [_python_identifier(s) for s in original]
+        if segments[0] in sys.stdlib_module_names:
+            segments[0] += "_mod"
+        if path.removesuffix(".ts") in directories:
+            segments[-1] += "_mod"  # foo.py next to a package foo/ would be unreachable
+        if segments != original:
+            layout.renamed[path] = "Nom de module Python invalide, ou masquant un module standard ou un paquet"
+        _claim(layout, taken, path, "/".join(segments) + ".py")
+    return layout
+
+
+def _claim(layout: TargetLayout, taken: dict[str, str], path: str, target: str) -> None:
+    previous = taken.get(target.lower())
+    if previous is not None:
+        layout.collisions[path] = previous
+        return
+    taken[target.lower()] = path
+    layout.paths[path] = target

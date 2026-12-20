@@ -90,6 +90,7 @@ export interface ProjectRecord {
   created_at: string;
   updated_at: string;
   files_count?: number;
+  imported?: boolean;
 }
 
 export interface DiagnosticItem {

@@ -1,8 +1,10 @@
-"""Typed, versioned Intermediate Representation (IR) schema v0.2.0.
+"""Typed, versioned Intermediate Representation (IR) schema v0.3.0.
 
-Backward-compatible evolution of v0.1.0 adding structured assignment targets,
-loop initializers/updates/bindings, literal types, array/index expressions,
-comment preservation, and explicit forward migration from v0.1.0 -> v0.2.0.
+v0.2.0 added structured assignment targets, loop initializers/updates/bindings,
+literal types, array/index expressions and comment preservation.
+v0.3.0 adds what multi-file translation needs: import bindings with aliases,
+resolved inter-module references, exported variables and guarded entry points.
+Every new field is optional, so v0.1.0 and v0.2.0 documents migrate losslessly.
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from typing import Any
 
 from engine.diagnostics.models import Diagnostic, SourceLocation
 
-CURRENT_IR_VERSION = "0.2.0"
+CURRENT_IR_VERSION = "0.3.0"
 
 
 def generate_stable_id(kind: str, qualified_name: str, file_path: str = "") -> str:
@@ -130,6 +132,26 @@ class IRDependency:
 
 
 @dataclass(frozen=True)
+class IRImportBinding:
+    """One imported symbol, its local name, and the symbol id it resolves to."""
+
+    name: str
+    local_name: str
+    symbol_ref: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "local_name": self.local_name, "symbol_ref": self.symbol_ref}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> IRImportBinding:
+        return cls(
+            name=str(data["name"]),
+            local_name=str(data.get("local_name") or data["name"]),
+            symbol_ref=data.get("symbol_ref"),
+        )
+
+
+@dataclass(frozen=True)
 class IRImport:
     """Import directive referencing a module, symbol, or wildcard."""
 
@@ -140,6 +162,12 @@ class IRImport:
     is_relative: bool = False
     dependency_ref: str | None = None
     location: SourceLocation | None = None
+    import_kind: str = "symbols"  # symbols | namespace | default | side_effect
+    level: int = 0  # number of leading dots of a Python relative import
+    bindings: tuple[IRImportBinding, ...] = ()
+    resolved_path: str | None = None  # source-project path of the imported module
+    target_specifier: str | None = None  # specifier to emit in the target language
+    deferred: bool = False  # emitted after definitions to survive an import cycle
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -150,6 +178,12 @@ class IRImport:
             "is_relative": self.is_relative,
             "dependency_ref": self.dependency_ref,
             "location": self.location.to_dict() if self.location else None,
+            "import_kind": self.import_kind,
+            "level": self.level,
+            "bindings": [b.to_dict() for b in self.bindings],
+            "resolved_path": self.resolved_path,
+            "target_specifier": self.target_specifier,
+            "deferred": self.deferred,
         }
 
     @classmethod
@@ -163,6 +197,12 @@ class IRImport:
             is_relative=bool(data.get("is_relative", False)),
             dependency_ref=data.get("dependency_ref"),
             location=SourceLocation.from_dict(loc) if loc else None,
+            import_kind=str(data.get("import_kind", "symbols")),
+            level=int(data.get("level", 0)),
+            bindings=tuple(IRImportBinding.from_dict(b) for b in data.get("bindings", [])),
+            resolved_path=data.get("resolved_path"),
+            target_specifier=data.get("target_specifier"),
+            deferred=bool(data.get("deferred", False)),
         )
 
 
@@ -260,6 +300,7 @@ class IRVariable:
     mutable: bool = True
     scope: str = "local"  # module | local | field
     location: SourceLocation | None = None
+    exported: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -270,6 +311,7 @@ class IRVariable:
             "mutable": self.mutable,
             "scope": self.scope,
             "location": self.location.to_dict() if self.location else None,
+            "exported": self.exported,
         }
 
     @classmethod
@@ -285,6 +327,7 @@ class IRVariable:
             mutable=bool(data.get("mutable", True)),
             scope=str(data.get("scope", "local")),
             location=SourceLocation.from_dict(loc) if loc else None,
+            exported=bool(data.get("exported", False)),
         )
 
 
@@ -670,6 +713,7 @@ class IRModule:
     comments: tuple[str, ...] = ()
     diagnostics: tuple[Diagnostic, ...] = ()
     location: SourceLocation | None = None
+    entry_statements: tuple[IRStatement, ...] = ()  # run only when the module is the program
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -689,6 +733,7 @@ class IRModule:
             "comments": list(self.comments),
             "diagnostics": [d.to_dict() for d in self.diagnostics],
             "location": self.location.to_dict() if self.location else None,
+            "entry_statements": [s.to_dict() for s in self.entry_statements],
         }
 
     @classmethod
@@ -711,4 +756,5 @@ class IRModule:
             comments=tuple(str(c) for c in data.get("comments", [])),
             diagnostics=tuple(Diagnostic.from_dict(d) for d in data.get("diagnostics", [])),
             location=SourceLocation.from_dict(loc) if loc else None,
+            entry_statements=tuple(IRStatement.from_dict(s) for s in data.get("entry_statements", [])),
         )

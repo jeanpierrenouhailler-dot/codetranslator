@@ -50,9 +50,9 @@ export function EngineStatusView() {
     ['Dépendance IA requise', caps.ai_required ? 'Oui' : 'Non'],
     ['IA activée', health.ai_enabled ? `Oui (${health.ai_provider})` : 'Non (désactivée)'],
     ['Analyse syntaxique', caps.supports_syntax_analysis ? 'Oui (Python / TypeScript)' : 'Non'],
-    ['Analyse sémantique', caps.supports_semantic_analysis ? 'Oui' : 'Non (Phase 2+)'],
+    ['Analyse sémantique', caps.supports_semantic_analysis ? 'Oui' : 'Non'],
     ['Traduction bidirectionnelle', caps.supports_translation_preview ? 'Oui (sous-ensemble Phase 1)' : 'Non'],
-    ['Traduction projet complet', caps.supports_full_project_translation ? 'Oui' : 'Non (Phase 2+)'],
+    ['Traduction projet complet', caps.supports_full_project_translation ? 'Oui (sous-ensemble Phase 1)' : 'Non'],
     ['Tree-sitter Python installé', caps.tree_sitter?.python_grammar_installed ? 'Oui' : 'Non (fallback ast stdlib)'],
     ['Tree-sitter TS installé', caps.tree_sitter?.typescript_grammar_installed ? 'Oui' : 'Non (fallback parser récursif)'],
     ['Isolation Sandbox active', health.sandbox_isolation_available ? 'Oui' : 'Non (exécution interdite)'],
@@ -82,7 +82,7 @@ export function EngineStatusView() {
       </div>
 
       <NoticeBanner tone="info" title="Avertissement d’isolation sécurité">
-        Aucun backend d’isolation sandbox (conteneur, microVM ou WASM) n’est actif en Phase 0.
+        Aucun backend d’isolation sandbox (conteneur, microVM ou WASM) n’est actif.
         Le contrat <code className="font-mono">UnimplementedSandboxRunner</code> refuse toute
         exécution directe de code importé.
       </NoticeBanner>

@@ -9,6 +9,16 @@ import type {
   TranslationJobRecord,
   TranslationOutcome,
 } from '../types/api';
+import type {
+  ComparisonResult,
+  DemoInfo,
+  ExportResult,
+  FileDiff,
+  ImportRequest,
+  ProgressResponse,
+  ProjectOverview,
+  TargetLanguage,
+} from '../types/project';
 
 const API_BASE = '/api/v1';
 
@@ -183,3 +193,66 @@ export async function validateIrDocument(rawJson: string): Promise<IRValidationR
   });
   return (await response.json()) as IRValidationResult;
 }
+
+const projectPath = (id: string, action: string) => `/projects/${encodeURIComponent(id)}/${action}`;
+
+export async function fetchDemos(): Promise<{ demos: DemoInfo[] }> {
+  return requestJson('/projects/demos');
+}
+
+export async function importProject(input: ImportRequest): Promise<{ id: string }> {
+  return requestJson('/projects/import', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function importZip(
+  file: File,
+  target: TargetLanguage | null,
+  excludedDirs?: string[]
+): Promise<{ id: string }> {
+  const query = new URLSearchParams({ name: file.name });
+  if (target) query.set('target_language', target);
+  if (excludedDirs) query.set('excluded_dirs', excludedDirs.join(','));
+  return requestJson(`/projects/import/zip?${query.toString()}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/zip' },
+    body: file,
+  });
+}
+
+export async function fetchOverview(id: string): Promise<ProjectOverview> {
+  return requestJson(projectPath(id, 'overview'));
+}
+
+export async function fetchProgress(id: string): Promise<ProgressResponse> {
+  return requestJson(projectPath(id, 'progress'));
+}
+
+export async function analyzeProject(id: string, target: TargetLanguage): Promise<{ id: string }> {
+  return requestJson(projectPath(id, 'analyze'), { method: 'POST', body: JSON.stringify({ target_language: target }) });
+}
+
+export async function translateProject(id: string, resume: boolean): Promise<void> {
+  await requestJson(projectPath(id, 'translate'), { method: 'POST', body: JSON.stringify({ resume }) });
+}
+
+export async function cancelProject(id: string): Promise<void> {
+  await requestJson(projectPath(id, 'cancel'), { method: 'POST', body: '{}' });
+}
+
+export async function fetchComparison(id: string): Promise<ComparisonResult> {
+  return requestJson(projectPath(id, 'comparison'));
+}
+
+export async function fetchDiff(id: string, path: string): Promise<FileDiff> {
+  return requestJson(`${projectPath(id, 'diff')}?path=${encodeURIComponent(path)}`);
+}
+
+export async function fetchReport(id: string): Promise<{ markdown: string }> {
+  return requestJson(projectPath(id, 'report'));
+}
+
+export async function exportProject(id: string, destination: string): Promise<ExportResult> {
+  return requestJson(projectPath(id, 'export'), { method: 'POST', body: JSON.stringify({ destination }) });
+}
+
+export const exportZipUrl = (id: string) => `${API_BASE}${projectPath(id, 'export.zip')}`;

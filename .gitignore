@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Espaces de travail des projets importés
+data/workspaces/

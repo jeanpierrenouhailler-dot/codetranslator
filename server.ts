@@ -12,7 +12,12 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(__dirname, 'data');
-const WORKSPACE_ROOT = path.resolve(DATA_DIR, 'workspaces');
+const WORKSPACE_ROOT = path.resolve(process.env.CODETRANSLATOR_WORKSPACE || path.join(DATA_DIR, 'workspaces'));
+// Folders from which local projects may be imported; the home directory by default.
+const IMPORT_ROOTS = process.env.CODETRANSLATOR_IMPORT_ROOTS
+  ? process.env.CODETRANSLATOR_IMPORT_ROOTS.split(path.delimiter).filter(Boolean)
+  : undefined;
+const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 const DB_PATH = process.env.CODETRANSLATOR_DB_PATH
   ? path.resolve(process.env.CODETRANSLATOR_DB_PATH)
   : path.resolve(DATA_DIR, 'codetranslator.sqlite');
@@ -31,6 +36,16 @@ const ALLOWED_ENGINE_ACTIONS = new Set([
   'analyze',
   'translate',
   'validate_ir',
+  'project_demos',
+  'project_import',
+  'project_analyze',
+  'project_translate',
+  'project_cancel',
+  'project_overview',
+  'project_compare',
+  'project_diff',
+  'project_report',
+  'project_export',
 ]);
 
 interface EngineCallResult {
@@ -38,7 +53,11 @@ interface EngineCallResult {
   body: Record<string, unknown>;
 }
 
-function callPythonEngine(action: string, payload: Record<string, unknown> = {}): Promise<EngineCallResult> {
+function callPythonEngine(
+  action: string,
+  payload: Record<string, unknown> = {},
+  limits: { timeoutMs?: number; maxChars?: number } = {}
+): Promise<EngineCallResult> {
   if (!ALLOWED_ENGINE_ACTIONS.has(action)) {
     return Promise.resolve({ http_status: 400, body: { error: `Action interdite : ${action}` } });
   }
@@ -53,21 +72,24 @@ function callPythonEngine(action: string, payload: Record<string, unknown> = {})
     const timeout = setTimeout(() => {
       child.kill('SIGKILL');
       reject(new Error('Délai dépassé lors de l’appel au moteur Python.'));
-    }, 15_000);
+    }, limits.timeoutMs ?? 15_000);
 
     let stdout = '';
     let stderr = '';
-    const MAX_BYTES = 2 * 1024 * 1024;
+    const maxChars = limits.maxChars ?? 2 * 1024 * 1024;
+    // Decode as a stream: a chunk may end in the middle of an accented character.
+    child.stdout.setEncoding('utf-8');
+    child.stderr.setEncoding('utf-8');
 
-    child.stdout.on('data', (chunk: Buffer) => {
-      stdout += chunk.toString('utf-8');
-      if (stdout.length > MAX_BYTES) {
+    child.stdout.on('data', (chunk: string) => {
+      stdout += chunk;
+      if (stdout.length > maxChars) {
         child.kill('SIGKILL');
         reject(new Error('Réponse moteur trop volumineuse.'));
       }
     });
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf-8');
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
     });
 
     child.on('error', (err) => {
@@ -300,7 +322,7 @@ api.get('/health', async (_req: Request, res: Response, next: NextFunction) => {
       fastapi_reference: 'backend/api/app.py',
       engine_version: String(caps.engine_version ?? 'unknown'),
       ir_schema_version: String(caps.ir_schema_version ?? 'unknown'),
-      phase: '1',
+      phase: '2',
       persistence: {
         engine: 'sqlite',
         ready: true,
@@ -448,6 +470,312 @@ api.post('/translation/preview', async (req: Request, res: Response, next: NextF
   }
 });
 
+// ---------------------------------------------------------------------------
+// Imported projects (Phase 2). All logic lives in engine/project (Python).
+// ---------------------------------------------------------------------------
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const PROJECT_LIMITS = { timeoutMs: 180_000, maxChars: 64 * 1024 * 1024 };
+const runningTranslations = new Set<string>();
+
+function isImported(id: string): boolean {
+  return UUID.test(id) && fs.existsSync(path.join(WORKSPACE_ROOT, id, 'project.json'));
+}
+
+function callProject(action: string, id: string, payload: Record<string, unknown> = {}): Promise<EngineCallResult> {
+  return callPythonEngine(
+    action,
+    { ...payload, project_id: id, workspace_root: WORKSPACE_ROOT, allowed_roots: IMPORT_ROOTS },
+    action === 'project_translate' ? { ...PROJECT_LIMITS, timeoutMs: 15 * 60_000 } : PROJECT_LIMITS
+  );
+}
+
+/** The server may listen on every interface: folders of this machine stay reserved to its own user. */
+function isLocalRequest(req: Request): boolean {
+  const address = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
+  const local = address === '::1' || address.startsWith('127.');
+  // The Host check stops a web page from reaching this API through DNS rebinding.
+  return local && ['localhost', '127.0.0.1', '[::1]'].includes(req.hostname) && !req.headers['x-forwarded-for'];
+}
+
+function refuseRemote(res: Response): void {
+  res.status(403).json({
+    error: 'L’accès aux dossiers locaux est réservé à l’ordinateur qui exécute CodeTranslator.',
+    code: 'LOCAL_ONLY',
+  });
+}
+
+function recordImport(id: string, body: Record<string, unknown>): void {
+  const project = body.project as {
+    name: string;
+    source_language: string;
+    target_language: string;
+    origin: { type: string; location: string };
+    files: Array<{ path: string; language: string | null; sha256: string | null; size: number }>;
+  };
+  const now = utcNowIso();
+  db.exec('BEGIN');
+  try {
+    db.prepare(`
+      INSERT INTO projects (id, name, root_path, source_language, target_language, description, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      project.name.slice(0, 120),
+      id,
+      project.source_language,
+      project.target_language,
+      `${project.origin.type} : ${project.origin.location}`,
+      now,
+      now
+    );
+    const insert = db.prepare(`
+      INSERT INTO project_files (id, project_id, relative_path, detected_language, content_sha256, size_bytes, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const file of project.files) {
+      insert.run(crypto.randomUUID(), id, file.path, file.language, file.sha256 ?? '', file.size, now);
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    fs.rmSync(path.join(WORKSPACE_ROOT, id), { recursive: true, force: true });
+    throw err;
+  }
+}
+
+async function importProject(res: Response, payload: Record<string, unknown>): Promise<void> {
+  const id = crypto.randomUUID();
+  const out = await callProject('project_import', id, payload);
+  if (out.http_status !== 200) {
+    res.status(out.http_status).json(out.body);
+    return;
+  }
+  recordImport(id, out.body);
+  res.status(201).json({ id });
+}
+
+const importSchema = z.object({
+  kind: z.enum(['local', 'git', 'github', 'demo']),
+  path: z.string().trim().max(1000).optional(),
+  url: z.string().trim().max(500).optional(),
+  ref: z.string().trim().max(200).optional(),
+  demo: z.string().trim().max(100).optional(),
+  confirm_download: z.boolean().optional(),
+  name: z.string().trim().max(120).optional(),
+  target_language: z.enum(['python', 'typescript']).nullable().optional(),
+  options: z.object({ excluded_dirs: z.array(z.string().max(100)).max(100).optional() }).optional(),
+});
+
+api.get('/projects/demos', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const out = await callPythonEngine('project_demos');
+    res.status(out.http_status).json(out.body);
+  } catch (err) {
+    next(err);
+  }
+});
+
+api.post('/projects/import', async (req: Request, res: Response, next: NextFunction) => {
+  const parsed = importSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({
+      error: 'Requête d’import invalide.',
+      details: parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
+    });
+    return;
+  }
+  if ((parsed.data.kind === 'local' || parsed.data.kind === 'git') && !isLocalRequest(req)) {
+    refuseRemote(res);
+    return;
+  }
+  try {
+    await importProject(res, parsed.data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+api.post(
+  '/projects/import/zip',
+  express.raw({ type: 'application/zip', limit: MAX_ARCHIVE_BYTES }),
+  async (req: Request, res: Response, next: NextFunction) => {
+    const query = z
+      .object({
+        name: z.string().trim().max(200).optional(),
+        target_language: z.enum(['python', 'typescript']).optional(),
+        excluded_dirs: z.string().max(5000).optional(),
+      })
+      .safeParse(req.query);
+    if (!query.success || !Buffer.isBuffer(req.body) || req.body.length === 0) {
+      res.status(422).json({ error: 'Envoyez une archive ZIP non vide (Content-Type application/zip).' });
+      return;
+    }
+    const temporary = path.join(WORKSPACE_ROOT, `.upload-${crypto.randomUUID()}.zip`);
+    try {
+      fs.writeFileSync(temporary, req.body, { flag: 'wx' });
+      await importProject(res, {
+        kind: 'zip',
+        archive_path: temporary,
+        archive_name: query.data.name,
+        target_language: query.data.target_language,
+        options: query.data.excluded_dirs === undefined ? undefined : { excluded_dirs: query.data.excluded_dirs.split(',') },
+      });
+    } catch (err) {
+      next(err);
+    } finally {
+      fs.rmSync(temporary, { force: true });
+    }
+  }
+);
+
+for (const [route, action] of [
+  ['comparison', 'project_compare'],
+  ['diff', 'project_diff'],
+  ['report', 'project_report'],
+] as const) {
+  api.get(`/projects/:id/${route}`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const out = await callProject(action, String(req.params.id), { path: String(req.query.path ?? '') });
+      res.status(out.http_status).json(out.body);
+    } catch (err) {
+      next(err);
+    }
+  });
+}
+
+api.get('/projects/:id/overview', async (req: Request, res: Response, next: NextFunction) => {
+  const id = String(req.params.id);
+  try {
+    const out = await callProject('project_overview', id);
+    res.status(out.http_status).json({ ...out.body, running: runningTranslations.has(id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Read directly: this route is polled, and the engine writes the file atomically. */
+api.get('/projects/:id/progress', (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  if (!isImported(id)) {
+    res.status(404).json({ error: 'Projet introuvable.' });
+    return;
+  }
+  const file = path.join(WORKSPACE_ROOT, id, 'progress.json');
+  const progress = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : null;
+  res.json({ progress, running: runningTranslations.has(id) });
+});
+
+api.post('/projects/:id/analyze', async (req: Request, res: Response, next: NextFunction) => {
+  const id = String(req.params.id);
+  const parsed = z.object({ target_language: z.enum(['python', 'typescript']).optional() }).safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(422).json({ error: 'Langage cible invalide.' });
+    return;
+  }
+  if (runningTranslations.has(id)) {
+    res.status(409).json({ error: 'Une traduction est en cours.', code: 'BUSY' });
+    return;
+  }
+  runningTranslations.add(id); // the snapshot state must not change under a running translation
+  try {
+    const out = await callProject('project_analyze', id, parsed.data);
+    if (out.http_status === 200) {
+      const project = out.body.project as { source_language: string; target_language: string };
+      db.prepare('UPDATE projects SET source_language = ?, target_language = ?, updated_at = ? WHERE id = ?').run(
+        project.source_language,
+        project.target_language,
+        utcNowIso(),
+        id
+      );
+    }
+    res.status(out.http_status).json(out.http_status === 200 ? { id } : out.body);
+  } catch (err) {
+    next(err);
+  } finally {
+    runningTranslations.delete(id);
+  }
+});
+
+function recordProjectJob(id: string, status: string, message: string | null): void {
+  const project = db.prepare('SELECT source_language, target_language FROM projects WHERE id = ?').get(id);
+  if (!project) return;
+  const now = utcNowIso();
+  db.prepare(`
+    INSERT INTO translation_jobs (
+      id, project_id, source_language, target_language, file_path, status, ai_enabled, error_message, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+  `).run(crypto.randomUUID(), id, String(project.source_language), String(project.target_language), '(projet)', status, message, now, now);
+}
+
+api.post('/projects/:id/translate', (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  if (!isImported(id)) {
+    res.status(404).json({ error: 'Projet introuvable.' });
+    return;
+  }
+  if (runningTranslations.has(id)) {
+    res.status(409).json({ error: 'Une traduction est déjà en cours.', code: 'BUSY' });
+    return;
+  }
+  fs.rmSync(path.join(WORKSPACE_ROOT, id, 'cancel'), { force: true }); // left by a killed run
+  runningTranslations.add(id);
+  // Answer at once; the client follows /progress.
+  callProject('project_translate', id, { resume: req.body?.resume === true })
+    .then((out) => {
+      const status = String(out.body.status ?? out.body.state ?? 'error');
+      recordProjectJob(id, status, out.http_status === 200 ? null : String(out.body.error ?? 'Erreur moteur'));
+    })
+    .catch((err: Error) => {
+      console.error('Project translation failed:', err.message);
+      recordProjectJob(id, 'error', 'La traduction du projet a été interrompue.');
+    })
+    .finally(() => runningTranslations.delete(id));
+  res.status(202).json({ id, state: 'running' });
+});
+
+api.post('/projects/:id/cancel', async (req: Request, res: Response, next: NextFunction) => {
+  const id = String(req.params.id);
+  if (!runningTranslations.has(id)) {
+    res.status(409).json({ error: 'Aucune traduction en cours.', code: 'NOT_RUNNING' });
+    return;
+  }
+  try {
+    const out = await callProject('project_cancel', id);
+    res.status(out.http_status).json(out.body);
+  } catch (err) {
+    next(err);
+  }
+});
+
+api.post('/projects/:id/export', async (req: Request, res: Response, next: NextFunction) => {
+  const destination = typeof req.body?.destination === 'string' ? req.body.destination.trim() : '';
+  if (destination && !isLocalRequest(req)) {
+    refuseRemote(res);
+    return;
+  }
+  if (runningTranslations.has(String(req.params.id))) {
+    res.status(409).json({ error: 'Attendez la fin de la traduction.', code: 'BUSY' });
+    return;
+  }
+  try {
+    const out = await callProject('project_export', String(req.params.id), { destination });
+    res.status(out.http_status).json(out.body);
+  } catch (err) {
+    next(err);
+  }
+});
+
+api.get('/projects/:id/export.zip', (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const archive = path.join(WORKSPACE_ROOT, id, 'export.zip');
+  if (!isImported(id) || !fs.existsSync(archive)) {
+    res.status(404).json({ error: 'Exportez d’abord le projet.' });
+    return;
+  }
+  const last = JSON.parse(fs.readFileSync(path.join(WORKSPACE_ROOT, id, 'last_export.json'), 'utf-8')) as { name: string };
+  res.download(archive, `${last.name}.zip`, { dotfiles: 'allow' });
+});
+
 api.get('/projects', (_req: Request, res: Response) => {
   const rows = db
     .prepare(`
@@ -457,7 +785,7 @@ api.get('/projects', (_req: Request, res: Response) => {
       ORDER BY p.updated_at DESC
     `)
     .all();
-  res.json({ projects: rows });
+  res.json({ projects: rows.map((row) => ({ ...row, imported: isImported(String(row.id)) })) });
 });
 
 api.post('/projects', (req: Request, res: Response) => {
@@ -515,10 +843,18 @@ api.get('/projects/:id', (req: Request, res: Response) => {
 
 api.delete('/projects/:id', (req: Request, res: Response) => {
   const id = String(req.params.id);
+  if (runningTranslations.has(id)) {
+    res.status(409).json({ error: 'Annulez la traduction en cours avant de supprimer ce projet.', code: 'BUSY' });
+    return;
+  }
   const result = db.prepare('DELETE FROM projects WHERE id = ?').run(id);
   if (Number(result.changes) === 0) {
     res.status(404).json({ error: 'Projet introuvable.' });
     return;
+  }
+  if (isImported(id)) {
+    // Only the application's own copy is removed, never the original project.
+    fs.rmSync(path.join(WORKSPACE_ROOT, id), { recursive: true, force: true });
   }
   res.json({ deleted: true, id });
 });
@@ -587,6 +923,10 @@ api.post('/ir/validate', async (req: Request, res: Response, next: NextFunction)
 app.use('/api/v1', api);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  if ((err as { type?: string }).type === 'entity.too.large') {
+    res.status(413).json({ error: 'Contenu trop volumineux.', code: 'PROJECT_TOO_LARGE' });
+    return;
+  }
   console.error('Unhandled server error:', err.message);
   res.status(500).json({ error: 'Erreur interne du serveur local.' });
 });
@@ -608,7 +948,7 @@ async function start(): Promise<void> {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CodeTranslator Phase 1 gateway listening on http://0.0.0.0:${PORT}`);
+    console.log(`CodeTranslator Phase 2 gateway listening on http://0.0.0.0:${PORT}`);
   });
 }
 

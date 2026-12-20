@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0 — 2026-12-19 (Phase 2 : Projets multi-fichiers)
+
+### Ajouté
+
+- Import contrôlé d'un dossier, d'une archive ZIP, d'un dépôt Git local ou d'un dépôt GitHub public (`engine/project/importer.py`).
+- Graphe de dépendances : imports, cycles, fichiers introuvables, points d'entrée, modules inutilisés.
+- Analyse globale, traduction multi-fichiers annulable et reprenable, comparaison, export dans un nouveau dossier et en ZIP.
+- IR v0.3.0 : liaisons d'import, chemins résolus, instructions d'entrée, modèle de projet. Migration automatique depuis v0.1.0 et v0.2.0.
+- Espace Projets dans l'interface et routes `/api/v1/projects/*`.
+- Cinq projets de démonstration (`examples/projects/`).
+
+### Corrigé : traductions fausses acceptées en Phase 1
+
+Ces constructions sont maintenant traduites correctement :
+
+- `a // (b + c)` et `(-x) ** 2`, qui perdaient leurs parenthèses ;
+- `range(10, 0, -1)`, `i <= n` et les boucles décroissantes ;
+- les échappements `\u00e9`, les commentaires JSDoc sur plusieurs lignes ;
+- une variable locale portant le nom d'une variable de module.
+
+Celles-ci sont maintenant bloquées avec un diagnostic : index négatif `a[-1]`, modification d'une variable de module par une fonction, `1e5`, `.toUpperCase()`, `Math.PI`, plusieurs `except`.
+
 ## 0.2.0 — 2026-12-19 (Phase 1 : Moteur réel Python ↔ TypeScript)
 
 - Unification d'une source de vérité unique côté Python (`engine/cli.py`) appelée par la passerelle Express (`server.ts`) et par FastAPI (`backend/api/app.py`).

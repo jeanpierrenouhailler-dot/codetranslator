@@ -142,8 +142,8 @@ export function SettingsView({ themeMode, onThemeChange }: SettingsViewProps) {
               className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 disabled:opacity-50"
             >
               <option value="disabled">Désactivé</option>
-              <option value="local-stub">Local (contrat Phase 0)</option>
-              <option value="remote-opt-in">Distant opt-in (contrat Phase 0)</option>
+              <option value="local-stub">Local (contrat seulement)</option>
+              <option value="remote-opt-in">Distant opt-in (contrat seulement)</option>
             </select>
           </label>
 
@@ -151,7 +151,7 @@ export function SettingsView({ themeMode, onThemeChange }: SettingsViewProps) {
             tone="info"
             title="Aucun transfert réseau automatique"
           >
-            En Phase 0, aucun fournisseur IA local ou distant n’effectue d’appel réseau réel.
+            Aucun fournisseur IA local ou distant n’effectue d’appel réseau réel.
             Tout envoi futur de code vers un service distant exigera une confirmation explicite.
           </NoticeBanner>
         </section>

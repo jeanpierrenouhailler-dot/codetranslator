@@ -30,6 +30,24 @@ def _migrate_0_1_0_to_0_2_0(payload: dict[str, Any]) -> dict[str, Any]:
 register_migration("0.1.0", "0.2.0", _migrate_0_1_0_to_0_2_0)
 
 
+def _migrate_0_2_0_to_0_3_0(payload: dict[str, Any]) -> dict[str, Any]:
+    """Rebuild import bindings from the plain symbol list; other additions default."""
+    migrated = dict(payload)
+    migrated.setdefault("entry_statements", [])
+    imports = []
+    for imp in migrated.get("imports", []) or []:
+        imp = dict(imp)
+        symbols = imp.get("symbols", []) or []
+        imp.setdefault("import_kind", "symbols" if symbols else "namespace")
+        imp.setdefault("bindings", [{"name": s, "local_name": s, "symbol_ref": None} for s in symbols])
+        imports.append(imp)
+    migrated["imports"] = imports
+    return migrated
+
+
+register_migration("0.2.0", "0.3.0", _migrate_0_2_0_to_0_3_0)
+
+
 def migrate_ir_dict(payload: dict[str, Any], target_version: str = CURRENT_IR_VERSION) -> dict[str, Any]:
     """Apply registered schema migrations until reaching target_version."""
     current = dict(payload)

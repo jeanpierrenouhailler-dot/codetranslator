@@ -67,3 +67,10 @@ class PathSecurityError(CodeTranslatorError):
             code="PATH_SECURITY_ERROR",
         )
         self.path_value = path_value
+
+
+class ProjectError(CodeTranslatorError):
+    """Raised when a project operation is refused, with a user-facing reason."""
+
+    def __init__(self, message: str, *, code: str = "PROJECT_ERROR") -> None:
+        super().__init__(message, code=code)

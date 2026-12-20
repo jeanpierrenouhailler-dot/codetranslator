@@ -16,11 +16,14 @@ from engine.core import TranslationEngine
 from engine.ir.schema import CURRENT_IR_VERSION
 from engine.ir.serialization import migrate_ir_dict
 from engine.ir.validation import validate_module_dict
+from engine.project.service import dispatch_project
 from engine.translation import TranslationRequest
 from languages.registry import create_default_registry
 
 
 def _dispatch(action: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    if action.startswith("project_"):
+        return dispatch_project(action, payload)
     registry = create_default_registry()
     engine = TranslationEngine(registry)
 
@@ -30,7 +33,7 @@ def _dispatch(action: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]
     if action == "languages":
         return 200, {
             "languages": [a.to_dict() for a in registry.list_adapters()],
-            "note": "Seul le sous-ensemble documenté Phase 1 (Python ↔ TypeScript) est actif. Aucun langage n'est déclaré universellement conforme.",
+            "note": "Seul le sous-ensemble documenté (Python ↔ TypeScript, fichiers isolés et projets) est actif. Aucun langage n'est déclaré universellement conforme.",
         }
 
     if action == "compatibility":
@@ -89,8 +92,8 @@ def _dispatch(action: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]
                 },
             }
         migrated_from: str | None = None
-        if doc.get("schema_version") == "0.1.0":
-            migrated_from = "0.1.0"
+        if doc.get("schema_version") in ("0.1.0", "0.2.0"):
+            migrated_from = str(doc["schema_version"])
             doc = migrate_ir_dict(doc, CURRENT_IR_VERSION)
         try:
             bag = validate_module_dict(doc)

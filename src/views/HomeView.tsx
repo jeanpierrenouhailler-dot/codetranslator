@@ -16,7 +16,7 @@ const PRINCIPLES = [
     icon: Code2,
     title: 'IR versionnée typée',
     description:
-      'Représentation intermédiaire v0.1.0 structurée couvrant 17 types de nœuds, identifiants stables, provenance et validation.',
+      'Représentation intermédiaire v0.3.0 structurée couvrant 17 types de nœuds, identifiants stables, provenance et validation.',
   },
   {
     icon: Cpu,
@@ -37,14 +37,14 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     <div className="mx-auto max-w-5xl space-y-10">
       <section className="space-y-5 pt-2">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Phase 1 · Moteur Python ↔ TypeScript (sous-ensemble déterministe) · Licence MIT
+          Phase 2 · Projets Python ↔ TypeScript (sous-ensemble déterministe) · Licence MIT
         </p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
           CodeTranslator traduit désormais un sous-ensemble réel entre Python et TypeScript.
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
           Les deux directions passent par une source de vérité Python unique (analyse AST, IR
-          versionnée v0.2.0, génération structurée et validation cible via{' '}
+          versionnée v0.3.0, génération structurée et validation cible via{' '}
           <code className="font-mono text-sm">ast.parse</code> et{' '}
           <code className="font-mono text-sm">tsc --noEmit --strict</code>), sans IA.
         </p>
@@ -92,7 +92,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
 
       <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
         <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-          Périmètre réel de la Phase 1
+          Périmètre réel de la Phase 2
         </h2>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -119,17 +119,17 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 </td>
               </tr>
               <tr>
-                <td className="py-2.5 pr-4 font-medium">Schéma IR v0.2.0</td>
+                <td className="py-2.5 pr-4 font-medium">Schéma IR v0.3.0</td>
                 <td className="py-2.5 pr-4 text-emerald-700 dark:text-emerald-400">Opérationnel</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                  Évolution rétrocompatible avec migration automatique depuis v0.1.0.
+                  Évolution rétrocompatible avec migration automatique depuis v0.1.0 et v0.2.0.
                 </td>
               </tr>
               <tr>
                 <td className="py-2.5 pr-4 font-medium">Projets multi-fichiers</td>
-                <td className="py-2.5 pr-4 text-slate-500 dark:text-slate-400">Non implémenté</td>
+                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                  Planifié en Phase 2 (classes, modules liés, graphe de dépendances).
+                  Import, graphe, traduction, comparaison et export. Les classes et les dictionnaires restent bloqués.
                 </td>
               </tr>
               <tr>

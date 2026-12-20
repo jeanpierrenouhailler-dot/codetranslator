@@ -8,12 +8,13 @@ from typing import Any
 from engine.analysis import AnalysisRequest, AnalysisResult
 from engine.analysis.treesitter import get_tree_sitter_status
 from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
-from engine.ir.schema import CURRENT_IR_VERSION
+from engine.ir.schema import CURRENT_IR_VERSION, IRModule
 from engine.ir.validation import validate_module
 from engine.translation import TranslationRequest, TranslationResult
+from engine.validation.semantics import check_module_semantics
 from languages.registry import LanguageRegistry
 
-ENGINE_VERSION = "0.2.0-phase1"
+ENGINE_VERSION = "0.3.0-phase2"
 
 
 @dataclass(frozen=True)
@@ -65,11 +66,11 @@ class TranslationEngine:
         return EngineCapabilities(
             engine_version=ENGINE_VERSION,
             ir_schema_version=CURRENT_IR_VERSION,
-            phase="Phase 1 — Python ↔ TypeScript (sous-ensemble déterministe)",
+            phase="Phase 2 — Projets multi-fichiers Python ↔ TypeScript (sous-ensemble déterministe)",
             supports_syntax_analysis=has_to_ir,
             supports_semantic_analysis=False,
             supports_translation_preview=has_to_ir and has_from_ir,
-            supports_full_project_translation=False,
+            supports_full_project_translation=has_to_ir and has_from_ir,
             supports_sandbox_execution=False,
             ai_required=False,
             registered_languages=len(adapters),
@@ -111,6 +112,28 @@ class TranslationEngine:
                 ),
             )
         return adapter.parse_to_ir(request.file_path, request.content)
+
+    def generate_module(self, module: IRModule, target_language: str) -> tuple[str | None, list[Diagnostic]]:
+        """Validate one IR module and generate its target code.
+
+        Shared by single-file previews and project migrations. Returns no code as
+        soon as one blocking diagnostic exists, never a partial approximation.
+        """
+        diagnostics: list[Diagnostic] = list(validate_module(module).items)
+        blocking = (DiagnosticSeverity.ERROR, DiagnosticSeverity.FATAL)
+        if any(d.severity in blocking for d in diagnostics):
+            return None, diagnostics
+        diagnostics.extend(check_module_semantics(module, target_language))
+        adapter = self._registry.get(target_language)
+        with_diagnostics = getattr(adapter, "generate_from_ir_with_diagnostics", None)
+        if callable(with_diagnostics):
+            code, generated = with_diagnostics(module)
+            diagnostics.extend(generated)
+        else:
+            code = adapter.generate_from_ir(module)
+        if any(d.severity in blocking for d in diagnostics):
+            return None, diagnostics
+        return code, diagnostics
 
     def preview_translation(self, request: TranslationRequest) -> TranslationResult:
         if request.source_language == request.target_language:
@@ -177,38 +200,15 @@ class TranslationEngine:
                 ir_module=analysis.ir_module.to_dict() if analysis.ir_module else None,
             )
 
-        # Step 2: Validate IR integrity
-        ir_bag = validate_module(analysis.ir_module)
-        all_diags.extend(ir_bag.items)
-        if ir_bag.has_errors:
+        # Steps 2-3: validate the IR, check equivalence rules, then generate
+        translated_code, step_diags = self.generate_module(analysis.ir_module, request.target_language)
+        all_diags.extend(step_diags)
+        if translated_code is None:
             return TranslationResult(
                 status="blocked",
                 source_language=request.source_language,
                 target_language=request.target_language,
-                message="La représentation intermédiaire IR générée est invalide.",
-                translated_code=None,
-                diagnostics=tuple(all_diags),
-                ai_used=False,
-                blocked=True,
-                parser_backend=parser_backend,
-                ir_module=analysis.ir_module.to_dict(),
-            )
-
-        # Step 3: Generate target code from IR
-        gen_with_diags = getattr(dst, "generate_from_ir_with_diagnostics", None)
-        if callable(gen_with_diags):
-            translated_code, gen_diags = gen_with_diags(analysis.ir_module)
-            all_diags.extend(gen_diags)
-        else:
-            translated_code = dst.generate_from_ir(analysis.ir_module)
-
-        gen_errors = [d for d in all_diags if d.severity in (DiagnosticSeverity.ERROR, DiagnosticSeverity.FATAL)]
-        if gen_errors:
-            return TranslationResult(
-                status="blocked",
-                source_language=request.source_language,
-                target_language=request.target_language,
-                message="La génération de code cible a rencontré des constructions non prises en charge.",
+                message="Traduction bloquée : constructions sans équivalence établie, voir les diagnostics.",
                 translated_code=None,
                 diagnostics=tuple(all_diags),
                 ai_used=False,

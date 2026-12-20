@@ -1,4 +1,4 @@
-"""Structured IR v0.2.0 -> TypeScript code generator."""
+"""Structured IR -> TypeScript code generator."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
 from engine.ir.schema import (
     IRExpression,
     IRFunction,
+    IRImport,
     IRModule,
     IRStatement,
     IRType,
@@ -22,23 +23,43 @@ _PY_TO_TS_OP = {
 }
 
 
+ENTRY_FUNCTION_NAME = "__runMain"
+
+
+def emit_ts_import(imp: IRImport) -> str:
+    """Emit a resolved internal import as a TypeScript statement."""
+    if imp.import_kind == "namespace":
+        return f'import * as {imp.alias} from "{imp.target_specifier}";'
+    if imp.import_kind == "side_effect":
+        return f'import "{imp.target_specifier}";'
+    names = ", ".join(
+        b.name if b.name == b.local_name else f"{b.name} as {b.local_name}" for b in imp.bindings
+    )
+    return f'import {{ {names} }} from "{imp.target_specifier}";'
+
+
 class TypeScriptGenerator:
     """Deterministic structured generator from IRModule to strict TypeScript."""
 
     def __init__(self) -> None:
         self.diagnostics: list[Diagnostic] = []
+        # Names visible in the enclosing blocks; None disables Python scoping rules.
+        self._declared: set[str] | None = None
 
     def generate(self, module: IRModule) -> tuple[str, list[Diagnostic]]:
         self.diagnostics = []
+        python_source = module.provenance.source_language == "python"
         lines: list[str] = []
 
         for comment in module.comments:
-            if comment.strip():
-                lines.append(f"// {comment.strip()}")
+            lines.extend(f"// {part.strip()}" for part in comment.strip().splitlines() if part.strip())
         if module.comments and (module.constants or module.variables or module.functions or module.statements):
             lines.append("")
 
         for imp in module.imports:
+            if imp.target_specifier is not None:
+                lines.append(emit_ts_import(imp))
+                continue
             if imp.source == "math":
                 # Proven built-in mapping to global Math.*
                 continue
@@ -61,7 +82,8 @@ class TypeScriptGenerator:
         for var in module.variables:
             t_ann = f": {self._emit_type(var.type_ref)}" if var.type_ref else ""
             init = self._emit_expr(var.initializer) if var.initializer is not None else "undefined"
-            lines.append(f"let {var.name}{t_ann} = {init};")
+            export_kw = "export " if var.exported else ""
+            lines.append(f"{export_kw}let {var.name}{t_ann} = {init};")
 
         if (module.constants or module.variables) and module.functions:
             lines.append("")
@@ -69,13 +91,36 @@ class TypeScriptGenerator:
         for idx, fn in enumerate(module.functions):
             if idx > 0:
                 lines.append("")
+            self._declared = set() if python_source else None
             lines.extend(self._emit_function(fn))
 
         if module.statements:
             if module.functions:
                 lines.append("")
+            if python_source:
+                self._declared = {c.name for c in module.constants} | {v.name for v in module.variables}
             for stmt in module.statements:
                 lines.extend(self._emit_stmt(stmt, indent=0))
+
+        if module.entry_statements:
+            # The guarded block becomes an exported function: importing the module
+            # still has no side effect, exactly as with `if __name__ == "__main__"`.
+            self._declared = set() if python_source else None
+            lines.extend(["", f"export function {ENTRY_FUNCTION_NAME}(): void {{"])
+            for stmt in module.entry_statements:
+                lines.extend(self._emit_stmt(stmt, indent=1))
+            lines.append("}")
+            self.diagnostics.append(
+                Diagnostic(
+                    code="ENTRY_POINT_EXTRACTED",
+                    message=(
+                        f"Le bloc __main__ est traduit en fonction exportée {ENTRY_FUNCTION_NAME}() ; "
+                        "elle doit être appelée par un lanceur (généré lors d'une migration de projet)."
+                    ),
+                    severity=DiagnosticSeverity.INFO,
+                    source="typescript-gen",
+                )
+            )
 
         return ("\n".join(lines).rstrip() + "\n") if lines else "", self.diagnostics
 
@@ -103,8 +148,14 @@ class TypeScriptGenerator:
 
     def _emit_function(self, fn: IRFunction) -> list[str]:
         lines: list[str] = []
+        if self._declared is not None:
+            self._declared = {p.name for p in fn.parameters}
         if fn.docstring:
-            lines.append(f"/** {fn.docstring} */")
+            doc = fn.docstring.replace("*/", "*\\/").splitlines()
+            if len(doc) == 1:
+                lines.append(f"/** {doc[0]} */")
+            else:
+                lines.extend(["/**", *(f" * {part}".rstrip() for part in doc), " */"])
         params: list[str] = []
         for p in fn.parameters:
             t_ann = f": {self._emit_type(p.type_ref)}" if p.type_ref else ""
@@ -121,10 +172,32 @@ class TypeScriptGenerator:
         lines.append("}")
         return lines
 
+    def _emit_block(self, stmts: tuple[IRStatement, ...], indent: int, *names: str) -> list[str]:
+        """Emit a nested block; declarations made inside it do not leak outside."""
+        outer = self._declared
+        if outer is not None:
+            self._declared = outer | set(names)
+        lines: list[str] = []
+        for sub in stmts:
+            lines.extend(self._emit_stmt(sub, indent))
+        self._declared = outer
+        return lines
+
+    def _unsupported(self, message: str, stmt: IRStatement) -> None:
+        self.diagnostics.append(
+            Diagnostic(
+                code="UNSUPPORTED_CONSTRUCT",
+                message=message,
+                severity=DiagnosticSeverity.ERROR,
+                source="typescript-gen",
+                location=stmt.location,
+            )
+        )
+
     def _emit_stmt(self, stmt: IRStatement, indent: int) -> list[str]:
         pad = "  " * indent
         if stmt.kind == "comment":
-            return [f"{pad}// {stmt.text or ''}"]
+            return [f"{pad}// {part.strip()}" for part in (stmt.text or "").splitlines() if part.strip()]
 
         if stmt.kind == "return" and stmt.return_stmt is not None:
             if stmt.return_stmt.value is None:
@@ -136,10 +209,26 @@ class TypeScriptGenerator:
             kw = "let" if v.mutable else "const"
             t_ann = f": {self._emit_type(v.type_ref)}" if v.type_ref else ""
             init = self._emit_expr(v.initializer) if v.initializer is not None else "undefined"
+            if self._declared is not None:
+                if v.name in self._declared:
+                    # Python scopes are per function: re-annotating is an assignment,
+                    # whereas `let` in a nested block would silently shadow.
+                    return [f"{pad}{v.name} = {init};"]
+                self._declared.add(v.name)
             return [f"{pad}{kw} {v.name}{t_ann} = {init};"]
 
         if stmt.kind == "assignment" and stmt.target is not None and stmt.expression is not None:
             op = stmt.operator or "="
+            if self._declared is not None and stmt.target.kind == "identifier" and stmt.target.raw not in self._declared:
+                if op == "=" and indent == 1:
+                    # First assignment in the function's own block dominates every later use.
+                    self._declared.add(stmt.target.raw)
+                    return [f"{pad}let {stmt.target.raw} = {self._emit_expr(stmt.expression)};"]
+                self._unsupported(
+                    f"'{stmt.target.raw}' est affectée pour la première fois dans un bloc imbriqué : "
+                    "sa portée TypeScript ne peut pas être établie. Initialisez-la au début de la fonction.",
+                    stmt,
+                )
             return [f"{pad}{self._emit_expr(stmt.target)} {op} {self._emit_expr(stmt.expression)};"]
 
         if stmt.kind == "expression" and stmt.expression is not None:
@@ -154,22 +243,18 @@ class TypeScriptGenerator:
         if stmt.kind == "condition" and stmt.condition_stmt is not None:
             c = stmt.condition_stmt
             lines = [f"{pad}if ({self._emit_expr(c.test)}) {{"]
-            for sub in c.consequent:
-                lines.extend(self._emit_stmt(sub, indent + 1))
+            lines.extend(self._emit_block(c.consequent, indent + 1))
             if c.alternate:
                 if len(c.alternate) == 1 and c.alternate[0].kind == "condition" and c.alternate[0].condition_stmt is not None:
                     nested = c.alternate[0].condition_stmt
                     lines.append(f"{pad}}} else if ({self._emit_expr(nested.test)}) {{")
-                    for sub in nested.consequent:
-                        lines.extend(self._emit_stmt(sub, indent + 1))
+                    lines.extend(self._emit_block(nested.consequent, indent + 1))
                     if nested.alternate:
                         lines.append(f"{pad}}} else {{")
-                        for sub in nested.alternate:
-                            lines.extend(self._emit_stmt(sub, indent + 1))
+                        lines.extend(self._emit_block(nested.alternate, indent + 1))
                 else:
                     lines.append(f"{pad}}} else {{")
-                    for sub in c.alternate:
-                        lines.extend(self._emit_stmt(sub, indent + 1))
+                    lines.extend(self._emit_block(c.alternate, indent + 1))
             lines.append(f"{pad}}}")
             return lines
 
@@ -194,6 +279,8 @@ class TypeScriptGenerator:
                 upd_target = self._emit_expr(lp.update_stmt.target)
                 upd_op = lp.update_stmt.operator or "+="
                 upd_val = self._emit_expr(lp.update_stmt.expression)
+                if upd_op == "+=" and upd_val.startswith("-"):
+                    upd_op, upd_val = "-=", upd_val[1:]
                 upd_str = f"{upd_target}++" if upd_op == "+=" and upd_val == "1" else f"{upd_target} {upd_op} {upd_val}"
                 lines = [f"{pad}for (let {v.name}{t_ann} = {init_val}; {self._emit_expr(lp.condition)}; {upd_str}) {{"]
             else:
@@ -206,8 +293,7 @@ class TypeScriptGenerator:
                     )
                 )
                 return [f"{pad}// UNSUPPORTED_LOOP"]
-            for sub in lp.body:
-                lines.extend(self._emit_stmt(sub, indent + 1))
+            lines.extend(self._emit_block(lp.body, indent + 1, *([lp.binding_name] if lp.binding_name else [])))
             lines.append(f"{pad}}}")
             return lines
 
@@ -217,17 +303,14 @@ class TypeScriptGenerator:
                 msg = self._emit_expr(ex.message_expr) if ex.message_expr is not None else '""'
                 return [f"{pad}throw new Error({msg});"]
             lines = [f"{pad}try {{"]
-            for sub in ex.try_body:
-                lines.extend(self._emit_stmt(sub, indent + 1))
+            lines.extend(self._emit_block(ex.try_body, indent + 1))
             if ex.catch_body or not ex.finally_body:
                 binding = ex.binding_name or "err"
                 lines.append(f"{pad}}} catch ({binding}) {{")
-                for sub in ex.catch_body:
-                    lines.extend(self._emit_stmt(sub, indent + 1))
+                lines.extend(self._emit_block(ex.catch_body, indent + 1, binding))
             if ex.finally_body:
                 lines.append(f"{pad}}} finally {{")
-                for sub in ex.finally_body:
-                    lines.extend(self._emit_stmt(sub, indent + 1))
+                lines.extend(self._emit_block(ex.finally_body, indent + 1))
             lines.append(f"{pad}}}")
             return lines
 
@@ -240,6 +323,13 @@ class TypeScriptGenerator:
             )
         )
         return [f"{pad}// UNSUPPORTED_STMT: {stmt.kind}"]
+
+    def _emit_operand(self, expr: IRExpression, unary: bool = False) -> str:
+        """Emit a sub-expression, parenthesized when precedence could change its meaning."""
+        text = self._emit_expr(expr)
+        if expr.kind == "binary" and expr.operator != "//" or unary and expr.kind == "unary":
+            return f"({text})"
+        return text
 
     def _emit_expr(self, expr: IRExpression) -> str:
         if expr.kind == "literal":
@@ -258,29 +348,25 @@ class TypeScriptGenerator:
             return "[" + ", ".join(self._emit_expr(op) for op in expr.operands) + "]"
 
         if expr.kind == "index" and len(expr.operands) == 2:
-            return f"{self._emit_expr(expr.operands[0])}[{self._emit_expr(expr.operands[1])}]"
+            return f"{self._emit_operand(expr.operands[0])}[{self._emit_expr(expr.operands[1])}]"
 
         if expr.kind == "member" and len(expr.operands) == 1:
-            return f"{self._emit_expr(expr.operands[0])}.{expr.raw}"
+            return f"{self._emit_operand(expr.operands[0])}.{expr.raw}"
 
         if expr.kind == "unary" and len(expr.operands) == 1:
             op = _PY_TO_TS_OP.get(expr.operator or "", expr.operator or "")
             operand = self._emit_expr(expr.operands[0])
-            if expr.operands[0].kind == "binary":
+            if expr.operands[0].kind in ("binary", "unary"):
                 return f"{op}({operand})"
             return f"{op}{operand}"
 
         if expr.kind == "binary" and len(expr.operands) == 2:
             raw_op = expr.operator or ""
             if raw_op == "//":
-                return f"Math.floor({self._emit_expr(expr.operands[0])} / {self._emit_expr(expr.operands[1])})"
+                return f"Math.floor({self._emit_operand(expr.operands[0])} / {self._emit_operand(expr.operands[1])})"
             op = _PY_TO_TS_OP.get(raw_op, raw_op)
-            left = self._emit_expr(expr.operands[0])
-            right = self._emit_expr(expr.operands[1])
-            if expr.operands[0].kind == "binary":
-                left = f"({left})"
-            if expr.operands[1].kind == "binary":
-                right = f"({right})"
+            left = self._emit_operand(expr.operands[0], unary=op == "**")
+            right = self._emit_operand(expr.operands[1])
             return f"{left} {op} {right}"
 
         if expr.kind == "call" and len(expr.operands) >= 1:
@@ -288,7 +374,7 @@ class TypeScriptGenerator:
             args = [self._emit_expr(a) for a in expr.operands[1:]]
 
             if callee == "len" and len(args) == 1:
-                return f"{args[0]}.length"
+                return f"{self._emit_operand(expr.operands[1], unary=True)}.length"
             if callee == "print":
                 return f"console.log({', '.join(args)})"
             if callee == "str" and len(args) == 1:

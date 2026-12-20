@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from engine.analysis import AnalysisResult
+from engine.analysis.outline import ModuleOutline
 from engine.analysis.treesitter import GRAMMAR_VERSIONS, get_tree_sitter_status
 from engine.ir.schema import IRModule
 from engine.validation import ValidationReport
 from languages.base import AdapterCapabilities, AdapterDescriptor, AdapterStatus, LanguageAdapter
 
 from .generator import PythonGenerator
+from .outline import outline_python
 from .parser import parse_python_to_ir
 from .validator import validate_python_syntax
 
@@ -103,6 +105,9 @@ class PythonAdapter(LanguageAdapter):
 
     def parse_to_ir(self, file_path: str, content: str) -> AnalysisResult:
         return parse_python_to_ir(file_path, content)
+
+    def outline(self, file_path: str, content: str) -> ModuleOutline:
+        return outline_python(file_path, content)
 
     def generate_from_ir(self, module: IRModule) -> str:
         code, _ = PythonGenerator().generate(module)

@@ -1,4 +1,4 @@
-"""TypeScript Lexer + Recursive-Descent AST -> IR v0.2.0 parser.
+"""TypeScript Lexer + Recursive-Descent AST -> IR parser.
 
 Uses Tree-sitter when `tree_sitter` + `tree_sitter_typescript` are installed in Python,
 and otherwise runs this deterministic structured parser covering the documented
@@ -26,6 +26,7 @@ from engine.ir.schema import (
     IRExpression,
     IRFunction,
     IRImport,
+    IRImportBinding,
     IRLoop,
     IRModule,
     IRParameter,
@@ -175,6 +176,18 @@ def _tokenize(source: str) -> tuple[list[_Token], list[str]]:
                 c = source[i]
                 if c == "\\" and i + 1 < n:
                     nxt = source[i + 1]
+                    if nxt in ("u", "x"):
+                        width = 4 if nxt == "u" else 2
+                        digits = source[i + 2 : i + 2 + width]
+                        if len(digits) == width and all(d in "0123456789abcdefABCDEF" for d in digits):
+                            chars.append(chr(int(digits, 16)))
+                            i += 2 + width
+                            col += 2 + width
+                            continue
+                    if nxt.isalnum() and nxt not in "ntr" or nxt == "\n":
+                        raise _ParseFailure(
+                            f"Séquence d'échappement non prise en charge : \\{nxt!s}.", line, col, "UNSUPPORTED_CONSTRUCT"
+                        )
                     escapes = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"', "'": "'"}
                     chars.append(escapes.get(nxt, nxt))
                     i += 2
@@ -213,6 +226,13 @@ def _tokenize(source: str) -> tuple[list[_Token], list[str]]:
                     seen_dot = True
                 i += 1
                 col += 1
+            if i < n and (source[i].isalnum() or source[i] in "_$"):
+                raise _ParseFailure(
+                    "Littéral numérique non pris en charge (exposant, hexadécimal, séparateur ou BigInt).",
+                    line,
+                    start_col,
+                    "UNSUPPORTED_CONSTRUCT",
+                )
             tokens.append(_Token("NUMBER", source[start:i], line, start_col))
             continue
         # Identifiers / Keywords
@@ -429,6 +449,7 @@ class _TSParser:
                             initializer=init_expr,
                             mutable=True,
                             scope="module",
+                            exported=exported,
                             location=self.loc(decl_kw, name_tok),
                         )
                     )
@@ -462,16 +483,31 @@ class _TSParser:
     def parse_import(self) -> tuple[IRImport, IRDependency]:
         start_tok = self.expect("KW", "import")
         symbols: list[str] = []
+        bindings: list[IRImportBinding] = []
+        kind = "side_effect"
+        alias: str | None = None
         if self.match("OP", "{"):
+            kind = "symbols"
             while self.peek().value != "}":
                 sym = self.expect("IDENT")
+                local = sym.value
+                if self.match("IDENT", "as"):
+                    local = self.expect("IDENT").value
                 symbols.append(sym.value)
+                bindings.append(IRImportBinding(name=sym.value, local_name=local))
                 if not self.match("OP", ","):
                     break
             self.expect("OP", "}")
             self.expect("KW", "from")
+        elif self.match("OP", "*"):
+            kind = "namespace"
+            self.expect("IDENT", "as")
+            alias = self.expect("IDENT").value
+            self.expect("KW", "from")
         elif self.peek().kind == "IDENT":
+            kind = "default"
             symbols.append(self.advance().value)
+            bindings.append(IRImportBinding(name="default", local_name=symbols[0]))
             self.expect("KW", "from")
         src_tok = self.expect("STRING")
         self.skip_semi()
@@ -488,6 +524,9 @@ class _TSParser:
             id=self.next_id("imp"),
             source=src_tok.value,
             symbols=tuple(symbols),
+            alias=alias,
+            import_kind=kind,
+            bindings=tuple(bindings),
             is_relative=src_tok.value.startswith("."),
             dependency_ref=dep_id,
             location=self.loc(start_tok, src_tok),
@@ -986,7 +1025,7 @@ def _expr_name(expr: IRExpression) -> str:
 
 
 def parse_typescript_to_ir(file_path: str, source: str) -> AnalysisResult:
-    """Parse TypeScript source into a validated IRModule v0.2.0 without executing code."""
+    """Parse TypeScript source into a validated IRModule without executing code."""
     ts_parser = create_typescript_parser()
     parser_label = (
         "tree-sitter-typescript (available)"
@@ -1029,7 +1068,7 @@ def parse_typescript_to_ir(file_path: str, source: str) -> AnalysisResult:
         message=(
             "Constructions non prises en charge détectées — traduction bloquée."
             if parser.blocked
-            else "Analyse TypeScript vers IR v0.2.0 réussie."
+            else f"Analyse TypeScript vers IR v{CURRENT_IR_VERSION} réussie."
         ),
         ir_module=module,
         diagnostics=tuple(parser.diagnostics),

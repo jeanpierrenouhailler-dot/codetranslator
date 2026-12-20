@@ -1,4 +1,4 @@
-"""Structured IR v0.2.0 -> Python code generator."""
+"""Structured IR -> Python code generator."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
 from engine.ir.schema import (
     IRExpression,
     IRFunction,
+    IRImport,
+    IRLoop,
     IRModule,
     IRStatement,
     IRType,
@@ -20,6 +22,21 @@ _TS_TO_PY_OP = {
     "||": "or",
     "!": "not",
 }
+
+
+def emit_python_import(imp: IRImport) -> str:
+    """Emit a resolved internal import as an absolute Python import."""
+    spec = imp.target_specifier or ""
+    if imp.import_kind == "side_effect":
+        return f"import {spec}"
+    if imp.import_kind == "namespace":
+        package, _, name = spec.rpartition(".")
+        suffix = "" if imp.alias == name else f" as {imp.alias}"
+        return f"from {package} import {name}{suffix}" if package else f"import {name}{suffix}"
+    names = ", ".join(
+        b.name if b.name == b.local_name else f"{b.name} as {b.local_name}" for b in imp.bindings
+    )
+    return f"from {spec} import {names}"
 
 
 class PythonGenerator:
@@ -36,13 +53,20 @@ class PythonGenerator:
 
         # Emit preserved non-trivial top-level comments
         for comment in module.comments:
-            if comment.strip():
-                body_lines.append(f"# {comment.strip()}")
+            body_lines.extend(
+                f"# {part.strip().lstrip('*').strip()}".rstrip()
+                for part in comment.strip().splitlines()
+                if part.strip().strip("*").strip()
+            )
         if module.comments and (module.constants or module.variables or module.functions or module.statements):
             body_lines.append("")
 
+        resolved = [imp for imp in module.imports if imp.target_specifier is not None]
         for imp in module.imports:
-            if imp.source == "math":
+            if imp.target_specifier is not None:
+                if not imp.deferred:
+                    body_lines.append(emit_python_import(imp))
+            elif imp.source == "math":
                 self._needs_math = True
             else:
                 self.diagnostics.append(
@@ -54,6 +78,9 @@ class PythonGenerator:
                     )
                 )
                 body_lines.append(f"# TODO(import): from '{imp.source}' import {', '.join(imp.symbols) or '*'}")
+
+        if any(not imp.deferred for imp in resolved):
+            body_lines.append("")
 
         for const in module.constants:
             t_ann = f": {self._emit_type(const.type_ref)}" if const.type_ref else ""
@@ -73,12 +100,22 @@ class PythonGenerator:
                 body_lines.append("")
             body_lines.extend(self._emit_function(fn))
 
+        deferred = [imp for imp in resolved if imp.deferred]
+        if deferred:
+            body_lines.extend(["", "", "# Import circulaire : placé après les définitions pour que le module soit initialisé."])
+            body_lines.extend(f"{emit_python_import(imp)}  # noqa: E402" for imp in deferred)
+
         if module.statements:
             if module.functions:
                 body_lines.append("")
                 body_lines.append("")
             for stmt in module.statements:
                 body_lines.extend(self._emit_stmt(stmt, indent=0))
+
+        if module.entry_statements:
+            body_lines.extend(["", "", 'if __name__ == "__main__":'])
+            for stmt in module.entry_statements:
+                body_lines.extend(self._emit_stmt(stmt, indent=1))
 
         header_lines: list[str] = []
         if self._needs_math:
@@ -139,7 +176,9 @@ class PythonGenerator:
         pad = "    " * indent
         if stmt.kind == "comment":
             text = stmt.text or ""
-            return [f"{pad}pass"] if text == "pass" else [f"{pad}# {text}"]
+            if text == "pass":
+                return [f"{pad}pass"]
+            return [f"{pad}# {part.strip()}" for part in text.splitlines() if part.strip()]
 
         if stmt.kind == "return" and stmt.return_stmt is not None:
             if stmt.return_stmt.value is None:
@@ -208,11 +247,22 @@ class PythonGenerator:
                 and lp.condition.kind == "binary"
                 and len(lp.condition.operands) == 2
             ):
-                start = self._emit_expr(lp.init_stmt.variable_decl.initializer) if lp.init_stmt.variable_decl.initializer else "0"
-                stop = self._emit_expr(lp.condition.operands[1])
-                step_str = "1"
-                if lp.update_stmt and lp.update_stmt.expression is not None:
-                    step_str = self._emit_expr(lp.update_stmt.expression)
+                bounds = self._range_bounds(lp)
+                if bounds is None:
+                    self.diagnostics.append(
+                        Diagnostic(
+                            code="UNSUPPORTED_CONSTRUCT",
+                            message=(
+                                "Boucle 'for' non convertible en range() : seules les formes i < n, i <= n (pas entier "
+                                "positif) et i > n, i >= n (pas entier négatif) ont une équivalence établie."
+                            ),
+                            severity=DiagnosticSeverity.ERROR,
+                            source="python-gen",
+                            location=stmt.location,
+                        )
+                    )
+                    return [f"{pad}# UNSUPPORTED_LOOP"]
+                start, stop, step_str = bounds
                 if start == "0" and step_str == "1":
                     range_call = f"range({stop})"
                 elif step_str == "1":
@@ -276,6 +326,46 @@ class PythonGenerator:
         )
         return [f"{pad}# UNSUPPORTED_STMT: {stmt.kind}"]
 
+    def _range_bounds(self, lp: IRLoop) -> tuple[str, str, str] | None:
+        """Translate a counting loop to range() arguments, or None when not equivalent."""
+        assert lp.condition is not None and lp.init_stmt is not None and lp.init_stmt.variable_decl is not None
+        var, stop_expr = lp.condition.operands
+        update = lp.update_stmt
+        if (
+            var.kind != "identifier"
+            or var.raw != lp.binding_name
+            or update is None
+            or update.target is None
+            or update.target.raw != lp.binding_name
+            or update.expression is None
+            or update.operator not in ("+=", "-=")
+        ):
+            return None
+        step = update.expression
+        negative = update.operator == "-="
+        if step.kind == "unary" and step.operator == "-":
+            step, negative = step.operands[0], not negative
+        if step.kind != "literal" or step.literal_type != "int" or int(step.raw) == 0:
+            return None
+        if (lp.condition.operator in ("<", "<=")) == negative or lp.condition.operator not in ("<", "<=", ">", ">="):
+            return None
+        init = lp.init_stmt.variable_decl.initializer
+        start = self._emit_expr(init) if init else "0"
+        stop = self._emit_expr(stop_expr)
+        if lp.condition.operator in ("<=", ">="):
+            # The inclusive bound only equals stop ± 1 for integers; range() itself
+            # refuses non-integers, so a wrong assumption fails loudly.
+            stop = f"{self._emit_operand(stop_expr)} {'-' if negative else '+'} 1"
+        return start, stop, f"-{step.raw}" if negative else step.raw
+
+    def _emit_operand(self, expr: IRExpression, unary: bool = False) -> str:
+        """Emit a sub-expression, parenthesized when precedence could change its meaning."""
+        text = self._emit_expr(expr)
+        is_not = expr.kind == "unary" and expr.operator in ("!", "not")
+        if expr.kind == "binary" or is_not or unary and expr.kind == "unary":
+            return f"({text})"
+        return text
+
     def _emit_expr(self, expr: IRExpression) -> str:
         if expr.kind == "literal":
             if expr.literal_type == "bool":
@@ -293,30 +383,26 @@ class PythonGenerator:
             return "[" + ", ".join(self._emit_expr(op) for op in expr.operands) + "]"
 
         if expr.kind == "index" and len(expr.operands) == 2:
-            return f"{self._emit_expr(expr.operands[0])}[{self._emit_expr(expr.operands[1])}]"
+            return f"{self._emit_operand(expr.operands[0])}[{self._emit_expr(expr.operands[1])}]"
 
         if expr.kind == "member" and len(expr.operands) == 1:
             obj = self._emit_expr(expr.operands[0])
             if expr.raw == "length":
                 return f"len({obj})"
-            return f"{obj}.{expr.raw}"
+            return f"{self._emit_operand(expr.operands[0])}.{expr.raw}"
 
         if expr.kind == "unary" and len(expr.operands) == 1:
             op = _TS_TO_PY_OP.get(expr.operator or "", expr.operator or "")
             operand = self._emit_expr(expr.operands[0])
             if op == "not":
                 return f"not ({operand})" if expr.operands[0].kind == "binary" else f"not {operand}"
-            return f"{op}{operand}"
+            return f"{op}({operand})" if expr.operands[0].kind in ("binary", "unary") else f"{op}{operand}"
 
         if expr.kind == "binary" and len(expr.operands) == 2:
             raw_op = expr.operator or ""
             op = _TS_TO_PY_OP.get(raw_op, raw_op)
-            left = self._emit_expr(expr.operands[0])
-            right = self._emit_expr(expr.operands[1])
-            if expr.operands[0].kind == "binary":
-                left = f"({left})"
-            if expr.operands[1].kind == "binary":
-                right = f"({right})"
+            left = self._emit_operand(expr.operands[0], unary=op == "**")
+            right = self._emit_operand(expr.operands[1])
             return f"{left} {op} {right}"
 
         if expr.kind == "call" and len(expr.operands) >= 1:

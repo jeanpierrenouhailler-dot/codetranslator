@@ -72,7 +72,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     void fetchExampleIr()
       .then((json) => setIrText(json))
       .catch(() => {
-        setIrText('{\n  "schema_version": "0.2.0"\n}');
+        setIrText('{\n  "schema_version": "0.3.0"\n}');
       });
   }, []);
 
@@ -167,7 +167,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.2.0 ↔ TypeScript (sans IA) avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript (sans IA) avec validation cible réelle.
           </p>
         </div>
         <div
@@ -199,7 +199,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            Validateur IR v0.2.0
+            Validateur IR v0.3.0
           </button>
         </div>
       </div>
@@ -451,7 +451,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                     onClick={() => setShowIrJson((prev) => !prev)}
                     className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
                   >
-                    {showIrJson ? 'Masquer l’IR v0.2.0 générée' : 'Afficher l’IR v0.2.0 générée'}
+                    {showIrJson ? 'Masquer l’IR v0.3.0 générée' : 'Afficher l’IR v0.3.0 générée'}
                   </button>
                   {showIrJson && (
                     <pre className="mt-2 max-h-64 overflow-auto rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 font-mono text-[11px] leading-5 text-slate-800 dark:text-slate-200">
@@ -467,7 +467,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Les documents IR v0.1.0 sont automatiquement migrés vers v0.2.0 avant validation par le moteur Python.
+              Les documents IR v0.1.0 et v0.2.0 sont automatiquement migrés vers v0.3.0 avant validation par le moteur Python.
             </p>
             <div className="flex items-center gap-2">
               <button

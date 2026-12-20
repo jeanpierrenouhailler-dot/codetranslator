@@ -1,0 +1,585 @@
+"""Static equivalence checks run on the IR before code generation.
+
+A syntactically valid target file can still behave differently from its source.
+Each rule below either blocks a construct whose translation is known to diverge
+(ERROR) or reports a difference that depends on runtime values (WARNING).
+Nothing here executes code, and nothing here proves functional equivalence.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
+from dataclasses import fields, is_dataclass
+from typing import Any
+
+from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
+from engine.ir.schema import IRExpression, IRFunction, IRModule, IRStatement, IRType
+
+# Source-language globals the generators know how to translate.
+SOURCE_GLOBALS = {
+    "python": {"len", "print", "str", "int", "float", "abs", "min", "max", "round"},
+    "typescript": {"Math", "console", "String", "Number"},
+}
+PROVEN_MATH_FUNCTIONS = {"sqrt", "floor", "ceil"}
+_TS_MATH_TO_PY = {
+    "abs": "abs", "min": "min", "max": "max", "round": "round", "trunc": "int",
+    "sqrt": "math", "floor": "math", "ceil": "math",
+}
+_PY_CALL_TO_TS = {
+    "print": "console", "str": "String", "int": "Math", "float": "Number", "abs": "Math",
+    "min": "Math", "max": "Math", "round": "Math", "sqrt": "Math", "floor": "Math", "ceil": "Math",
+}
+_PRIMITIVES = {"int": "number", "float": "number", "number": "number", "string": "string", "bool": "bool"}
+
+
+def walk(node: Any) -> Iterator[Any]:
+    """Yield every IR dataclass nested in `node`, itself included."""
+    if isinstance(node, tuple):
+        for item in node:
+            yield from walk(item)
+    elif is_dataclass(node):
+        yield node
+        for f in fields(node):
+            value = getattr(node, f.name)
+            if isinstance(value, tuple) or is_dataclass(value):
+                yield from walk(value)
+
+
+def identifiers(node: Any) -> set[str]:
+    return {n.raw for n in walk(node) if isinstance(n, IRExpression) and n.kind == "identifier"}
+
+
+def has_call(node: Any) -> bool:
+    return any(isinstance(n, IRExpression) and n.kind == "call" for n in walk(node))
+
+
+def executable(stmts: Iterable[IRStatement]) -> list[IRStatement]:
+    """Drop comments, which the Python parser keeps as statements."""
+    return [s for s in stmts if s.kind != "comment"]
+
+
+def _root_name(expr: IRExpression) -> str | None:
+    while expr.kind in ("index", "member") and expr.operands:
+        expr = expr.operands[0]
+    return expr.raw if expr.kind == "identifier" else None
+
+
+def _mutated_names(stmts: tuple[IRStatement, ...]) -> set[str]:
+    """Names reassigned, or arrays grown, anywhere in a block."""
+    names: set[str] = set()
+    for node in walk(stmts):
+        if isinstance(node, IRStatement) and node.kind == "assignment" and node.target is not None:
+            root = _root_name(node.target)
+            if root and node.target.kind == "identifier":
+                names.add(root)
+        if isinstance(node, IRExpression) and node.kind == "call":
+            callee = node.operands[0]
+            if callee.kind == "member" and callee.raw in ("append", "push"):
+                root = _root_name(callee.operands[0])
+                if root:
+                    names.add(root)
+    return names
+
+
+def _type_name(ir_type: IRType | None) -> str | None:
+    if ir_type is None:
+        return None
+    if ir_type.name == "array":
+        inner = _type_name(ir_type.type_args[0]) if ir_type.type_args else None
+        return f"array:{inner or ''}"
+    return _PRIMITIVES.get(ir_type.name)
+
+
+def _line(node: Any) -> int:
+    return node.location.start.line if node.location else 0
+
+
+class _Checker:
+    def __init__(self, module: IRModule, target: str) -> None:
+        self.module = module
+        self.source = module.provenance.source_language
+        self.target = target
+        self.diags: list[Diagnostic] = []
+        self._once: set[str] = set()
+        self.used_target_names: set[str] = set()
+        self.bound: set[str] = set()
+        self.math_aliases: set[str] = set()
+        self.namespaces: set[str] = set()
+        self.module_env: dict[str, str | None] = {}
+        self.functions = {f.name: f for f in module.functions}
+
+        for imp in module.imports:
+            external_math = imp.source == "math" and imp.target_specifier is None
+            if imp.import_kind == "namespace":
+                local = imp.alias or imp.source.split(".")[0]
+                self.namespaces.add(local)
+                self.module_env[local] = None
+                if external_math:
+                    self.math_aliases.add(local)
+                else:
+                    self.bound.add(local)
+            for binding in imp.bindings:
+                self.module_env[binding.local_name] = None
+                if not external_math:
+                    self.bound.add(binding.local_name)
+        for const in module.constants:
+            self.module_env[const.name] = _type_name(const.type_ref) or self._literal_type(const.value)
+        for var in module.variables:
+            self.module_env[var.name] = _type_name(var.type_ref) or (
+                self._literal_type(var.initializer) if var.initializer else None
+            )
+        for fn in module.functions:
+            self.module_env[fn.name] = None
+        self.bound |= {c.name for c in module.constants} | {v.name for v in module.variables} | set(self.functions)
+
+    # -- reporting ---------------------------------------------------------
+    def error(self, code: str, message: str, node: Any = None, hint: str | None = None) -> None:
+        self._add(code, message, DiagnosticSeverity.ERROR, node, hint)
+
+    def warn(self, code: str, message: str, node: Any = None, hint: str | None = None) -> None:
+        """Report a class of runtime-dependent difference once per module."""
+        if code + message not in self._once:
+            self._once.add(code + message)
+            self._add(code, message, DiagnosticSeverity.WARNING, node, hint)
+
+    def _add(self, code: str, message: str, severity: DiagnosticSeverity, node: Any, hint: str | None) -> None:
+        self.diags.append(
+            Diagnostic(
+                code=code,
+                message=message,
+                severity=severity,
+                source="semantics",
+                location=getattr(node, "location", None),
+                hint=hint,
+            )
+        )
+
+    # -- entry point -------------------------------------------------------
+    def run(self) -> list[Diagnostic]:
+        self._check_order()
+        for item in self.module.constants:
+            self.expr(item.value, self.module_env)
+        for var in self.module.variables:
+            if var.initializer is not None:
+                self.expr(var.initializer, self.module_env)
+        for fn in self.module.functions:
+            self._function(fn)
+        self.block(self.module.statements, dict(self.module_env), in_function=False)
+        self.block(self.module.entry_statements, dict(self.module_env), in_function=True)
+        for name in sorted(self.used_target_names & self.bound):
+            self.error(
+                "NAME_COLLISION",
+                f"Le nom '{name}' est défini dans ce module alors que le code {self.target} généré en a besoin "
+                "comme primitive du langage.",
+                hint="Renommez ce symbole dans la source.",
+            )
+        return self.diags
+
+    def _check_order(self) -> None:
+        """Generators emit constants, variables, functions then statements, in that order."""
+        emitted: set[str] = set()
+        all_data = {c.name for c in self.module.constants} | {v.name for v in self.module.variables}
+        statements = executable(self.module.statements)
+        first_stmt = min((_line(s) for s in statements), default=None)
+        items = [(c.name, c.value, c) for c in self.module.constants]
+        items += [(v.name, v.initializer, v) for v in self.module.variables if v.initializer is not None]
+        for name, init, node in items:
+            refs = identifiers(init)
+            called = refs & set(self.functions)
+            closure, pending = set(called), list(called)
+            while pending:
+                more = identifiers(self.functions[pending.pop()].body)
+                refs |= more
+                new = (more & set(self.functions)) - closure
+                closure |= new
+                pending.extend(new)
+            late = (refs & all_data) - emitted - {name}
+            reason = None
+            if late:
+                reason = f"dépend de {', '.join(sorted(late))}, initialisé plus tard dans le fichier cible"
+            elif called and self.target == "python":
+                reason = f"appelle {', '.join(sorted(called))} avant sa définition dans le fichier cible"
+            elif first_stmt is not None and 0 < first_stmt < _line(node) and init.kind != "literal":
+                reason = "est initialisé après des instructions exécutées au chargement du module"
+            if reason:
+                self.error("MODULE_ORDER_UNSAFE", f"L'initialisation de '{name}' {reason}.", node)
+            emitted.add(name)
+
+    def _function(self, fn: IRFunction) -> None:
+        env = dict(self.module_env)
+        for param in fn.parameters:
+            env[param.name] = _type_name(param.type_ref)
+            self.bound.add(param.name)
+            default = param.default_value
+            if default is not None:
+                self.expr(default, self.module_env)
+                if default.kind == "array" or has_call(default):
+                    self.error(
+                        "MUTABLE_DEFAULT",
+                        f"La valeur par défaut de '{param.name}' est évaluée une seule fois en Python mais à chaque "
+                        "appel en TypeScript.",
+                        param,
+                    )
+        self.locals = {p.name for p in fn.parameters}
+        self.block(fn.body, env, in_function=True, own=self.locals)
+
+    # -- statements --------------------------------------------------------
+    def block(
+        self,
+        stmts: tuple[IRStatement, ...],
+        env: dict[str, str | None],
+        *,
+        in_function: bool,
+        own: set[str] | None = None,
+    ) -> None:
+        """`own` holds names declared by the enclosing function (empty at module level)."""
+        own = set() if own is None else own
+        for stmt in stmts:
+            self.stmt(stmt, env, in_function, own)
+
+    def _nested(self, stmts: tuple[IRStatement, ...], env: dict[str, str | None], in_function: bool, own: set[str], **names: str | None) -> None:
+        self.block(stmts, {**env, **names}, in_function=in_function, own=own | set(names))
+
+    def _bind_loop(self, name: str, node: Any, own: set[str], in_function: bool) -> None:
+        self.bound.add(name)
+        if name in own or (not in_function and name in self.module_env):
+            self.error(
+                "SCOPE_MISMATCH",
+                f"La variable de boucle '{name}' réutilise un nom déjà déclaré : les portées Python et TypeScript diffèrent.",
+                node,
+            )
+
+    def stmt(self, stmt: IRStatement, env: dict[str, str | None], in_function: bool, own: set[str]) -> None:
+        if stmt.kind == "return" and stmt.return_stmt and stmt.return_stmt.value:
+            self.expr(stmt.return_stmt.value, env)
+
+        elif stmt.kind == "declaration" and stmt.variable_decl:
+            var = stmt.variable_decl
+            inferred = self.expr(var.initializer, env) if var.initializer else None
+            if self.source == "typescript" and var.name in own and var.name in env:
+                self.error(
+                    "SCOPE_MISMATCH",
+                    f"'{var.name}' masque une variable d'un bloc englobant ; Python n'a pas de portée de bloc et l'écraserait.",
+                    stmt,
+                )
+            env[var.name] = _type_name(var.type_ref) or inferred
+            own.add(var.name)
+            self.bound.add(var.name)
+
+        elif stmt.kind == "assignment" and stmt.target and stmt.expression:
+            value = self.expr(stmt.expression, env)
+            target = stmt.target
+            if target.kind != "identifier":
+                self.expr(target, env)
+            elif self.source == "typescript" and in_function and target.raw not in own and target.raw in self.module_env:
+                self.error(
+                    "MODULE_STATE_MUTATION",
+                    f"La fonction modifie la variable de module '{target.raw}' : en Python, les modules qui l'importent "
+                    "garderaient l'ancienne valeur.",
+                    stmt,
+                    hint="Passez l'état en paramètre ou retournez la nouvelle valeur.",
+                )
+            else:
+                if stmt.operator != "=":
+                    self.expr(target, env)
+                    self._operator((stmt.operator or "")[:-1], env.get(target.raw), value, stmt)
+                elif target.raw not in own:
+                    if self.source == "typescript" and target.raw not in env:
+                        self.error("UNDEFINED_SYMBOL", f"Affectation à '{target.raw}', jamais déclarée.", stmt)
+                    env[target.raw] = value
+                    own.add(target.raw)
+                    self.bound.add(target.raw)
+
+        elif stmt.kind == "expression" and stmt.expression:
+            self.expr(stmt.expression, env, statement=True)
+
+        elif stmt.kind == "condition" and stmt.condition_stmt:
+            cond = stmt.condition_stmt
+            self._truthy(cond.test, env)
+            self._nested(cond.consequent, env, in_function, own)
+            self._nested(cond.alternate, env, in_function, own)
+
+        elif stmt.kind == "loop" and stmt.loop_stmt:
+            self._loop(stmt, env, in_function, own)
+
+        elif stmt.kind == "exception" and stmt.exception_stmt:
+            exc = stmt.exception_stmt
+            if exc.action == "raise":
+                if exc.error_type is None:
+                    self.error(
+                        "UNSUPPORTED_CONSTRUCT",
+                        "Relancer une exception existante, ou lever une valeur, n'a pas d'équivalence établie.",
+                        stmt,
+                    )
+                elif exc.message_expr:
+                    self.expr(exc.message_expr, env)
+            else:
+                if exc.error_type is not None and exc.error_type.name not in ("Exception", "BaseException"):
+                    self.warn(
+                        "EXCEPTION_TYPE_LOST",
+                        f"'except {exc.error_type.name}' devient un catch général : les autres exceptions seraient aussi interceptées.",
+                        stmt,
+                    )
+                self._nested(exc.try_body, env, in_function, own)
+                self._nested(exc.catch_body, env, in_function, own, **{exc.binding_name or "err": "error"})
+                self._nested(exc.finally_body, env, in_function, own)
+
+    def _loop(self, stmt: IRStatement, env: dict[str, str | None], in_function: bool, own: set[str]) -> None:
+        loop = stmt.loop_stmt
+        assert loop is not None
+        names: dict[str, str | None] = {}
+        mutated = _mutated_names(loop.body)
+        if loop.loop_kind == "foreach" and loop.binding_name and loop.iterable:
+            iterable = self.expr(loop.iterable, env) or ""
+            self._bind_loop(loop.binding_name, stmt, own, in_function)
+            names[loop.binding_name] = (iterable.partition(":")[2] or None) if iterable.startswith("array:") else (
+                "string" if iterable == "string" else None
+            )
+        elif loop.loop_kind == "for" and loop.binding_name and loop.condition is not None:
+            name = loop.binding_name
+            self._bind_loop(name, stmt, own, in_function)
+            names[name] = "number"
+            if loop.init_stmt and loop.init_stmt.variable_decl and loop.init_stmt.variable_decl.initializer:
+                self.expr(loop.init_stmt.variable_decl.initializer, env)
+            self.expr(loop.condition, {**env, name: "number"})
+            changed = mutated & (identifiers(loop.condition) | {name})
+            if changed:
+                self.error(
+                    "LOOP_BOUND_MUTATED",
+                    f"Le corps de la boucle modifie {', '.join(sorted(changed))} : range() fixe ses bornes une fois, "
+                    "une boucle TypeScript les réévalue à chaque tour.",
+                    stmt,
+                    hint="Utilisez une boucle while.",
+                )
+        elif loop.condition is not None:
+            self._truthy(loop.condition, env)
+        if mutated & set(names):
+            if loop.loop_kind == "foreach":
+                self.error("LOOP_BOUND_MUTATED", "Le corps réaffecte la variable de boucle.", stmt)
+        self._nested(loop.body, env, in_function, own, **names)
+
+    # -- expressions -------------------------------------------------------
+    @staticmethod
+    def _literal_type(expr: IRExpression) -> str | None:
+        if expr.kind == "literal":
+            return _PRIMITIVES.get(expr.literal_type or "")
+        if expr.kind == "array":
+            inner = {_Checker._literal_type(e) for e in expr.operands}
+            return f"array:{(next(iter(inner)) or '') if len(inner) == 1 else ''}"
+        return None
+
+    def _truthy(self, expr: IRExpression, env: dict[str, str | None]) -> None:
+        kind = self.expr(expr, env)
+        if kind and kind.startswith("array"):
+            self.error(
+                "TRUTHINESS_MISMATCH",
+                "Un tableau vide est faux en Python mais vrai en TypeScript.",
+                expr,
+                hint="Comparez explicitement la longueur à 0.",
+            )
+        elif kind is None and expr.kind != "call":
+            self.warn("TRUTHINESS_UNCERTAIN", "Condition sur une valeur de type inconnu : la véracité peut différer.", expr)
+
+    def _operator(self, op: str, left: str | None, right: str | None, node: Any) -> str | None:
+        if op == "+":
+            pair = {left, right}
+            if "string" in pair and pair & {"number", "bool"}:
+                self.error("IMPLICIT_CONVERSION", "Concaténer une chaîne et un nombre échoue en Python.", node,
+                           hint="Convertissez explicitement le nombre en chaîne.")
+            return left if left == right else None
+        if op == "%":
+            self.warn("MODULO_SIGN", "Le signe du modulo diffère entre Python et TypeScript pour des opérandes négatifs.", node)
+        return "number" if op in ("-", "*", "/", "//", "%", "**") else None
+
+    def expr(self, expr: IRExpression, env: dict[str, str | None], statement: bool = False) -> str | None:
+        kind = expr.kind
+        if kind == "literal":
+            return _PRIMITIVES.get(expr.literal_type or "")
+
+        if kind == "identifier":
+            if expr.raw in env:
+                if env[expr.raw] == "error":
+                    self.error(
+                        "UNSUPPORTED_CONSTRUCT",
+                        f"Utiliser l'exception interceptée '{expr.raw}' n'a pas d'équivalence établie "
+                        "(String(err) et str(err) produisent des textes différents).",
+                        expr,
+                    )
+                return env[expr.raw]
+            extra = "" if expr.raw not in SOURCE_GLOBALS.get(self.source, set()) else " (primitive utilisable seulement en appel)"
+            self.error(
+                "UNDEFINED_SYMBOL",
+                f"'{expr.raw}' n'est pas résolu ici : non défini, sans équivalence connue, ou défini seulement dans un bloc imbriqué{extra}.",
+                expr,
+            )
+            return None
+
+        if kind == "array":
+            types = {self.expr(e, env) for e in expr.operands}
+            return f"array:{(next(iter(types)) or '') if len(types) == 1 else ''}"
+
+        if kind == "index" and len(expr.operands) == 2:
+            base, index = expr.operands
+            base_type = self.expr(base, env) or ""
+            self.expr(index, env)
+            if index.kind == "unary" and index.operator == "-":
+                self.error(
+                    "NEGATIVE_INDEX",
+                    "Un index négatif compte depuis la fin en Python mais vaut undefined en TypeScript.",
+                    expr,
+                )
+            if base_type.startswith("array:"):
+                return base_type.partition(":")[2] or None
+            return "string" if base_type == "string" else None
+
+        if kind == "member" and len(expr.operands) == 1:
+            return self._member(expr, env, called=False)
+
+        if kind == "unary" and expr.operands:
+            if expr.operator in ("!", "not"):
+                self._truthy(expr.operands[0], env)
+                return "bool"
+            self.expr(expr.operands[0], env)
+            return "number"
+
+        if kind == "binary" and len(expr.operands) == 2:
+            return self._binary(expr, env)
+
+        if kind == "call" and expr.operands:
+            return self._call(expr, env, statement)
+        return None
+
+    def _binary(self, expr: IRExpression, env: dict[str, str | None]) -> str | None:
+        op, (left, right) = expr.operator or "", expr.operands
+        if op in ("and", "or", "&&", "||"):
+            self._truthy(left, env)
+            rtype = self.expr(right, env)
+            ltype = self._literal_type(left)
+            return "bool" if rtype == "bool" or ltype == "bool" else rtype
+        if op in ("==", "!=", "===", "!=="):
+            sides = (left, right)
+            zero = any(s.kind == "literal" and s.raw == "0" for s in sides)
+            types = []
+            for side in sides:
+                if zero and side.kind == "binary" and side.operator == "%":
+                    for operand in side.operands:  # `x % n == 0` agrees in both languages
+                        self.expr(operand, env)
+                    types.append("number")
+                else:
+                    types.append(self.expr(side, env))
+            if any(t and t.startswith("array") for t in types):
+                self.error("ARRAY_EQUALITY", "Python compare le contenu des listes, TypeScript leur identité.", expr)
+            if self.source == "typescript" and op in ("==", "!="):
+                self.warn("LOOSE_EQUALITY", "L'égalité '==' de TypeScript convertit les types, celle de Python non.", expr)
+            return "bool"
+        ltype, rtype = self.expr(left, env), self.expr(right, env)
+        if op in ("<", "<=", ">", ">="):
+            return "bool"
+        return self._operator(op, ltype, rtype, expr)
+
+    def _member(self, expr: IRExpression, env: dict[str, str | None], called: bool) -> str | None:
+        base = expr.operands[0]
+        name = expr.raw
+        if base.kind == "identifier" and base.raw in self.namespaces and base.raw in env:
+            if base.raw in self.math_aliases and (name not in PROVEN_MATH_FUNCTIONS or not called):
+                self.error("DEPENDENCY_MEMBER_UNVERIFIED", f"'math.{name}' n'a pas d'équivalence TypeScript démontrée.", expr)
+            return None
+        if self.source == "typescript" and base.kind == "identifier" and base.raw in ("Math", "console") and base.raw not in env:
+            allowed = _TS_MATH_TO_PY if base.raw == "Math" else {"log"}
+            if called and name in allowed:
+                return "number" if base.raw == "Math" else None
+        else:
+            self.expr(base, env)
+            if self.source == "typescript" and name == "length" and not called:
+                self.used_target_names.add("len")
+                return "number"
+            if called and name == ("append" if self.source == "python" else "push"):
+                return None
+        self.error("UNSUPPORTED_MEMBER", f"Le membre '.{name}' n'a pas d'équivalence établie vers {self.target}.", expr)
+        return None
+
+    def _call(self, expr: IRExpression, env: dict[str, str | None], statement: bool) -> str | None:
+        callee, args = expr.operands[0], expr.operands[1:]
+        arg_types = [self.expr(a, env) for a in args]
+        name = callee.raw
+
+        if callee.kind == "member":
+            self._member(callee, env, called=True)
+            base = callee.operands[0]
+            if name in ("append", "push"):
+                if len(args) != 1:
+                    self.error("UNSUPPORTED_CONSTRUCT", f".{name}() n'est traduit qu'avec un seul argument.", expr)
+                if not statement:
+                    self.error("UNSUPPORTED_CONSTRUCT", f"La valeur de retour de .{name}() diffère entre les deux langages.", expr)
+                return None
+            if base.kind == "identifier" and base.raw in self.math_aliases:
+                self.used_target_names.add("Math")
+                return "number"
+            if self.source == "typescript" and base.kind == "identifier" and base.raw not in env:
+                if base.raw == "console":
+                    self.used_target_names.add("print")
+                    self._representation(arg_types, expr)
+                    return None
+                if base.raw != "Math":
+                    return None
+                self.used_target_names.add(_TS_MATH_TO_PY.get(name, "math"))
+                minimum, maximum = (2, 255) if name in ("min", "max") else (1, 1)
+                if not minimum <= len(args) <= maximum:
+                    self.error("UNSUPPORTED_CONSTRUCT", f"Math.{name} avec {len(args)} argument(s) n'est pas traduit.", expr)
+                self._rounding(name, expr)
+                return "number"
+            return None
+
+        if callee.kind != "identifier":
+            self.expr(callee, env)
+            self.error("UNSUPPORTED_CONSTRUCT", "Appel d'une expression calculée non pris en charge.", expr)
+            return None
+
+        mapped = _PY_CALL_TO_TS if self.source == "python" else {"String": "str", "Number": "float"}
+        is_math_symbol = name in PROVEN_MATH_FUNCTIONS and name in env and name not in self.bound
+        if name in mapped and name in env and not is_math_symbol or name == "len" and name in env:
+            self.error(
+                "NAME_COLLISION",
+                f"'{name}' est redéfini dans ce module ; le générateur le confondrait avec la primitive du langage.",
+                expr,
+            )
+            return None
+        if name in env:
+            if is_math_symbol:
+                self.used_target_names.add("Math")
+                return "number"
+            fn = self.functions.get(name)
+            return _type_name(fn.return_type) if fn else None
+        if name in SOURCE_GLOBALS.get(self.source, set()) and name not in ("Math", "console"):
+            if len(args) != 1 and name not in ("print", "min", "max"):
+                self.error("UNSUPPORTED_CONSTRUCT", f"{name}() avec {len(args)} argument(s) n'est pas traduit.", expr)
+            if name in mapped:
+                self.used_target_names.add(mapped[name])
+            self._rounding(name, expr)
+            if name in ("str", "String", "print"):
+                self._representation(arg_types, expr)
+                return None if name == "print" else "string"
+            if name in ("int", "float", "Number") and "number" not in arg_types:
+                self.warn("NUMBER_PARSING", "Convertir un texte invalide lève une erreur en Python mais donne NaN en TypeScript.", expr)
+            return "number"
+        self.expr(callee, env)
+        return None
+
+    def _rounding(self, name: str, expr: IRExpression) -> None:
+        if name == "round":
+            self.warn("ROUNDING_MODE", "Python arrondit les demis au pair, TypeScript vers le haut.", expr)
+
+    def _representation(self, arg_types: list[str | None], expr: IRExpression) -> None:
+        if any(t != "string" for t in arg_types):
+            self.warn(
+                "TEXT_REPRESENTATION",
+                "Le texte d'un nombre flottant, d'un booléen ou d'un tableau diffère (ex. 5.0 / 5, True / true).",
+                expr,
+            )
+
+
+def check_module_semantics(module: IRModule, target_language: str) -> list[Diagnostic]:
+    """Run the equivalence rules for the Python <-> TypeScript pair."""
+    if {module.provenance.source_language, target_language} != {"python", "typescript"}:
+        return []
+    return _Checker(module, target_language).run()

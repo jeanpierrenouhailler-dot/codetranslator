@@ -1,4 +1,4 @@
-"""Validation rules for CodeTranslator IR v0.1.0."""
+"""Validation rules for the current CodeTranslator IR version."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ VALID_STMT_KINDS = {
 }
 VALID_LOOP_KINDS = {"for", "foreach", "while", "do_while"}
 VALID_VISIBILITIES = {"public", "protected", "private"}
+VALID_IMPORT_KINDS = {"symbols", "namespace", "default", "side_effect"}
 
 
 def _collect_statement_ids(stmt: IRStatement, seen: set[str], bag: DiagnosticBag) -> None:
@@ -119,6 +120,8 @@ def validate_module(module: IRModule) -> DiagnosticBag:
         if not imp.id or imp.id in seen_ids:
             bag.add_error("IR_DUPLICATE_ID", f"Duplicate or empty import id: '{imp.id}'", source="ir")
         seen_ids.add(imp.id)
+        if imp.import_kind not in VALID_IMPORT_KINDS:
+            bag.add_error("IR_INVALID_IMPORT_KIND", f"Invalid import kind: '{imp.import_kind}'", source="ir")
         if imp.dependency_ref and imp.dependency_ref not in dep_ids:
             bag.add_error(
                 "IR_BROKEN_REF",
@@ -174,6 +177,9 @@ def validate_module(module: IRModule) -> DiagnosticBag:
                 )
             for stmt in method.body:
                 _collect_statement_ids(stmt, seen_ids, bag)
+
+    for stmt in module.statements + module.entry_statements:
+        _collect_statement_ids(stmt, seen_ids, bag)
 
     if module.location:
         for err in module.location.validate():
