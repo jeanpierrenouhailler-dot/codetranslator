@@ -1,4 +1,4 @@
-"""`values[i]`: the generated accessors keep the source behaviour, or the difference is reported."""
+"""`values[i]` and division: the generated accessors keep the source behaviour, or the difference is reported."""
 
 from __future__ import annotations
 
@@ -135,6 +135,44 @@ def node_calls(code: str, calls: list[tuple[str, list[Any]]]) -> list[Any]:
     return json.loads(proc.stdout)
 
 
+class DivisionTests(unittest.TestCase):
+    def test_zero_divisor_raises_in_typescript(self) -> None:
+        source = (
+            "def quotient(a: int, b: int) -> float:\n    return a / b\n\n\n"
+            "def floor(a: int, b: int) -> int:\n    return a // (b + 0)\n\n\n"
+            "def mod(a: int, b: int) -> int:\n    return a % b\n\n\n"
+            "def divides(a: int, b: int) -> bool:\n    return a % b == 0\n\n\n"
+            "def update(a: float, b: int) -> float:\n    a /= b\n    return a\n\n\n"
+            "def item(values: list[int], b: int) -> list[int]:\n    values[-1] %= b\n    return values\n\n\n"
+            "def literal(a: int) -> int:\n    return a // 0\n"
+        )
+        result = translate("python", source)
+        self.assertEqual((result.status, result.validation["status"]), ("completed", "passed"), result.diagnostics)
+        calls: list[tuple[str, list[Any]]] = [
+            *((name, [6, b]) for name in ("quotient", "floor", "mod", "divides", "update") for b in (0, 3, 4)),
+            *(("item", [[5, 7], b]) for b in (0, 4)), ("literal", [1]),
+        ]
+        expected = python_calls(source, calls)
+        self.assertEqual(sum(isinstance(r[0], str) for r in expected), 7)
+        self.assertEqual(len(expected), len(calls))
+        for call, a, b in zip(calls, expected, node_calls(result.translated_code, calls), strict=True):
+            with self.subTest(call=call):
+                if isinstance(a[0], str):  # the exact wording depends on the Python version
+                    self.assertIsInstance(b[0], str)
+                    self.assertIn("by zero", b[0])
+                    self.assertEqual(a[1], b[1])
+                else:
+                    self.assertEqual(a, b)
+
+    def test_nonzero_literal_needs_no_check_and_python_target_warns(self) -> None:
+        self.assertNotIn("__py", translate("python", "def f(a: int) -> float:\n    return a / 2 + a // -3 + a % 4\n").translated_code)
+        for body, expected in (("return a / b;", True), ("return a % b;", True), ("a /= b;\n  return a;", True), ("return a / 2;", False)):
+            with self.subTest(body=body):
+                result = translate("typescript", f"function f(a: number, b: number): number {{\n  {body}\n}}\n")
+                self.assertEqual(result.status, "completed")
+                self.assertEqual("DIVISION_BY_ZERO" in {d.code for d in result.diagnostics}, expected)
+
+
 class ListIndexTests(unittest.TestCase):
     def codes(self, source: str, code: str) -> set[str]:
         return {d.code for d in translate(source, code).diagnostics}
@@ -200,7 +238,7 @@ class ListIndexTests(unittest.TestCase):
 @unittest.skipUnless(AVAILABLE, "no secure sandbox on this machine")
 class DemoConformanceTests(ProjectCase):
     def test_demos_no_longer_differ(self) -> None:
-        for demo in ("02-utilisateurs", "03-commerce"):
+        for demo in ("01-calcul", "02-utilisateurs", "03-commerce"):
             with self.subTest(demo=demo):
                 project, _ = self.load(kind="demo", demo=demo)
                 self.service.translate(project, {})

@@ -64,6 +64,18 @@ def executable(stmts: Iterable[IRStatement]) -> list[IRStatement]:
     return [s for s in stmts if s.kind != "comment"]
 
 
+def nonzero_literal(expr: IRExpression) -> bool:
+    """True when a divisor is a literal that cannot be zero: no runtime check is needed."""
+    if expr.kind == "unary" and expr.operator == "-":
+        expr = expr.operands[0]
+    if expr.kind != "literal" or expr.literal_type not in ("int", "float", "number"):
+        return False
+    try:
+        return float(expr.raw) != 0
+    except ValueError:  # 0x10 and similar forms: keep the check
+        return False
+
+
 def _root_name(expr: IRExpression) -> str | None:
     while expr.kind in ("index", "member") and expr.operands:
         expr = expr.operands[0]
@@ -276,6 +288,7 @@ class _Checker:
         elif stmt.kind == "assignment" and stmt.target and stmt.expression:
             value = self.expr(stmt.expression, env)
             target = stmt.target
+            self._divisor((stmt.operator or "")[:-1], stmt.expression)
             if target.kind == "index" and len(target.operands) == 2:
                 self._index(target, env, "write" if stmt.operator == "=" else "update")
             elif target.kind != "identifier":
@@ -500,8 +513,24 @@ class _Checker:
             return base_type.partition(":")[2] or None
         return "string" if base_type == "string" else None
 
+    def _divisor(self, op: str, divisor: IRExpression) -> None:
+        """Python raises on a zero divisor, TypeScript gives Infinity or NaN."""
+        if op not in ("/", "//", "%") or nonzero_literal(divisor):
+            return
+        if self.target == "typescript":  # reproduced by a generated check
+            self.used_target_names.add("__pyDivisor")
+            self.used_helper_globals.add("RangeError")
+        else:
+            self.warn(
+                "DIVISION_BY_ZERO",
+                "Diviser par zéro donne Infinity ou NaN en TypeScript ; le code Python lève ZeroDivisionError.",
+                divisor,
+                hint="Vérifiez le diviseur avant l'opération.",
+            )
+
     def _binary(self, expr: IRExpression, env: dict[str, str | None]) -> str | None:
         op, (left, right) = expr.operator or "", expr.operands
+        self._divisor(op, right)
         if op in ("and", "or", "&&", "||"):
             self._truthy(left, env)
             rtype = self.expr(right, env)

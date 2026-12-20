@@ -13,6 +13,7 @@ from engine.ir.schema import (
     IRStatement,
     IRType,
 )
+from engine.validation.semantics import nonzero_literal
 
 _PY_TO_TS_OP = {
     "==": "===",
@@ -26,7 +27,10 @@ _PY_TO_TS_OP = {
 ENTRY_FUNCTION_NAME = "__runMain"
 
 
-# Accessors reproducing Python indexing. Each one is emitted only in the modules that use it.
+# Python 3.13 messages for integers; the wording for floats differs slightly.
+_ZERO_DIVISION = {"/": "division by zero", "//": "integer division or modulo by zero", "%": "integer modulo by zero"}
+
+# Functions reproducing Python indexing and division. Each one is emitted only in the modules that use it.
 _HELPERS = {
     "__pyIndex": """\
 /** Index Python : négatif depuis la fin, exception hors des limites. */
@@ -54,6 +58,14 @@ function __pyItem<T>(values: ArrayLike<T>, index: number): T {
 function __pyStoreItem<T>(value: T, values: T[], index: number): void {
   values[__pyIndex(values.length, index, "list assignment index out of range")] = value;
 }""",
+    "__pyDivisor": """\
+/** Diviseur Python : zéro lève une exception au lieu de donner Infinity ou NaN. */
+function __pyDivisor(value: number, message: string): number {
+  if (value === 0) {
+    throw new RangeError(message);
+  }
+  return value;
+}""",
 }
 
 
@@ -76,13 +88,13 @@ class TypeScriptGenerator:
         self.diagnostics: list[Diagnostic] = []
         # Names visible in the enclosing blocks; None disables Python scoping rules.
         self._declared: set[str] | None = None
-        self._python_indexing = False
+        self._python_source = False
         self._helpers: set[str] = set()
 
     def generate(self, module: IRModule) -> tuple[str, list[Diagnostic]]:
         self.diagnostics = []
         python_source = module.provenance.source_language == "python"
-        self._python_indexing = python_source
+        self._python_source = python_source
         self._helpers = set()
         lines: list[str] = []
 
@@ -165,8 +177,14 @@ class TypeScriptGenerator:
         return ("\n".join(lines).rstrip() + "\n") if lines else "", self.diagnostics
 
     def _helper(self, name: str) -> str:
-        self._helpers |= {name, "__pyIndex"}
+        self._helpers |= {name, "__pyIndex"} if name in ("__pyItem", "__pyStoreItem") else {name}
         return name
+
+    def _emit_divisor(self, op: str, expr: IRExpression) -> str | None:
+        """Checked divisor, or None when the operation needs no check."""
+        if not self._python_source or op not in _ZERO_DIVISION or nonzero_literal(expr):
+            return None
+        return f'{self._helper("__pyDivisor")}({self._emit_expr(expr)}, "{_ZERO_DIVISION[op]}")'
 
     def _emit_type(self, ir_type: IRType | None) -> str:
         if ir_type is None:
@@ -263,24 +281,24 @@ class TypeScriptGenerator:
 
         if stmt.kind == "assignment" and stmt.target is not None and stmt.expression is not None:
             op = stmt.operator or "="
+            value = self._emit_divisor(op[:-1], stmt.expression) or self._emit_expr(stmt.expression)
             if self._declared is not None and stmt.target.kind == "identifier" and stmt.target.raw not in self._declared:
                 if op == "=" and indent == 1:
                     # First assignment in the function's own block dominates every later use.
                     self._declared.add(stmt.target.raw)
-                    return [f"{pad}let {stmt.target.raw} = {self._emit_expr(stmt.expression)};"]
+                    return [f"{pad}let {stmt.target.raw} = {value};"]
                 self._unsupported(
                     f"'{stmt.target.raw}' est affectée pour la première fois dans un bloc imbriqué : "
                     "sa portée TypeScript ne peut pas être établie. Initialisez-la au début de la fonction.",
                     stmt,
                 )
-            if self._python_indexing and stmt.target.kind == "index" and len(stmt.target.operands) == 2:
+            if self._python_source and stmt.target.kind == "index" and len(stmt.target.operands) == 2:
                 values, index = stmt.target.operands
-                value = self._emit_expr(stmt.expression)
                 if op == "=":
                     return [f"{pad}{self._helper('__pyStoreItem')}({value}, {self._emit_expr(values)}, {self._emit_expr(index)});"]
                 target = self._emit_operand(values)
                 return [f"{pad}{target}[{self._helper('__pyIndex')}({target}.length, {self._emit_expr(index)})] {op} {value};"]
-            return [f"{pad}{self._emit_expr(stmt.target)} {op} {self._emit_expr(stmt.expression)};"]
+            return [f"{pad}{self._emit_expr(stmt.target)} {op} {value};"]
 
         if stmt.kind == "expression" and stmt.expression is not None:
             return [f"{pad}{self._emit_expr(stmt.expression)};"]
@@ -399,7 +417,7 @@ class TypeScriptGenerator:
             return "[" + ", ".join(self._emit_expr(op) for op in expr.operands) + "]"
 
         if expr.kind == "index" and len(expr.operands) == 2:
-            if self._python_indexing:
+            if self._python_source:
                 return f"{self._helper('__pyItem')}({self._emit_expr(expr.operands[0])}, {self._emit_expr(expr.operands[1])})"
             return f"{self._emit_operand(expr.operands[0])}[{self._emit_expr(expr.operands[1])}]"
 
@@ -415,11 +433,11 @@ class TypeScriptGenerator:
 
         if expr.kind == "binary" and len(expr.operands) == 2:
             raw_op = expr.operator or ""
+            right = self._emit_divisor(raw_op, expr.operands[1]) or self._emit_operand(expr.operands[1])
             if raw_op == "//":
-                return f"Math.floor({self._emit_operand(expr.operands[0])} / {self._emit_operand(expr.operands[1])})"
+                return f"Math.floor({self._emit_operand(expr.operands[0])} / {right})"
             op = _PY_TO_TS_OP.get(raw_op, raw_op)
             left = self._emit_operand(expr.operands[0], unary=op == "**")
-            right = self._emit_operand(expr.operands[1])
             return f"{left} {op} {right}"
 
         if expr.kind == "call" and len(expr.operands) >= 1:
