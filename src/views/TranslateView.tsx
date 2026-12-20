@@ -12,10 +12,15 @@ import { CodeSurface } from '../components/CodeSurface';
 import { NoticeBanner } from '../components/StatusView';
 import {
   fetchExampleIr,
+  fetchSandbox,
   requestAnalysis,
   requestTranslationPreview,
   validateIrDocument,
+  validateSnippet,
 } from '../lib/api';
+import { ValidationLauncher } from '../components/ValidationLauncher';
+import { ValidationReport } from '../components/ValidationReport';
+import type { CallCase, SandboxStatus, ValidationResponse } from '../types/validation';
 import type { IRValidationResult, TranslationOutcome } from '../types/api';
 
 const PYTHON_SAMPLE = `import math
@@ -64,6 +69,23 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
   const [requestError, setRequestError] = useState<string | null>(null);
   const [showIrJson, setShowIrJson] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const [sandbox, setSandbox] = useState<SandboxStatus | null>(null);
+  const [validation, setValidation] = useState<ValidationResponse | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationRun, setValidationRun] = useState<AbortController | null>(null);
+
+  useEffect(() => {
+    void fetchSandbox().then(setSandbox).catch(() => setSandbox(null));
+  }, []);
+
+  // A report describes one translation: it disappears with it.
+  useEffect(() => {
+    setValidation(null);
+    setValidationError(null);
+  }, [outcome, sourceCode]);
+
+  useEffect(() => () => validationRun?.abort(), [validationRun]);
 
   const [irText, setIrText] = useState('');
   const [irResult, setIrResult] = useState<IRValidationResult | null>(null);
@@ -144,6 +166,27 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     await navigator.clipboard.writeText(outcome.translated_code);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  const handleValidation = async (cases: CallCase[]) => {
+    const controller = new AbortController();
+    setValidationRun(controller);
+    setValidation(null);
+    setValidationError(null);
+    try {
+      setValidation(
+        await validateSnippet(
+          { source_language: sourceLang, target_language: targetLang, content: sourceCode, cases },
+          controller.signal
+        )
+      );
+    } catch (err) {
+      setValidationError(
+        controller.signal.aborted ? 'Validation arrêtée : aucun résultat.' : err instanceof Error ? err.message : 'Validation impossible.'
+      );
+    } finally {
+      setValidationRun(null);
+    }
   };
 
   const handleValidateIr = async () => {
@@ -461,6 +504,29 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 </div>
               )}
             </div>
+          )}
+
+          {outcome?.status === 'completed' && outcome.translated_code && sandbox && (
+            <section className="space-y-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Comparer les comportements</h2>
+              {!sandbox.available && (
+                <NoticeBanner tone="unavailable" title="Exécution refusée : aucune sandbox sécurisée sur cette machine">
+                  {sandbox.backends[0]?.reason}
+                </NoticeBanner>
+              )}
+              <ValidationLauncher
+                available={sandbox.available}
+                running={validationRun !== null}
+                step="Exécution dans la sandbox…"
+                example='[{"function": "hypotenuse", "args": [3, 4]}]'
+                onStart={(cases) => void handleValidation(cases)}
+                onCancel={() => validationRun?.abort()}
+              />
+              {validationError && (
+                <NoticeBanner tone="unavailable" title="Validation non effectuée">{validationError}</NoticeBanner>
+              )}
+              {validation?.report && <ValidationReport report={validation.report} markdown={validation.markdown} />}
+            </section>
           )}
         </div>
       ) : (

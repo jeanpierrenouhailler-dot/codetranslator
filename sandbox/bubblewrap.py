@@ -1,0 +1,247 @@
+"""Linux backend: Bubblewrap namespaces, seccomp and a systemd user cgroup. No root, no daemon."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from collections.abc import Callable
+from functools import cached_property
+from pathlib import Path
+from typing import Any
+
+from engine.diagnostics.errors import SandboxPolicyError
+
+from .policy import ExecutionPolicy
+from .runner import BackendStatus, ExecutionRequest, ExecutionResult, SandboxRunner
+from .seccomp import build_filter
+
+_SUPERVISOR = Path(__file__).with_name("supervisor.py")
+_REPO = Path(__file__).resolve().parents[1]
+_UNIT_PREFIX = "codetranslator-sandbox-"
+_REQUIRED = ("bwrap", "systemd-run", "systemctl", "unshare")
+_ENVIRONMENT = {
+    "PATH": "/opt/tools", "HOME": "/tmp", "TMPDIR": "/tmp", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC",
+    "PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1",
+    "NODE_NO_WARNINGS": "1", "GOMAXPROCS": "2",
+}
+
+# Runs inside the sandbox before any use. Every line must come back True.
+_SELF_TEST = r'''
+import ctypes, json, os, socket, sys
+canary, checks = sys.argv[1], {}
+def denied(action):
+    try:
+        action()
+    except OSError:
+        return True
+    return False
+status = dict(l.split(":", 1) for l in open("/proc/self/status").read().splitlines() if ":" in l)
+checks["host_files_hidden"] = not os.path.exists(canary) and not os.path.exists("/home") and not os.path.exists("/root")
+checks["root_read_only"] = denied(lambda: open("/usr/lib/ct", "w")) and denied(lambda: open("/ct", "w"))
+checks["network_blocked"] = [n for _, n in socket.if_nameindex()] in ([], ["lo"]) and denied(lambda: socket.create_connection(("1.1.1.1", 53), 1))
+checks["unprivileged_user"] = os.getuid() == 65534 and int(status["CapEff"], 16) == 0 and int(status["CapBnd"], 16) == 0
+checks["no_new_privileges"] = status["NoNewPrivs"].strip() == "1"
+checks["seccomp_active"] = status["Seccomp"].strip() == "2" and ctypes.CDLL(None).unshare(0x10000000) == -1
+checks["host_processes_hidden"] = max(int(p) for p in os.listdir("/proc") if p.isdigit()) < 100
+try:
+    checks["environment_clean"] = canary not in open("/proc/1/environ").read() + json.dumps(dict(os.environ))
+except OSError:
+    checks["environment_clean"] = False  # process 1 of the sandbox is always readable
+json.dump(checks, sys.stdout)
+'''
+
+
+def _system_python() -> tuple[str, dict[str, str]] | None:
+    """Interpreter visible in the sandbox; a home-installed one is mounted alone."""
+    for candidate in ("/usr/bin/python3", "/usr/local/bin/python3"):
+        path = Path(candidate).resolve()
+        if path.is_file() and path.is_relative_to("/usr"):
+            return str(path), {}
+    return None
+
+
+class BubblewrapRunner(SandboxRunner):
+    name = "bubblewrap"
+
+    def __init__(self) -> None:
+        self._status: BackendStatus | None = None
+
+    # -- tools --------------------------------------------------------------------
+    @cached_property
+    def tools(self) -> dict[str, tuple[list[str], dict[str, str]]]:
+        """Command prefix and mounts of each tool. Only these programs can be started."""
+        found: dict[str, tuple[list[str], dict[str, str]]] = {}
+        python = _system_python()
+        if python:
+            # -E -s: no environment override, no user packages.
+            found["python"] = (["/opt/tools/python3", "-E", "-s", "-B"], {python[0]: "/opt/tools/python3"})
+        node = shutil.which("node")
+        if node:
+            found["node"] = (["/opt/tools/node"], {str(Path(node).resolve()): "/opt/tools/node"})
+        compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
+        if compilers:
+            found["tsc"] = (["/opt/tsc/tsc"], {str(compilers[0].resolve().parent): "/opt/tsc"})
+        return found
+
+    def tool_versions(self) -> dict[str, str]:
+        versions = {}
+        for tool, flag in (("python", "-VV"), ("node", "--version"), ("tsc", "--version")):
+            if tool in self.tools:
+                with tempfile.TemporaryDirectory() as empty:
+                    result = self._run(ExecutionRequest(tool, empty, flag, ExecutionPolicy(max_memory_mb=512, max_processes=64)))
+                versions[tool] = result.stdout.strip() if result.exit_code == 0 else "indisponible"
+        return versions
+
+    # -- availability -----------------------------------------------------------------
+    @property
+    def is_isolation_available(self) -> bool:
+        return self.status().available
+
+    def status(self) -> BackendStatus:
+        if self._status is None:
+            self._status = self._probe()
+        return self._status
+
+    def _probe(self) -> BackendStatus:
+        def no(reason: str, detected: bool = False, checks: tuple[dict[str, Any], ...] = ()) -> BackendStatus:
+            return BackendStatus(self.name, False, reason, detected, True, checks)
+
+        if sys.platform != "linux":
+            return no(f"Bubblewrap n'existe que sous Linux ; cette machine utilise {platform.system()}.")
+        if platform.machine() != "x86_64":
+            return no(f"Filtre seccomp non disponible pour l'architecture {platform.machine()}.")
+        missing = [tool for tool in _REQUIRED if shutil.which(tool) is None]
+        if missing:
+            return no(f"Programme(s) absent(s) : {', '.join(missing)}.", "bwrap" not in missing)
+        if "python" not in self.tools:
+            return no("Aucun Python système dans /usr.", True)
+        with tempfile.TemporaryDirectory(prefix="ct-canary-") as folder:
+            canary = Path(folder) / "canary"
+            canary.write_text("secret")
+            with tempfile.TemporaryDirectory() as empty:
+                os.environ["CT_SANDBOX_CANARY"] = str(canary)  # must not reach the guest
+                try:
+                    result = self._run(
+                        ExecutionRequest(
+                            "python", empty, "/opt/ct/selftest.py", ExecutionPolicy(name="self-test"), (str(canary),),
+                            support_files={"selftest.py": _SELF_TEST},
+                        )
+                    )
+                finally:
+                    del os.environ["CT_SANDBOX_CANARY"]
+        if result.status != "completed" or result.exit_code != 0:
+            return no(f"L'auto-test a échoué : {(result.message or result.stderr).strip()[-300:]}", True)
+        checks = tuple({"name": k, "passed": v is True} for k, v in json.loads(result.stdout).items())
+        checks += ({"name": "kernel_limits_applied", "passed": bool(result.effective_limits)},)
+        failed = [c["name"] for c in checks if not c["passed"]]
+        if failed:
+            return no(f"Isolation incomplète : {', '.join(failed)}.", True, checks)
+        version = subprocess.run(["bwrap", "--version"], capture_output=True, text=True, check=False).stdout.strip()
+        return BackendStatus(
+            self.name, True, "Auto-test d'isolation réussi sur cette machine.", True, True, checks,
+            {"version": version, "kernel": platform.release(), "platform": platform.platform(), "tools": sorted(self.tools)},
+        )
+
+    # -- execution ----------------------------------------------------------------------
+    def execute(self, request: ExecutionRequest, should_cancel: Callable[[], bool] | None = None) -> ExecutionResult:
+        request.policy.validate()
+        status = self.status()
+        if not status.available:
+            raise SandboxPolicyError(f"Exécution refusée : {status.reason}")
+        return self._run(request, should_cancel)
+
+    def _run(self, request: ExecutionRequest, should_cancel: Callable[[], bool] | None = None) -> ExecutionResult:
+        policy = request.policy
+        policy.validate()
+        if request.language_id not in self.tools:
+            raise SandboxPolicyError(f"Outil '{request.language_id}' absent : exécution refusée.")
+        prefix, mounts = self.tools[request.language_id]
+        workspace = Path(request.workspace_dir).resolve()
+        if not workspace.is_dir():
+            raise SandboxPolicyError("Répertoire de travail introuvable.")
+        libraries = [p for p in ("/usr/lib", "/usr/lib64", "/usr/share/nodejs", "/usr/share/zoneinfo") if os.path.isdir(p)]
+        spec = {
+            "bwrap": shutil.which("bwrap"), "argv": [*prefix, request.entrypoint, *request.args], "stdin": request.stdin,
+            "workspace_dir": str(workspace), "support_files": request.support_files, "environment": _ENVIRONMENT,
+            "system_paths": libraries,
+            "system_links": {p: f"usr{p}" for p in ("/lib", "/lib64") if f"/usr{p}" in libraries},
+            # Packages installed on the host would make results depend on the machine.
+            "hidden_paths": [p for p in ("/usr/lib/python3/dist-packages",) if os.path.isdir(p)],
+            "tool_mounts": mounts, "policy": policy.to_dict(),
+            "seccomp": base64.b64encode(build_filter()).decode(),
+        }
+        unit = f"{_UNIT_PREFIX}{uuid.uuid4().hex}.scope"
+        # RuntimeMaxSec is enforced by systemd even if this process and the supervisor are stuck.
+        properties = {
+            "MemoryMax": f"{policy.max_memory_mb}M", "MemorySwapMax": "0", "TasksMax": str(policy.max_processes),
+            "CPUQuota": f"{policy.cpu_quota_percent}%", "RuntimeMaxSec": str(int(policy.timeout_seconds) + 15),
+            "OOMPolicy": "continue",
+        }
+        command = ["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--unit={unit}"]
+        for key, value in properties.items():
+            command += ["-p", f"{key}={value}"]
+        command += [
+            "--", shutil.which("unshare") or "unshare", "--user", "--map-root-user", "--mount", "--propagation", "private", "--",
+            sys.executable, "-I", "-S", str(_SUPERVISOR),
+        ]
+        environment = {
+            "PATH": "/usr/bin:/bin",
+            **{k: os.environ[k] for k in ("XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS") if k in os.environ},
+        }
+        process = subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=environment, cwd="/",
+            start_new_session=True,
+        )
+        data: bytes | None = json.dumps(spec).encode()
+        deadline = time.monotonic() + policy.timeout_seconds + 10
+        interrupted = None
+        try:
+            while True:
+                try:
+                    stdout, stderr = process.communicate(data, timeout=0.2)
+                    break
+                except subprocess.TimeoutExpired:
+                    data = None
+                if should_cancel and should_cancel():
+                    interrupted = ("cancelled", "Exécution annulée.")
+                elif time.monotonic() > deadline:
+                    interrupted = ("timeout", "Le superviseur ne répondait plus : il a été arrêté.")
+                if interrupted:
+                    self.kill(unit)
+                    process.kill()
+                    stdout, stderr = process.communicate()
+                    break
+        except BaseException:
+            self.kill(unit)
+            process.kill()
+            process.communicate()
+            raise
+        if interrupted:
+            return ExecutionResult(interrupted[0], None, "", "", interrupted[0] == "timeout", self.name, interrupted[1])
+        try:
+            raw = json.loads(stdout)
+        except ValueError:
+            detail = stderr.decode(errors="replace").strip()[-400:]
+            return ExecutionResult("error", None, "", "", False, self.name, f"Superviseur interrompu. {detail}".strip())
+        return ExecutionResult(
+            status=raw["status"], exit_code=raw.get("exit_code"), stdout=raw.get("stdout", ""), stderr=raw.get("stderr", ""),
+            timed_out=raw["status"] == "timeout", isolation_backend=self.name, message=raw.get("message", ""),
+            duration_ms=raw.get("duration_ms", 0), cpu_ms=raw.get("cpu_ms", 0), memory_peak_bytes=raw.get("memory_peak_bytes"),
+            limits_hit=tuple(raw.get("limits_hit", ())), effective_limits=raw.get("effective_limits", {}),
+            file_changes=raw.get("file_changes", {}), output_file=raw.get("output_file", ""),
+        )
+
+    @staticmethod
+    def kill(unit: str) -> None:
+        """Kill every process of the run's cgroup."""
+        if re.fullmatch(rf"{_UNIT_PREFIX}[0-9a-f]{{32}}\.scope", unit):
+            subprocess.run(["systemctl", "--user", "kill", "--signal=KILL", unit], capture_output=True, check=False, timeout=10)

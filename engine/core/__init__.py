@@ -12,9 +12,10 @@ from engine.ir.schema import CURRENT_IR_VERSION, IRModule
 from engine.ir.validation import validate_module
 from engine.translation import TranslationRequest, TranslationResult
 from engine.validation.semantics import check_module_semantics
+from sandbox import select_runner
 from languages.registry import LanguageRegistry
 
-ENGINE_VERSION = "0.3.0-phase2"
+ENGINE_VERSION = "0.4.0-phase3"
 
 
 @dataclass(frozen=True)
@@ -66,12 +67,12 @@ class TranslationEngine:
         return EngineCapabilities(
             engine_version=ENGINE_VERSION,
             ir_schema_version=CURRENT_IR_VERSION,
-            phase="Phase 2 — Projets multi-fichiers Python ↔ TypeScript (sous-ensemble déterministe)",
+            phase="Phase 3 — Validation en sandbox des projets Python ↔ TypeScript (sous-ensemble déterministe)",
             supports_syntax_analysis=has_to_ir,
             supports_semantic_analysis=False,
             supports_translation_preview=has_to_ir and has_from_ir,
             supports_full_project_translation=has_to_ir and has_from_ir,
-            supports_sandbox_execution=False,
+            supports_sandbox_execution=select_runner().is_isolation_available,
             ai_required=False,
             registered_languages=len(adapters),
             tree_sitter=get_tree_sitter_status().to_dict(),

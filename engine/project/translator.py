@@ -250,7 +250,7 @@ def translate_project(
         "validation": {
             "status": status, "message": message, "syntax_valid": {"passed": True, "failed": False}.get(status),
             "functional_valid": None,
-            "functional_note": "Équivalence fonctionnelle non prouvée : aucun code n'a été exécuté.",
+            "functional_note": "Équivalence fonctionnelle non prouvée : la traduction n'exécute aucun code.",
         },
     }
 

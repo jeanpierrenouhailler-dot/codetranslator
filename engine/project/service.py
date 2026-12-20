@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
+import uuid
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +14,7 @@ from typing import Any
 from engine.core import TranslationEngine
 from engine.diagnostics.errors import ProjectError
 from languages.registry import create_default_registry
+from sandbox import SandboxRunner, evaluate_backends, all_policies, select_runner
 
 from .compare import compare_project, file_diff
 from .exporter import check_destination, export_project, migration_report, source_integrity, zip_export
@@ -23,7 +26,7 @@ from .workspace import Workspace
 DEMO_ROOT = Path(__file__).resolve().parents[2] / "examples" / "projects"
 _HTTP_STATUS = {
     "PROJECT_NOT_FOUND": 404, "FILE_NOT_FOUND": 404, "DESTINATION_EXISTS": 409, "NOT_TRANSLATED": 409,
-    "PROJECT_TOO_LARGE": 413, "PATH_SECURITY_ERROR": 400, "GITHUB_DOWNLOAD_ERROR": 502, "WORKSPACE_CORRUPT": 500,
+    "SANDBOX_REFUSED": 503, "PROJECT_TOO_LARGE": 413, "PATH_SECURITY_ERROR": 400, "GITHUB_DOWNLOAD_ERROR": 502, "WORKSPACE_CORRUPT": 500,
 }
 
 
@@ -119,7 +122,7 @@ class ProjectService:
         workspace.write("project", project)
         workspace.write("analysis", analysis)
         if changed:  # the previous result concerns the other direction
-            for name in ("translation", "progress"):
+            for name in ("translation", "progress", "validation", "validation_progress"):
                 workspace.remove(name)
             shutil.rmtree(workspace.target, ignore_errors=True)
         return {"project": project, "analysis": analysis}
@@ -157,6 +160,8 @@ class ProjectService:
         finally:
             workspace.clear_cancel()
         translation["finished_at"] = _now()
+        for stale in ("validation", "validation_progress"):  # they describe the previous translation
+            workspace.remove(stale)
         workspace.write("translation", translation)
         report("finished", **{**last, "done": last.get("total", 0), "current": None})
         return {"state": "finished", "status": translation["status"], "counts": translation["counts"]}
@@ -172,6 +177,55 @@ class ProjectService:
         if analysis is None or translation is None:
             raise ProjectError("Ce projet n'a pas encore été traduit.", code="NOT_TRANSLATED")
         return workspace, project, analysis, translation
+
+    # -- sandboxed validation -----------------------------------------------------------
+    def validate(self, project_id: str, payload: dict[str, Any], runner: SandboxRunner | None = None) -> dict[str, Any]:
+        """Execute the source and the target in the sandbox, after an explicit confirmation."""
+        from engine.conformance import ValidationCancelled, validate_translation  # it depends on this package
+
+        if payload.get("confirm_execution") is not True:
+            raise ProjectError("L'exécution du code importé doit être confirmée explicitement.", code="EXECUTION_NOT_CONFIRMED")
+        workspace, project, _, translation = self._translated(project_id)
+        started = _now()
+        count = 0
+
+        def progress(label: str) -> None:
+            nonlocal count
+            count += 1
+            workspace.write("validation_progress", {"state": "running", "started_at": started, "updated_at": _now(), "step": count, "current": label})
+
+        def finish(state: str, error: str | None = None) -> None:
+            workspace.write("validation_progress", {"state": state, "started_at": started, "updated_at": _now(), "step": count, "error": error})
+
+        progress("Préparation")
+        try:
+            model = self._build(workspace.source, project)
+            report = validate_translation(
+                model, translation, workspace.source, workspace.target, name=project["name"], runner=runner or select_runner(),
+                user_cases=payload.get("cases"), should_cancel=workspace.cancel_requested, on_progress=progress,
+            )
+        except ValidationCancelled:
+            finish("cancelled")
+            return {"state": "cancelled"}
+        except Exception as exc:
+            finish("error", str(exc))
+            raise
+        finally:
+            workspace.clear_cancel()
+        report["translation_finished_at"] = translation.get("finished_at")
+        workspace.write("validation", report)
+        finish("finished")
+        return {"state": "finished", "verdict": report["verdict"], "message": report["message"]}
+
+    def validation(self, project_id: str, _payload: dict[str, Any]) -> dict[str, Any]:
+        workspace, _ = self._open(project_id)
+        report = workspace.read("validation")
+        markdown = None
+        if report:
+            from engine.conformance.report import conformance_markdown
+
+            markdown = conformance_markdown(report)
+        return {"report": report, "markdown": markdown, "progress": workspace.read("validation_progress")}
 
     # -- reading ---------------------------------------------------------------------
     def overview(self, project_id: str, _payload: dict[str, Any]) -> dict[str, Any]:
@@ -202,7 +256,16 @@ class ProjectService:
         workspace, project, analysis, translation = self._translated(project_id)
         raw = str(payload.get("destination") or "").strip()
         destination = check_destination(raw, self.allowed_roots, project, workspace) if raw else None
-        result = export_project(workspace, project, analysis, translation, destination)
+        reports = {}
+        conformance = workspace.read("validation")
+        if conformance:
+            from engine.conformance.report import conformance_markdown
+
+            reports = {
+                "conformance.md": conformance_markdown(conformance),
+                "conformance.json": json.dumps({k: v for k, v in conformance.items() if k != "logs"}, indent=2, ensure_ascii=False) + "\n",
+            }
+        result = export_project(workspace, project, analysis, translation, destination, reports)
         archive = workspace.path / "export.zip"
         zip_export(Path(result["path"]), archive)
         result["archive"] = str(archive)
@@ -227,16 +290,54 @@ def list_demos() -> list[dict[str, str]]:
 _ACTIONS = {
     "project_import": "import_project", "project_analyze": "analyze", "project_translate": "translate",
     "project_cancel": "cancel", "project_overview": "overview", "project_compare": "compare",
-    "project_diff": "diff", "project_report": "report", "project_export": "export",
+    "project_validate": "validate", "project_validation": "validation", "project_diff": "diff", "project_report": "report", "project_export": "export",
 }
+
+
+def sandbox_status() -> dict[str, Any]:
+    runner = select_runner()
+    return {
+        "available": runner.is_isolation_available,
+        "backends": [b.to_dict() for b in evaluate_backends(runner)],
+        "policies": [p.to_dict() for p in all_policies()],
+        "platforms": [
+            {"name": "Linux x86-64", "supported": True, "note": "Bubblewrap, systemd utilisateur et cgroup v2 requis. Seule plateforme testée."},
+            {"name": "Linux, autres architectures", "supported": False, "note": "Exécution refusée : filtre seccomp non écrit."},
+            {"name": "macOS et Windows", "supported": False, "note": "Exécution refusée : aucun backend implémenté."},
+        ],
+    }
+
+
+def validate_snippet(payload: dict[str, Any]) -> dict[str, Any]:
+    """Translate and validate one file through a temporary project, removed afterwards."""
+    source, target = payload.get("source_language"), payload.get("target_language")
+    if {source, target} != {"python", "typescript"}:
+        raise ProjectError("Langages non pris en charge.", code="PROJECT_ERROR")
+    with tempfile.TemporaryDirectory(prefix="ct-snippet-") as folder:
+        root = Path(folder).resolve()
+        (root / "input").mkdir()
+        name = "main.py" if source == "python" else "main.ts"
+        (root / "input" / name).write_text(str(payload.get("content") or ""), encoding="utf-8")
+        service = ProjectService(root / "workspaces", [root])
+        project_id = str(uuid.uuid4())
+        service.import_project(project_id, {"kind": "local", "path": str(root / "input"), "name": name, "target_language": target})
+        outcome = service.translate(project_id, {})
+        if outcome["status"] != "completed":
+            raise ProjectError("Le fichier n'est pas traduit entièrement : corrigez d'abord les diagnostics.", code="NOT_TRANSLATED")
+        service.validate(project_id, payload)
+        return service.validation(project_id, {})
 
 
 def dispatch_project(action: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if action == "project_demos":
         return 200, {"demos": list_demos()}
-    if action not in _ACTIONS:
+    if action == "project_sandbox":
+        return 200, sandbox_status()
+    if action not in _ACTIONS and action != "project_snippet":
         return 400, {"error": f"Action projet inconnue : {action}"}
     try:
+        if action == "project_snippet":
+            return 200, validate_snippet(payload)
         service = ProjectService(payload["workspace_root"], payload.get("allowed_roots"))
         return 200, getattr(service, _ACTIONS[action])(str(payload.get("project_id") or ""), payload)
     except ProjectError as exc:

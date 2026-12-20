@@ -1,0 +1,136 @@
+"""Compare observations of the source and the target.
+
+A normalization is applied only when both languages express the same thing
+differently. Every rule that was needed is named in the result: an outcome that
+needed one is reported as "normalized", never as "identical".
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from typing import Any
+
+RULES = {
+    "INTEGRAL_FLOAT": "Python distingue 5.0 et 5 ; TypeScript n'a qu'un type number. Les deux valeurs sont numériquement égales.",
+    "NEGATIVE_ZERO": "JavaScript produit -0 là où un entier Python vaut 0 ; les deux sont égaux pour la comparaison numérique.",
+    "UNDEFINED_VALUE": "JavaScript distingue undefined et null ; Python n'a que None, notamment quand une fonction ne retourne rien.",
+    "BOOLEAN_TEXT": "print affiche True/False en Python, console.log affiche true/false.",
+    "NULL_TEXT": "print affiche None en Python, console.log affiche null ou undefined.",
+    "INTEGRAL_FLOAT_TEXT": "print affiche 5.0 pour un float entier, console.log affiche 5.",
+    "EXCEPTION_TYPE": "Les types d'exception n'ont pas de correspondance exacte ; seul le message est comparé.",
+}
+
+
+def _number(value: dict[str, Any]) -> int | float:
+    text = value["v"]
+    return int(text, 16) if "0x" in text else float(text)
+
+
+def same_value(a: dict[str, Any], b: dict[str, Any], rules: set[str]) -> bool | None:
+    """True, False, or None when a value cannot be observed."""
+    if "opaque" in (a["t"], b["t"]):
+        return None
+    if {a["t"], b["t"]} <= {"int", "float"}:
+        x, y = _number(a), _number(b)
+        if isinstance(x, float) and isinstance(y, float) and math.isnan(x) and math.isnan(y):
+            return True
+        if x != y:
+            return False
+        if "-0.0" in (a["v"], b["v"]) and a["v"] != b["v"]:
+            rules.add("NEGATIVE_ZERO")
+        elif a.get("integral") != b.get("integral"):
+            rules.add("INTEGRAL_FLOAT")
+        return True
+    if a["t"] != b["t"]:
+        return False
+    if a["t"] == "null":
+        if a.get("undefined") != b.get("undefined"):
+            rules.add("UNDEFINED_VALUE")
+        return True
+    if a["t"] == "array":
+        if len(a["v"]) != len(b["v"]):
+            return False
+        pairs = list(zip(a["v"], b["v"], strict=True))
+    elif a["t"] == "object":
+        if set(a["v"]) != set(b["v"]):
+            return False
+        pairs = [(a["v"][k], b["v"][k]) for k in a["v"]]
+    else:
+        return a["v"] == b["v"]
+    results = [same_value(x, y, rules) for x, y in pairs]
+    return False if False in results else None if None in results else True
+
+
+_TEXT_RULES = (
+    ("BOOLEAN_TEXT", re.compile(r"\b(True|False)\b"), lambda m: m[0].lower()),
+    ("NULL_TEXT", re.compile(r"\b(None|undefined)\b"), lambda _: "null"),
+    ("INTEGRAL_FLOAT_TEXT", re.compile(r"(?<![\w.])(-?\d+)\.0(?![\d.])"), lambda m: m[1]),
+)
+
+
+def same_text(a: str, b: str, rules: set[str]) -> bool:
+    """Compare raw texts first; then apply the rules one by one, and keep those that were needed."""
+    if a == b:
+        return True
+    used = set()
+    for name, pattern, replacement in _TEXT_RULES:
+        x, y = pattern.sub(replacement, a), pattern.sub(replacement, b)
+        if (x, y) != (a, b):
+            used.add(name)
+        a, b = x, y
+        if a == b:
+            rules |= used
+            return True
+    return False
+
+
+def compare_calls(source: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]:
+    """Compare one call: result or exception, printed text, and mutated arguments."""
+    rules: set[str] = set()
+    differences: list[str] = []
+    unknown: list[str] = []
+    if ("error" in source) != ("error" in target):
+        differences.append("exception")
+    elif "error" in source:
+        if source["error"]["message"] != target["error"]["message"]:
+            differences.append("exception_message")
+        elif source["error"]["name"] != target["error"]["name"]:
+            rules.add("EXCEPTION_TYPE")
+    else:
+        same = same_value(source["value"], target["value"], rules)
+        if same is None:
+            unknown.append("valeur retournée non observable")
+        elif not same:
+            differences.append("value")
+    if not same_text(source["stdout"], target["stdout"], rules):
+        differences.append("stdout")
+    for before, after in zip(source["args_after"], target["args_after"], strict=True):
+        if before["t"] in ("array", "object") and same_value(before, after, rules) is False and "arguments" not in differences:
+            differences.append("arguments")
+    return _outcome(differences, unknown, rules)
+
+
+def compare_runs(source: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]:
+    """Compare two program runs: exit code, standard output and file changes."""
+    rules: set[str] = set()
+    differences = []
+    if source["status"] != target["status"]:
+        differences.append("status")
+    if source["exit_code"] != target["exit_code"]:
+        differences.append("exit_code")
+    if not same_text(source["stdout"], target["stdout"], rules):
+        differences.append("stdout")
+    if source["file_changes"] != target["file_changes"]:
+        differences.append("files")
+    return _outcome(differences, [], rules)
+
+
+def _outcome(differences: list[str], unknown: list[str], rules: set[str]) -> dict[str, Any]:
+    if differences:
+        outcome = "different"
+    elif unknown:
+        outcome = "not_comparable"
+    else:
+        outcome = "normalized" if rules else "identical"
+    return {"outcome": outcome, "differences": differences, "rules": sorted(rules), "reason": "; ".join(unknown)}

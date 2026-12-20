@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 — 2026-12-20 (Phase 3 : Sandbox et validation comportementale)
+
+### Ajouté
+
+- Sandbox Bubblewrap pour Linux x86-64 : espaces de noms, filtre seccomp, limites cgroup relues dans le noyau, auto-test avant usage. Sans elle, toute exécution est refusée.
+- Validation de la source et de la cible : syntaxe, compilation, tests, programmes et appels de fonctions avec les mêmes entrées.
+- Rapport de conformité en JSON et Markdown, joint aux exports. Il ne conclut jamais à l'équivalence.
+- Onglet Validation des projets, validation d'un fichier dans Traduction, état de la sandbox dans « État du moteur ».
+- Tests d'attaque de la sandbox et tests du validateur.
+
+### Modifié
+
+- Le moteur Python ne reçoit plus les variables d'environnement du serveur dont le nom évoque un secret.
+- `DependencyPolicy` : seule `DENY_ALL` est acceptée.
+
 ## 0.3.0 — 2026-12-19 (Phase 2 : Projets multi-fichiers)
 
 ### Ajouté

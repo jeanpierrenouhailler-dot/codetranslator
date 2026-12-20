@@ -32,6 +32,19 @@
 
 Les erreurs ont la forme `{ "error", "code" }`. L'import `local` ou `git` et la `destination` d'export ne sont acceptés que depuis la machine locale.
 
-Ces routes n'existent pas encore dans la référence FastAPI.
+## Validation en sandbox (Phase 3, passerelle Express uniquement)
+
+| Route | Rôle |
+|---|---|
+| `GET /sandbox` | Backends évalués, auto-test, politiques, plateformes |
+| `POST /projects/{id}/validate` | Répond `202`. Exige `confirm_execution: true` ; `cases` optionnel : `[{"path", "function", "args"}]` |
+| `GET /projects/{id}/validation-progress` | Étape en cours, erreur éventuelle |
+| `GET /projects/{id}/validation` | Rapport de conformité, en JSON et en Markdown |
+| `POST /projects/{id}/cancel` | Arrête aussi une validation |
+| `POST /validation/snippet` | Valide un seul fichier ; fermer la connexion arrête l'exécution |
+
+L'exécution n'est acceptée que depuis la machine locale (`403 LOCAL_ONLY`), une seule à la fois (`409 BUSY`). Sans sandbox, le rapport a le verdict `refused` et aucun contrôle n'y est marqué réussi.
+
+Les routes des projets et de la validation n'existent pas encore dans la référence FastAPI.
 
 La référence FastAPI (`backend/api/app.py`) expose automatiquement OpenAPI sur `/api/v1/openapi.json` et Swagger sur `/api/v1/docs`.

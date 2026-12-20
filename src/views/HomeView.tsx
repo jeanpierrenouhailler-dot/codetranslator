@@ -37,7 +37,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     <div className="mx-auto max-w-5xl space-y-10">
       <section className="space-y-5 pt-2">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Phase 2 · Projets Python ↔ TypeScript (sous-ensemble déterministe) · Licence MIT
+          Phase 3 · Projets Python ↔ TypeScript (sous-ensemble déterministe) · Licence MIT
         </p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
           CodeTranslator traduit désormais un sous-ensemble réel entre Python et TypeScript.
@@ -92,7 +92,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
 
       <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
         <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-          Périmètre réel de la Phase 2
+          Périmètre réel de la Phase 3
         </h2>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -133,10 +133,10 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 </td>
               </tr>
               <tr>
-                <td className="py-2.5 pr-4 font-medium">Isolation Sandbox</td>
-                <td className="py-2.5 pr-4 text-slate-500 dark:text-slate-400">Contrat uniquement</td>
+                <td className="py-2.5 pr-4 font-medium">Validation en sandbox</td>
+                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Linux x86-64</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                  Exécution directe refusée par défaut dans le processus serveur.
+                  Exécution isolée par Bubblewrap et comparaison des comportements. Refusée sur les autres plateformes.
                 </td>
               </tr>
             </tbody>

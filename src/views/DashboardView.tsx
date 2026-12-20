@@ -101,7 +101,7 @@ export function DashboardView({ onNavigate }: { onNavigate: (s: NavSection) => v
       >
         Passerelle unique : <code className="font-mono">{health.engine_source_of_truth ?? 'engine.cli'}</code> ·
         Assistance IA : {health.ai_enabled ? 'activée (aucun transfert automatique)' : 'désactivée'} ·
-        Isolation sandbox : {health.sandbox_isolation_available ? 'active' : 'non active (contrats uniquement)'}.
+        Isolation sandbox : {health.sandbox_isolation_available ? 'disponible' : 'indisponible, exécutions refusées'}.
       </NoticeBanner>
 
       <section className="grid gap-6 lg:grid-cols-2">

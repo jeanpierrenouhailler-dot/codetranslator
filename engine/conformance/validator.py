@@ -1,0 +1,446 @@
+"""Validate the source and its translation with the same checks, inputs and limits."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import tempfile
+from collections import Counter
+from collections.abc import Callable
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from engine.diagnostics.errors import ProjectError, SandboxPolicyError
+from engine.project.graph import is_test_file
+from engine.project.model import ProjectModel
+from sandbox import ExecutionRequest, ExecutionResult, SandboxRunner, evaluate_backends, policy_for
+
+from .cases import automatic_inputs, check_user_cases
+from .compare import RULES, compare_calls, compare_runs
+
+FORMAT = "codetranslator-conformance/1"
+REPEAT = 2  # each side runs twice: a result that varies on its own cannot be compared
+_HARNESS = Path(__file__).with_name("harness")
+_LOG_LIMIT = 20_000
+_SIDE = {"source": "source", "target": "cible"}
+_EXTENSION = {"python": ".py", "typescript": ".ts"}
+_TSC_LINE = re.compile(r"^(?P<path>[^()]+)\((?P<line>\d+),\d+\): error TS(?P<code>\d+): (?P<message>.*)$")
+DISCLAIMER = (
+    "Ce rapport décrit ce qui a été observé sur les cas exécutés. Il ne garantit pas l'équivalence des deux programmes : "
+    "d'autres entrées peuvent se comporter différemment."
+)
+
+
+class ValidationCancelled(Exception):
+    """Raised when the user stops the validation."""
+
+
+class _Session:
+    """Runs programs in the sandbox and keeps the log of each run."""
+
+    def __init__(self, runner: SandboxRunner, should_cancel: Callable[[], bool], on_progress: Callable[[str], None]) -> None:
+        self.runner, self.should_cancel, self.on_progress = runner, should_cancel, on_progress
+        self.logs: list[dict[str, Any]] = []
+        self.security: list[dict[str, Any]] = []
+        self.policies: dict[str, dict[str, Any]] = {}
+
+    def run(
+        self, label: str, side: str, language: str, stage: str, folder: Path, tool: str, entry: str,
+        args: tuple[str, ...] = (), support: dict[str, str] | None = None,
+    ) -> ExecutionResult:
+        if self.should_cancel():
+            raise ValidationCancelled
+        self.on_progress(label)
+        policy = policy_for(language, stage)
+        result = self.runner.execute(ExecutionRequest(tool, str(folder), entry, policy, args, "", support or {}), self.should_cancel)
+        if result.status == "cancelled":
+            raise ValidationCancelled
+        if result.effective_limits:
+            self.policies[policy.name] = {"declared": policy.to_dict(), "applied": result.effective_limits}
+        self.logs.append({
+            "label": label, "side": side, "command": " ".join([tool, entry, *args]), "policy": policy.name, "status": result.status,
+            "exit_code": result.exit_code, "duration_ms": result.duration_ms, "cpu_ms": result.cpu_ms,
+            "memory_peak_bytes": result.memory_peak_bytes, "limits_hit": list(result.limits_hit), "message": result.message,
+            "stdout": result.stdout[:_LOG_LIMIT], "stderr": result.stderr[:_LOG_LIMIT],
+            "truncated": len(result.stdout) > _LOG_LIMIT or len(result.stderr) > _LOG_LIMIT,
+        })
+        for limit in result.limits_hit:
+            self.security.append({"side": side, "label": label, "limit": limit, "message": _LIMIT_TEXT[limit]})
+        if result.status in ("policy_denied", "error"):
+            self.security.append({"side": side, "label": label, "limit": "sandbox", "message": result.message or "Exécution impossible."})
+        return result
+
+
+_LIMIT_TEXT = {
+    "time": "Durée maximale dépassée : le programme a été arrêté.",
+    "cpu": "Temps processeur maximal dépassé : le programme a été arrêté.",
+    "memory": "Mémoire maximale dépassée : le noyau a arrêté un processus.",
+    "processes": "Nombre maximal de processus atteint : une création a été refusée.",
+    "output": "Sortie trop volumineuse : le programme a été arrêté.",
+}
+
+
+def _events(result: ExecutionResult) -> list[dict[str, Any]]:
+    events = []
+    for line in result.output_file.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue  # line cut by a kill, or written by the guest
+        if isinstance(event, dict):
+            events.append(event)
+    return events
+
+
+def _harness_command(session: _Session, language: str, is_source: bool) -> tuple[str, str, tuple[str, ...], dict[str, str]]:
+    """Return (tool, entry, leading args, support files)."""
+    if language == "python":
+        return "python", "/opt/ct/harness.py", (), {"harness.py": (_HARNESS / "harness.py").read_text(encoding="utf-8")}
+    support = {"harness.mjs": (_HARNESS / "harness.mjs").read_text(encoding="utf-8")}
+    if is_source:
+        support["resolve.mjs"] = (_HARNESS / "resolve.mjs").read_text(encoding="utf-8")
+        return "node", "--import", ("/opt/ct/resolve.mjs", "/opt/ct/harness.mjs"), support
+    return "node", "/opt/ct/harness.mjs", (), support
+
+
+# -- syntax and compilation ------------------------------------------------------------
+def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    files = sorted(
+        p.relative_to(folder).as_posix() for p in folder.rglob(f"*{_EXTENSION[language]}") if p.is_file() and "node_modules" not in p.parts
+    )
+    if not files:
+        empty = {"status": "not_run", "files": 0, "errors": [], "message": "Aucun fichier à vérifier."}
+        return empty, dict(empty)
+    syntax: list[dict[str, str]] = []
+    build: list[dict[str, str]] = []
+    label = f"Vérification {'de la source' if side == 'source' else 'de la cible'}"
+    if language == "python":
+        tool, entry, _, support = _harness_command(session, "python", side == "source")
+        support["plan.json"] = json.dumps({"files": files})
+        result = session.run(label, side, language, "check", folder, tool, entry, ("compile",), support)
+        events = _events(result)
+        complete = any(e.get("state") == "end" for e in events)
+        for event in events:
+            if event.get("syntax"):
+                syntax.append({"path": event["path"], "message": event["syntax"]})
+            elif event.get("compile"):
+                build.append({"path": event["path"], "message": event["compile"]})
+        messages = ("ast.parse", "Compilation en bytecode (compile). Python ne vérifie pas les types.")
+    else:
+        strict = side == "target"
+        config = {
+            "compilerOptions": {
+                "target": "ES2022", "lib": ["ES2022", "DOM"], "types": [], "strict": strict, "noEmit": True, "skipLibCheck": True,
+                "moduleDetection": "force", "module": "preserve", "moduleResolution": "bundler", "allowImportingTsExtensions": True,
+            },
+            "include": ["/work/**/*.ts"], "exclude": ["/work/node_modules"],
+        }
+        result = session.run(
+            label, side, language, "check", folder, "tsc", "-p", ("/opt/ct/tsconfig.json", "--pretty", "false"), {"tsconfig.json": json.dumps(config)}
+        )
+        for line in result.stdout.splitlines():
+            if match := _TSC_LINE.match(line):
+                item = {"path": match["path"], "message": f"Ligne {match['line']} : TS{match['code']} {match['message']}"}
+                (syntax if len(match["code"]) == 4 and match["code"].startswith("1") else build).append(item)
+        complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
+        messages = ("Erreurs de syntaxe signalées par tsc", f"Types vérifiés par tsc{' --strict' if strict else ' (mode non strict)'}")
+
+    def section(errors: list[dict[str, str]], message: str) -> dict[str, Any]:
+        status = "failed" if errors else "passed" if complete else "not_run"
+        return {"status": status, "files": len(files), "errors": errors[:200], "message": message if complete else "Vérification interrompue."}
+
+    if syntax and not build:  # tsc and Python stop before this stage for a file that does not parse
+        build = [{"path": e["path"], "message": "Non compilable : erreur de syntaxe."} for e in syntax]
+    return section(syntax, messages[0]), section(build, messages[1])
+
+
+# -- calls -------------------------------------------------------------------------------
+def _observe(session: _Session, side: str, language: str, folder: Path, mode: str, plan: dict[str, Any], label: str) -> tuple[list[dict[str, Any]], str]:
+    tool, entry, lead, support = _harness_command(session, language, side == "source")
+    support["plan.json"] = json.dumps(plan)
+    result = session.run(label, side, language, "run", folder, tool, entry, (*lead, mode), support)
+    return _events(result), result.status
+
+
+def _call_results(events: list[dict[str, Any]], status: str, ids: list[str]) -> dict[str, dict[str, Any]]:
+    """One record per case: done, unavailable, stopped (a limit was hit) or not_run."""
+    found: dict[str, dict[str, Any]] = {}
+    for event in events:
+        if event.get("state") == "start":
+            found[event["id"]] = {"state": "stopped", "reason": status}
+        elif event.get("state") in ("done", "unavailable"):
+            found[event["id"]] = event
+    return {i: found.get(i, {"state": "not_run"}) for i in ids}
+
+
+def _compare_functions(
+    session: _Session, model: ProjectModel, folders: dict[str, Path], targets: dict[str, str], user_cases: Any, unverified: list[dict[str, str]]
+) -> list[dict[str, Any]]:
+    functions = {
+        path: [f for f in model.linked[path].module.functions if f.exported and not (is_test_file(path) and f.name.lower().startswith("test"))]
+        for path in targets
+    }
+    cases = check_user_cases(user_cases, {p: {f.name for f in items} for p, items in functions.items()})
+    for path, items in functions.items():
+        for function in items:
+            rows, reason = automatic_inputs(function)
+            if reason and not any(c["path"] == path and c["function"] == function.name for c in cases):
+                unverified.append({"path": path, "element": function.name, "reason": f"Fonction non appelée : {reason}."})
+            cases += [{"path": path, "function": function.name, "args": row, "origin": "automatic"} for row in rows]
+        for function in model.linked[path].module.functions:
+            if not function.exported:
+                unverified.append({"path": path, "element": function.name, "reason": "Fonction non exportée : vérifiée seulement à travers ses appelants."})
+    for number, case in enumerate(cases):
+        case["id"] = str(number)
+
+    results = []
+    for path in dict.fromkeys(c["path"] for c in cases):
+        group = [c for c in cases if c["path"] == path]
+        ids = [c["id"] for c in group]
+        observed: dict[str, list[dict[str, dict[str, Any]]]] = {"source": [], "target": []}
+        for side, language in (("source", model.source_language), ("target", model.target_language)):
+            module = path if side == "source" else targets[path]
+            plan = {"cases": [{"id": c["id"], "module": module, "function": c["function"], "args": c["args"]} for c in group]}
+            for attempt in range(REPEAT):
+                events, status = _observe(session, side, language, folders[side], "calls", plan, f"Appels de {path} ({_SIDE[side]}, passage {attempt + 1})")
+                observed[side].append(_call_results(events, status, ids))
+        for case in group:
+            first = {side: runs[0][case["id"]] for side, runs in observed.items()}
+            varies = [side for side, runs in observed.items() if any(r[case["id"]] != runs[0][case["id"]] for r in runs)]
+            results.append({**{k: case[k] for k in ("path", "function", "args", "origin")}, "source_raises": "error" in first["source"], **first, **_judge(first, varies)})
+    return results
+
+
+def _judge(first: dict[str, dict[str, Any]], varies: list[str]) -> dict[str, Any]:
+    def unknown(reason: str) -> dict[str, Any]:
+        return {"outcome": "not_comparable", "differences": [], "rules": [], "reason": reason}
+
+    states = {side: record["state"] for side, record in first.items()}
+    for side, name in (("source", "source"), ("target", "cible")):
+        if states[side] == "unavailable":
+            return unknown(f"Module ou fonction impossible à charger côté {name} : {first[side]['error']['message'][:200]}")
+        if states[side] == "not_run":
+            return unknown(f"Non exécuté côté {name} : l'exécution s'est arrêtée avant cet appel.")
+    if varies:
+        return unknown("Résultat variable d'une exécution à l'autre.")
+    if "stopped" in states.values():
+        if states["source"] == states["target"]:
+            return unknown("Les deux versions ont été arrêtées par une limite.")
+        return {"outcome": "different", "differences": ["limit"], "rules": [], "reason": "Une seule des deux versions a atteint une limite."}
+    return compare_calls(first["source"], first["target"])
+
+
+# -- tests ---------------------------------------------------------------------------------
+def _run_tests(session: _Session, model: ProjectModel, folders: dict[str, Path], targets: dict[str, str], unverified: list[dict[str, str]]) -> dict[str, Any]:
+    paths = [p for p in model.modules if is_test_file(p)]
+    sides: dict[str, dict[str, Any]] = {}
+    outcomes: dict[str, dict[str, dict[str, Any]]] = {}
+    for side, language in (("source", model.source_language), ("target", model.target_language)):
+        modules = [{"key": p, "module": p if side == "source" else targets[p]} for p in paths if side == "source" or p in targets]
+        found: dict[str, dict[str, Any]] = {}
+        if modules:
+            events, status = _observe(session, side, language, folders[side], "tests", {"modules": modules}, f"Tests ({_SIDE[side]})")
+            for event in events:
+                if event.get("id"):
+                    stopped = {"state": "failed", "message": f"Arrêté par une limite ({status})."}
+                    found[event["id"]] = stopped if event["state"] == "start" else event
+        for key, event in list(found.items()):
+            if event["state"] in ("unavailable", "unsupported", "skipped"):
+                message = event.get("message") or event.get("error", {}).get("message", "ignoré par le projet")
+                unverified.append({"path": key.split("::")[0], "element": key, "reason": f"Test non exécuté ({_SIDE[side]}) : {message}"})
+                del found[key]
+        counts = Counter(e["state"] for e in found.values())
+        status_text = "failed" if counts["failed"] else "passed" if counts["passed"] else "not_run"
+        sides[side] = {
+            "status": status_text, "passed": counts["passed"], "failed": counts["failed"],
+            "message": "" if found else "Aucun test exécutable trouvé.",
+            "cases": [{"name": k, "state": e["state"], "message": e.get("message", "")} for k, e in found.items()],
+        }
+        outcomes[side] = found
+    both = outcomes["source"].keys() & outcomes["target"].keys()
+    sides["comparison"] = {
+        "compared": len(both),
+        "different": sorted(k for k in both if outcomes["source"][k]["state"] != outcomes["target"][k]["state"]),
+        "only_source": sorted(outcomes["source"].keys() - both), "only_target": sorted(outcomes["target"].keys() - both),
+    }
+    return sides
+
+
+# -- programs --------------------------------------------------------------------------------
+def _entry_commands(model: ProjectModel, translation: dict[str, Any], path: str) -> tuple[tuple[str, ...], tuple[str, ...] | None]:
+    if model.source_language == "python":
+        source: tuple[str, ...] = (path,)
+        if path.endswith("/__main__.py"):
+            source = ("-m", path.removesuffix("/__main__.py").replace("/", "."))
+        command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
+        return source, (command.removeprefix("node "),) if command else None
+    key = path.removesuffix(".ts")
+    for script in translation["launch_scripts"]:
+        parts = (script["target_command"] or "").split(" ", 2)
+        if len(parts) == 3 and parts[2] == key:
+            return ("--import", "/opt/ct/resolve.mjs", path), (parts[1], key)
+    return ("--import", "/opt/ct/resolve.mjs", path), None
+
+
+def _compare_programs(
+    session: _Session, model: ProjectModel, folders: dict[str, Path], translation: dict[str, Any], targets: dict[str, str], unverified: list[dict[str, str]]
+) -> list[dict[str, Any]]:
+    results = []
+    tool = {"python": "python", "typescript": "node"}
+    for entry in model.graph.entry_points:
+        path = entry["path"]
+        if path not in targets:
+            unverified.append({"path": path, "element": "(programme)", "reason": "Point d'entrée non traduit ou dépendant d'un module bloqué."})
+            continue
+        source, target = _entry_commands(model, translation, path)
+        if target is None:
+            unverified.append({"path": path, "element": "(programme)", "reason": "Aucun lanceur cible équivalent."})
+            continue
+        runs: dict[str, list[dict[str, Any]]] = {"source": [], "target": []}
+        for side, language, command in (("source", model.source_language, source), ("target", model.target_language, target)):
+            support = {"resolve.mjs": (_HARNESS / "resolve.mjs").read_text(encoding="utf-8")} if "--import" in command else {}
+            for attempt in range(REPEAT):
+                result = session.run(
+                    f"Exécution de {path} ({_SIDE[side]}, passage {attempt + 1})", side, language, "run", folders[side], tool[language],
+                    command[0], command[1:], support,
+                )
+                runs[side].append({
+                    "status": result.status, "exit_code": result.exit_code, "stdout": result.stdout, "file_changes": result.file_changes,
+                    "stderr": result.stderr, "duration_ms": result.duration_ms,
+                })
+        keys = ("status", "exit_code", "stdout", "file_changes")
+        varies = any({k: r[k] for k in keys} != {k: side[0][k] for k in keys} for side in runs.values() for r in side)
+        first = {side: items[0] for side, items in runs.items()}
+        states = {r["status"] for r in first.values()}
+        if states & {"error", "policy_denied"}:
+            verdict = {"outcome": "not_comparable", "differences": [], "rules": [], "reason": "La sandbox n'a pas pu exécuter le programme."}
+        elif varies:
+            verdict = {"outcome": "not_comparable", "differences": [], "rules": [], "reason": "Résultat variable d'une exécution à l'autre."}
+        elif states != {"completed"} and len(states) == 1:
+            verdict = {"outcome": "not_comparable", "differences": [], "rules": [], "reason": "Les deux versions ont été arrêtées par une limite."}
+        else:
+            verdict = compare_runs(first["source"], first["target"])
+        shown = {side: {**r, "stdout": r["stdout"][:_LOG_LIMIT], "stderr": r["stderr"][:_LOG_LIMIT]} for side, r in first.items()}
+        results.append({"path": path, **shown, **verdict})
+    return results
+
+
+# -- report -----------------------------------------------------------------------------------
+def _tree_fingerprint(folder: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+        digest.update(f"{path.relative_to(folder).as_posix()}\0{hashlib.sha256(path.read_bytes()).hexdigest()}\n".encode())
+    return digest.hexdigest()
+
+
+def _not_run(message: str) -> dict[str, Any]:
+    return {"status": "not_run", "message": message}
+
+
+def validate_translation(
+    model: ProjectModel, translation: dict[str, Any], source: Path, target: Path, *, name: str, runner: SandboxRunner,
+    user_cases: Any = None, should_cancel: Callable[[], bool] = lambda: False, on_progress: Callable[[str], None] = lambda _: None,
+) -> dict[str, Any]:
+    """Run every check and return the conformance report. Never claims equivalence."""
+    backend = runner.status()
+    report: dict[str, Any] = {
+        "format": FORMAT,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "subject": {
+            "name": name, "source_language": model.source_language, "target_language": model.target_language,
+            "source_sha256": _tree_fingerprint(source), "target_sha256": _tree_fingerprint(target), "engine_version": translation["engine_version"],
+        },
+        "environment": {
+            "backend": backend.to_dict(), "backends": [b.to_dict() for b in evaluate_backends(runner)], "runtimes": {}, "policies": {},
+        },
+        "disclaimer": DISCLAIMER,
+        "normalization_rules": RULES,
+        "restrictions": [
+            "Réseau interdit et aucune dépendance externe installée : un module qui en importe une ne se charge pas.",
+            "Horloge, hasard et matériel ne sont pas contrôlés ; chaque exécution est répétée pour repérer les résultats variables.",
+            "La sortie d'erreur est journalisée mais pas comparée : les traces diffèrent toujours d'un langage à l'autre.",
+        ],
+        "unverified": [], "security": [], "logs": [],
+    }
+    unverified: list[dict[str, str]] = report["unverified"]
+    if not runner.is_isolation_available:
+        reason = getattr(runner, "reason", backend.reason)
+        nothing = _not_run("Non exécuté : aucune sandbox sécurisée.")
+        report.update(
+            verdict="refused", message=f"Exécution refusée : {reason}. Aucun test n'a été réalisé.",
+            syntax={"source": nothing, "target": nothing}, compilation={"source": nothing, "target": nothing},
+            tests={"source": nothing, "target": nothing, "comparison": None}, behaviour={"functions": [], "programs": [], "summary": {}},
+        )
+        report["security"].append({"side": "-", "label": "Sandbox", "limit": "refusal", "message": report["message"]})
+        unverified.append({"path": "(projet)", "element": "tout", "reason": "Exécution refusée."})
+        return report
+
+    targets: dict[str, str] = {}
+    for item in translation["files"]:
+        if item["status"] == "translated":
+            targets[item["path"]] = item["target_path"]
+        elif item["status"] in ("blocked", "incomplete", "invalid", "unsupported"):
+            reason = {"incomplete": "Dépend d'un module bloqué.", "unsupported": "Langage non pris en charge."}.get(item["status"], "Module non traduit.")
+            unverified.append({"path": item["path"], "element": "(module)", "reason": reason})
+
+    session = _Session(runner, should_cancel, on_progress)
+    with tempfile.TemporaryDirectory(prefix="ct-validate-") as folder:
+        ready = Path(folder) / "target"
+        shutil.copytree(target, ready)
+        for item in translation["files"]:  # unusable modules would only produce errors already reported
+            if item["status"] == "incomplete" and item["target_path"]:
+                (ready / item["target_path"]).unlink(missing_ok=True)
+        folders = {"source": source, "target": ready}
+        try:
+            on_progress("Versions des outils")
+            report["environment"]["runtimes"] = runner.tool_versions()
+            checks = {
+                side: _check(session, side, language, folders[side])
+                for side, language in (("source", model.source_language), ("target", model.target_language))
+            }
+            tests = _run_tests(session, model, folders, targets, unverified)
+            programs = _compare_programs(session, model, folders, translation, targets, unverified)
+            functions = _compare_functions(session, model, folders, targets, user_cases, unverified)
+        except SandboxPolicyError as exc:
+            raise ProjectError(str(exc), code="SANDBOX_REFUSED") from exc
+
+    for side, sections in checks.items():
+        if sections[1]["status"] == "not_run" and sections[1]["files"]:
+            unverified.append({"path": "(projet)", "element": f"Compilation ({_SIDE[side]})", "reason": sections[1]["message"]})
+    for item in functions + programs:
+        if item["outcome"] == "not_comparable":
+            unverified.append({"path": item["path"], "element": item.get("function", "(programme)"), "reason": item["reason"]})
+    report["unverified"] = [dict(t) for t in dict.fromkeys(tuple(u.items()) for u in unverified)]
+    summary = Counter(i["outcome"] for i in functions + programs)
+    report.update(
+        syntax={side: c[0] for side, c in checks.items()}, compilation={side: c[1] for side, c in checks.items()}, tests=tests,
+        behaviour={
+            "functions": functions, "programs": programs,
+            "summary": {k: summary[k] for k in ("identical", "normalized", "different", "not_comparable")},
+        },
+        security=session.security, logs=session.logs,
+    )
+    report["environment"]["policies"] = session.policies
+    report["verdict"], report["message"] = _verdict(report)
+    return report
+
+
+def _verdict(report: dict[str, Any]) -> tuple[str, str]:
+    summary = report["behaviour"]["summary"]
+    compared = summary["identical"] + summary["normalized"] + summary["different"]
+    different = summary["different"] + len(report["tests"]["comparison"]["different"])
+    if any(report[section]["target"]["status"] == "failed" for section in ("syntax", "compilation")):
+        return "failed", "Le code cible ne passe pas les vérifications de syntaxe ou de compilation."
+    if different:
+        raised = sum(1 for f in report["behaviour"]["functions"] if f["outcome"] == "different" and f["source_raises"])
+        detail = f" Pour {raised} d'entre elles, la source lève une exception sur cette entrée." if raised else ""
+        return "differences", f"{different} différence(s) de comportement observée(s) sur {compared} cas comparé(s).{detail}"
+    if report["tests"]["target"]["status"] == "failed":
+        return "failed", "Des tests échouent côté cible."
+    if not compared:
+        return "inconclusive", "Aucun comportement n'a pu être comparé."
+    rest = f" {len(report['unverified'])} élément(s) restent non vérifiés." if report["unverified"] else ""
+    return "no_difference", f"Aucune différence observée sur {compared} cas comparé(s).{rest}"

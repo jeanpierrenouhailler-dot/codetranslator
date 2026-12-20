@@ -9,3 +9,6 @@ coverage/
 
 # Espaces de travail des projets importés
 data/workspaces/
+
+__pycache__/
+*.pyc

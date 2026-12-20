@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { ErrorState, LoadingState, NoticeBanner } from '../components/StatusView';
-import { fetchCapabilities, fetchHealth, fetchLanguages } from '../lib/api';
+import { ErrorState, LoadingState } from '../components/StatusView';
+import { fetchCapabilities, fetchHealth, fetchLanguages, fetchSandbox } from '../lib/api';
+import { SandboxPanel } from '../components/ValidationReport';
+import type { SandboxStatus } from '../types/validation';
 import type { EngineCapabilities, HealthResponse, LanguageAdapterInfo } from '../types/api';
 
 export function EngineStatusView() {
@@ -11,15 +13,19 @@ export function EngineStatusView() {
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
   const [languages, setLanguages] = useState<LanguageAdapterInfo[]>([]);
 
+  const [sandbox, setSandbox] = useState<SandboxStatus | null>(null);
+
   const load = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [h, c, l] = await Promise.all([
+      const [h, c, l, s] = await Promise.all([
         fetchHealth(),
         fetchCapabilities(),
         fetchLanguages(),
+        fetchSandbox(),
       ]);
+      setSandbox(s);
       setHealth(h);
       setCaps(c);
       setLanguages(l.languages);
@@ -81,11 +87,10 @@ export function EngineStatusView() {
         </button>
       </div>
 
-      <NoticeBanner tone="info" title="Avertissement d’isolation sécurité">
-        Aucun backend d’isolation sandbox (conteneur, microVM ou WASM) n’est actif.
-        Le contrat <code className="font-mono">UnimplementedSandboxRunner</code> refuse toute
-        exécution directe de code importé.
-      </NoticeBanner>
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Exécution isolée</h2>
+        {sandbox ? <SandboxPanel status={sandbox} /> : <p className="text-sm text-slate-500 dark:text-slate-400">Vérification de la sandbox…</p>}
+      </section>
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="w-full text-left text-sm">

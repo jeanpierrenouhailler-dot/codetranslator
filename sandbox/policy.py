@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import Enum
+from typing import Any
 
 from engine.diagnostics.errors import SandboxPolicyError
+
+MB = 1024 * 1024
 
 
 class DependencyPolicy(str, Enum):
@@ -15,11 +18,15 @@ class DependencyPolicy(str, Enum):
 
 @dataclass(frozen=True)
 class ExecutionPolicy:
-    """Resource and isolation limits required before running any untrusted code."""
+    """Resource and isolation limits required before running any untrusted code.
+
+    The temporary directory (/tmp) is always private and writable. The copy of the
+    project (/work) is writable only with `allow_filesystem_write`.
+    """
 
     timeout_seconds: float = 5.0
     max_memory_mb: int = 256
-    max_cpu_seconds: float = 5.0
+    max_cpu_seconds: float = 5.0  # total for all processes of the run
     allow_network: bool = False
     allow_filesystem_write: bool = False
     read_only_root: bool = True
@@ -27,6 +34,11 @@ class ExecutionPolicy:
     max_stderr_bytes: int = 65_536
     dependency_policy: DependencyPolicy = DependencyPolicy.DENY_ALL
     allowed_dependencies: tuple[str, ...] = ()
+    max_processes: int = 32  # processes and threads, supervisor included
+    cpu_quota_percent: int = 100  # 100 = one full core
+    max_file_bytes: int = 8 * MB
+    max_workspace_bytes: int = 64 * MB
+    name: str = "default"
 
     def validate(self) -> None:
         if self.timeout_seconds <= 0 or self.timeout_seconds > 60:
@@ -36,12 +48,59 @@ class ExecutionPolicy:
         if self.max_cpu_seconds <= 0 or self.max_cpu_seconds > 60:
             raise SandboxPolicyError("max_cpu_seconds must be within (0, 60].")
         if self.allow_network:
-            raise SandboxPolicyError(
-                "Network access is forbidden by default under Phase 0 security policy."
-            )
-        if self.max_stdout_bytes <= 0 or self.max_stderr_bytes <= 0:
-            raise SandboxPolicyError("Output byte limits must be positive.")
+            raise SandboxPolicyError("Network access is forbidden by the security policy.")
+        if not self.read_only_root:
+            raise SandboxPolicyError("The root filesystem must stay read-only.")
+        if not 0 < self.max_stdout_bytes <= 4 * MB or not 0 < self.max_stderr_bytes <= 4 * MB:
+            raise SandboxPolicyError("Output byte limits must be within (0, 4 MiB].")
+        if not 8 <= self.max_processes <= 256:
+            raise SandboxPolicyError("max_processes must be within [8, 256].")
+        if not 10 <= self.cpu_quota_percent <= 400:
+            raise SandboxPolicyError("cpu_quota_percent must be within [10, 400].")
+        if not 0 < self.max_file_bytes <= self.max_workspace_bytes <= 256 * MB:
+            raise SandboxPolicyError("File limits must satisfy 0 < file <= workspace <= 256 MiB.")
         if self.dependency_policy == DependencyPolicy.DENY_ALL and self.allowed_dependencies:
             raise SandboxPolicyError(
                 "allowed_dependencies must be empty when dependency_policy is DENY_ALL."
             )
+        if self.dependency_policy != DependencyPolicy.DENY_ALL:
+            raise SandboxPolicyError("No backend can provide third-party dependencies: only DENY_ALL is supported.")
+
+    def to_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        data["dependency_policy"] = self.dependency_policy.value
+        data["allowed_dependencies"] = list(self.allowed_dependencies)
+        return data
+
+
+# One policy per language and kind of work. Checks never need to write in the project;
+# only runs do, so that their file changes can be compared.
+_POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
+    ("python", "check"): ExecutionPolicy(
+        name="python-check", timeout_seconds=20, max_cpu_seconds=20, max_memory_mb=256, max_processes=16,
+    ),
+    ("python", "run"): ExecutionPolicy(
+        name="python-run", timeout_seconds=10, max_cpu_seconds=8, max_memory_mb=256, max_processes=16,
+        allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+    ),
+    ("typescript", "check"): ExecutionPolicy(
+        name="typescript-check", timeout_seconds=40, max_cpu_seconds=40, max_memory_mb=1024, max_processes=64,
+        cpu_quota_percent=200, max_stdout_bytes=MB,
+    ),
+    ("typescript", "run"): ExecutionPolicy(  # Node.js needs about ten threads and more memory to start
+        name="typescript-run", timeout_seconds=10, max_cpu_seconds=8, max_memory_mb=384, max_processes=48,
+        allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+    ),
+}
+
+
+def policy_for(language: str, stage: str) -> ExecutionPolicy:
+    """Return the policy of a language for `check` (nothing executed) or `run`."""
+    try:
+        return _POLICIES[language, stage]
+    except KeyError:
+        raise SandboxPolicyError(f"No sandbox policy for {language}/{stage}.") from None
+
+
+def all_policies() -> list[ExecutionPolicy]:
+    return list(_POLICIES.values())

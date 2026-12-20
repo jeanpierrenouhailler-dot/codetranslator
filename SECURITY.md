@@ -1,9 +1,11 @@
 # Politique de sécurité — CodeTranslator
 
-## Principes Phase 0
+- **Aucune exécution dans l'application** : le code importé ne s'exécute que dans la sandbox, après confirmation, et seulement à la demande de la machine locale. Sans sandbox vérifiée, l'exécution est refusée.
+- **Plateforme** : la sandbox n'existe que pour Linux x86-64 et n'a été testée que sur une machine Debian 13. Elle partage le noyau de la machine : une faille du noyau permettrait d'en sortir. Ne l'utilisez pas pour analyser un logiciel malveillant.
+- **Dépendances** : aucune dépendance d'un projet importé n'est installée.
+- **Confinement des chemins** : les chemins fournis par l'utilisateur sont résolus et vérifiés.
+- **Requêtes SQL paramétrées**.
+- **Confidentialité IA** : l'IA est désactivée par défaut et aucun transfert distant n'est automatique.
+- **Réseau** : le serveur écoute sur toutes les interfaces et n'a pas d'authentification. Ne l'exposez pas sur un réseau non maîtrisé.
 
-- **Aucune exécution directe** : le code importé n'est jamais exécuté dans le processus principal backend. `UnimplementedSandboxRunner` rejette toute exécution tant qu'une isolation OS/microVM/WASM n'est pas opérationnelle.
-- **Confinement des chemins** : les chemins fournis par l'utilisateur sont résolus et vérifiés (`..`, chemins absolus et octets nuls rejetés).
-- **Requêtes SQL paramétrées** : aucune interpolation de chaîne dans SQLite.
-- **Confidentialité IA** : l'IA est désactivée par défaut et aucun transfert vers un fournisseur distant n'a lieu automatiquement.
-- **Limitation importante** : aucune isolation sandbox réelle n'est encore active en Phase 0. Ne jamais exécuter de code non fiable avec cette version.
+Détails : [sandbox](docs/architecture/security.md), [audit de la Phase 3](docs/security/audit-phase3.md).

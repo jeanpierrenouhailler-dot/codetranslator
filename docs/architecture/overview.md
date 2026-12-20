@@ -7,4 +7,4 @@ CodeTranslator suit une architecture modulaire découplée orientée **local-fir
 3. **Moteur central** (`engine/`) : IR typée, diagnostics, contrats d'analyse/traduction/validation. Ne dépend ni du frontend ni de l'IA.
 4. **Connecteurs** (`languages/`) : implémentent `LanguageAdapter` et s'enregistrent dans `LanguageRegistry`.
 5. **IA optionnelle** (`ai/`) : désactivée par défaut, encapsulée derrière `AIProvider` et `AIOrchestrator`.
-6. **Sandbox** (`sandbox/`) : contrats `SandboxRunner` et politiques d'isolation `ExecutionPolicy`.
+6. **Sandbox** (`sandbox/`) : interface `SandboxRunner`, backend Bubblewrap et politiques `ExecutionPolicy`.

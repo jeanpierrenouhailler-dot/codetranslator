@@ -2,6 +2,9 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Download } from 'lucide-react';
 import { DependencyGraph } from '../components/DependencyGraph';
 import { ErrorState, LoadingState, NoticeBanner } from '../components/StatusView';
+import { CARD, DataTable, Mono, PRIMARY, SECONDARY, Section, TONE } from '../components/ui';
+import { ValidationLauncher } from '../components/ValidationLauncher';
+import { ValidationReport } from '../components/ValidationReport';
 import {
   analyzeProject,
   cancelProject,
@@ -12,7 +15,11 @@ import {
   fetchOverview,
   fetchProgress,
   fetchReport,
+  fetchSandbox,
+  fetchValidation,
+  fetchValidationProgress,
   translateProject,
+  validateProject,
 } from '../lib/api';
 import type { DiagnosticItem } from '../types/api';
 import type {
@@ -23,8 +30,9 @@ import type {
   TargetLanguage,
   TranslationProgress,
 } from '../types/project';
+import type { SandboxStatus, ValidationResponse } from '../types/validation';
 
-type Tab = 'tree' | 'graph' | 'analysis' | 'translation' | 'comparison' | 'export';
+type Tab = 'tree' | 'graph' | 'analysis' | 'translation' | 'comparison' | 'validation' | 'export';
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'analysis', label: 'Analyse' },
@@ -32,6 +40,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'graph', label: 'Dépendances' },
   { id: 'translation', label: 'Traduction' },
   { id: 'comparison', label: 'Comparaison' },
+  { id: 'validation', label: 'Validation' },
   { id: 'export', label: 'Export' },
 ];
 const LANGUAGE: Record<string, string> = { python: 'Python', typescript: 'TypeScript' };
@@ -50,12 +59,6 @@ const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'mut
   excluded: { label: 'Exclu', tone: 'muted' },
   generated: { label: 'Généré', tone: 'muted' },
 };
-const TONE = {
-  ok: 'text-emerald-700 dark:text-emerald-400',
-  warn: 'text-amber-700 dark:text-amber-400',
-  bad: 'text-red-700 dark:text-red-400',
-  muted: 'text-slate-500 dark:text-slate-400',
-};
 const DEPENDENCY: Record<ExternalDependencyInfo['status'], { label: string; tone: keyof typeof TONE }> = {
   replaced: { label: 'Remplacée', tone: 'ok' },
   partial: { label: 'Partielle, à traiter', tone: 'bad' },
@@ -63,10 +66,6 @@ const DEPENDENCY: Record<ExternalDependencyInfo['status'], { label: string; tone
   unused: { label: 'Déclarée, non importée', tone: 'muted' },
 };
 const CHANGE = { added: 'Ajouté', removed: 'Supprimé', modified: 'Modifié', unchanged: 'Inchangé' };
-const CARD = 'rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900';
-const PRIMARY = 'rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';
-const SECONDARY =
-  'rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50';
 
 const message = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
@@ -74,37 +73,6 @@ function StatusText({ status }: { status: string }) {
   const item = STATUS[status] ?? { label: status, tone: 'muted' as const };
   return <span className={`text-xs font-medium ${TONE[item.tone]}`}>{item.label}</span>;
 }
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-2">
-      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function DataTable({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
-  if (rows.length === 0) return <p className="text-sm text-slate-500 dark:text-slate-400">{empty}</p>;
-  return (
-    <div className={`overflow-x-auto ${CARD}`}>
-      <table className="w-full text-left text-sm text-slate-700 dark:text-slate-300">
-        <thead>
-          <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
-            {head.map((h) => <th key={h} className="px-4 py-2">{h}</th>)}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-          {rows.map((row, i) => (
-            <tr key={i}>{row.map((cell, j) => <td key={j} className="px-4 py-2 align-top">{cell}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-const Mono = ({ children }: { children: ReactNode }) => <span className="break-all font-mono text-xs">{children}</span>;
 
 function Diagnostics({ items }: { items: DiagnosticItem[] }) {
   return (
@@ -478,6 +446,85 @@ function ComparisonTab({ id }: { id: string }) {
   );
 }
 
+function ValidationTab({ id }: { id: string }) {
+  const [sandbox, setSandbox] = useState<SandboxStatus | null>(null);
+  const [data, setData] = useState<ValidationResponse | null>(null);
+  const [running, setRunning] = useState(false);
+  const [step, setStep] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([fetchSandbox(), fetchValidation(id), fetchValidationProgress(id)])
+      .then(([status, result, progress]) => {
+        setSandbox(status);
+        setData(result);
+        setRunning(progress.running);
+      })
+      .catch((err) => setError(message(err, 'État de la validation illisible.')));
+  }, [id]);
+
+  useEffect(() => {
+    if (!running) return;
+    let stopped = false;
+    let timer = 0;
+    const poll = async () => {
+      try {
+        const res = await fetchValidationProgress(id);
+        if (stopped) return;
+        setStep(res.progress?.current ?? null);
+        if (!res.running) {
+          if (res.error) setError(res.error);
+          setData(await fetchValidation(id));
+          setRunning(false);
+          return;
+        }
+      } catch {
+        // The server may be restarting: keep polling.
+      }
+      if (!stopped) timer = window.setTimeout(() => void poll(), 400);
+    };
+    void poll();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [running, id]);
+
+  if (!sandbox || !data) return error ? <ErrorState message={error} /> : <LoadingState label="Vérification de la sandbox…" />;
+  const active = sandbox.backends.find((b) => b.available);
+  return (
+    <div className="space-y-6">
+      <NoticeBanner
+        tone={active ? 'info' : 'unavailable'}
+        title={active ? `Sandbox ${active.name} disponible` : 'Exécution refusée : aucune sandbox sécurisée sur cette machine'}
+      >
+        {active ? 'Son auto-test d’isolation vient de réussir. Détail dans « État du moteur ».' : sandbox.backends[0]?.reason}
+      </NoticeBanner>
+      <ValidationLauncher
+        available={sandbox.available}
+        running={running}
+        step={step}
+        example='[{"path": "main.py", "function": "add", "args": [1, 2]}]'
+        onStart={(cases) => {
+          setError(null);
+          setStep(null);
+          validateProject(id, cases)
+            .then(() => setRunning(true))
+            .catch((err) => setError(message(err, 'Validation impossible.')));
+        }}
+        onCancel={() => void cancelProject(id).catch((err) => setError(message(err, 'Arrêt impossible.')))}
+      />
+      {error && <NoticeBanner tone="unavailable" title="Validation non effectuée">{error}</NoticeBanner>}
+      {!running && data.progress?.state === 'cancelled' && (
+        <NoticeBanner tone="pending" title="Validation arrêtée">
+          {data.report ? 'Le rapport ci-dessous est celui de la validation précédente.' : 'Aucun résultat n’a été enregistré.'}
+        </NoticeBanner>
+      )}
+      {!running && data.report && <ValidationReport report={data.report} markdown={data.markdown} />}
+    </div>
+  );
+}
+
 function ExportTab({ id, overview, onExported }: { id: string; overview: ProjectOverview; onExported: () => void }) {
   const [destination, setDestination] = useState('');
   const [busy, setBusy] = useState(false);
@@ -501,7 +548,7 @@ function ExportTab({ id, overview, onExported }: { id: string; overview: Project
   return (
     <div className="space-y-6">
       <NoticeBanner tone="unavailable" title="Un projet exporté n’est pas un projet prouvé équivalent">
-        La validation porte sur la syntaxe, les imports et, vers TypeScript, les types. Testez le résultat avant de l’utiliser.
+        La traduction vérifie la syntaxe, les imports et, vers TypeScript, les types. L’onglet Validation compare en plus les comportements sur des cas exécutés ; son rapport est joint à l’export.
       </NoticeBanner>
       <div className={`space-y-4 p-5 ${CARD}`}>
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -628,7 +675,7 @@ export function ProjectWorkspace({ id, onClose }: { id: string; onClose: () => v
 
       <nav aria-label="Sections du projet" className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800">
         {TABS.map((item) => {
-          const disabled = (item.id === 'comparison' && (!translation || running)) || (item.id === 'export' && !exportable);
+          const disabled = ((item.id === 'comparison' || item.id === 'validation') && (!translation || running)) || (item.id === 'export' && !exportable);
           return (
             <button
               key={item.id}
@@ -687,6 +734,7 @@ export function ProjectWorkspace({ id, onClose }: { id: string; onClose: () => v
         />
       )}
       {tab === 'comparison' && translation && !running && <ComparisonTab key={translation.finished_at} id={id} />}
+      {tab === 'validation' && translation && !running && <ValidationTab key={translation.finished_at} id={id} />}
       {tab === 'export' && exportable && <ExportTab id={id} overview={overview} onExported={() => void load()} />}
     </div>
   );

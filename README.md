@@ -2,7 +2,7 @@
 
 Plateforme open source local-first destinée à traduire du code informatique d'un langage de programmation vers un autre.
 
-> **Statut Phase 2** : CodeTranslator traduit un sous-ensemble de Python et de TypeScript, dans les deux sens, pour un fichier ou un projet complet. Ce qu'il ne sait pas traduire est bloqué et expliqué. **Un projet exporté n'est pas prouvé équivalent : testez-le.**
+> **Statut Phase 3** : CodeTranslator traduit un sous-ensemble de Python et de TypeScript, dans les deux sens, pour un fichier ou un projet complet. Ce qu'il ne sait pas traduire est bloqué et expliqué. **Un projet exporté n'est pas prouvé équivalent : testez-le.** Sous Linux x86-64, l'onglet **Validation** exécute la source et la cible dans une sandbox et signale leurs différences ; ailleurs, l'exécution est refusée.
 
 Pour migrer un projet, ouvrez l'espace **Projets**. Voir [la migration de projets](docs/architecture/projects.md).
 
@@ -15,7 +15,7 @@ Pour migrer un projet, ouvrez l'espace **Projets**. Voir [la migration de projet
 - `engine/` : Cœur modulaire Python sans dépendance frontend ni IA (`core`, `ir`, `analysis`, `project`, `translation`, `validation`, `diagnostics`).
 - `languages/` : Contrat `LanguageAdapter`, registre, matrice de compatibilité et connecteur expérimental `demo-exp`.
 - `ai/` : Interfaces de fournisseurs IA optionnels (désactivés par défaut).
-- `sandbox/` : Contrats d'exécution isolée et politiques de sécurité (refus réseau et exécution directe interdite).
+- `sandbox/` : Exécution isolée (Bubblewrap, seccomp, cgroups) et politiques par langage. Voir [la sandbox](docs/architecture/security.md).
 - `shared/schemas/` : Schémas JSON Schema versionnés et exemple IR v0.1.0.
 - `examples/projects/` : Cinq projets de démonstration multi-fichiers.
 - `tests/` : Tests unitaires, sécurité, IR, connecteurs et persistance SQLite.

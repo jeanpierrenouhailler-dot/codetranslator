@@ -19,6 +19,7 @@ import type {
   ProjectOverview,
   TargetLanguage,
 } from '../types/project';
+import type { CallCase, SandboxStatus, ValidationProgressResponse, ValidationResponse } from '../types/validation';
 
 const API_BASE = '/api/v1';
 
@@ -256,3 +257,26 @@ export async function exportProject(id: string, destination: string): Promise<Ex
 }
 
 export const exportZipUrl = (id: string) => `${API_BASE}${projectPath(id, 'export.zip')}`;
+
+export async function fetchSandbox(): Promise<SandboxStatus> {
+  return requestJson('/sandbox');
+}
+
+export async function validateProject(id: string, cases: CallCase[]): Promise<void> {
+  await requestJson(projectPath(id, 'validate'), { method: 'POST', body: JSON.stringify({ confirm_execution: true, cases }) });
+}
+
+export async function fetchValidation(id: string): Promise<ValidationResponse> {
+  return requestJson(projectPath(id, 'validation'));
+}
+
+export async function fetchValidationProgress(id: string): Promise<ValidationProgressResponse> {
+  return requestJson(projectPath(id, 'validation-progress'));
+}
+
+export async function validateSnippet(
+  input: { source_language: string; target_language: string; content: string; cases: CallCase[] },
+  signal: AbortSignal
+): Promise<ValidationResponse> {
+  return requestJson('/validation/snippet', { method: 'POST', body: JSON.stringify({ ...input, confirm_execution: true }), signal });
+}

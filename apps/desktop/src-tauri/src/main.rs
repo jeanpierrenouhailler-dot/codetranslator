@@ -17,7 +17,7 @@ struct DesktopContractInfo {
 fn get_desktop_contract() -> DesktopContractInfo {
     DesktopContractInfo {
         app: "CodeTranslator",
-        phase: "0",
+        phase: "3",
         backend_url: "http://127.0.0.1:3000/api/v1",
         shell_execution_enabled: false,
     }

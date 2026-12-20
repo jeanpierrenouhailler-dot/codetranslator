@@ -13,7 +13,7 @@ from engine.core import ENGINE_VERSION, TranslationEngine
 from engine.ir.schema import CURRENT_IR_VERSION
 from engine.translation import TranslationRequest
 from languages.registry import create_default_registry
-from sandbox import UnimplementedSandboxRunner
+from sandbox import select_runner
 
 
 class ApplicationService:
@@ -25,7 +25,7 @@ class ApplicationService:
         self.engine = TranslationEngine(self.registry)
         self.projects = ProjectService(self.db, workspace_root)
         self.ai = AIOrchestrator()
-        self.sandbox = UnimplementedSandboxRunner()
+        self.sandbox = select_runner()
 
     def health(self) -> dict[str, Any]:
         return {
@@ -35,7 +35,7 @@ class ApplicationService:
             "ir_schema_version": CURRENT_IR_VERSION,
             "ai_enabled": self.ai.is_enabled,
             "sandbox_isolation_available": self.sandbox.is_isolation_available,
-            "phase": "0",
+            "phase": "3",
         }
 
     def analyze(self, payload: dict[str, Any]) -> dict[str, Any]:

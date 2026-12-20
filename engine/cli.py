@@ -8,6 +8,7 @@ and compatibility logic lives in exactly ONE place (Python).
 from __future__ import annotations
 
 import json
+import signal
 import sys
 from typing import Any
 
@@ -143,6 +144,8 @@ def _dispatch(action: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]
 
 
 def main() -> int:
+    # A stop request must unwind normally, so that temporary copies are removed.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     if len(sys.argv) < 2:
         sys.stdout.write(json.dumps({"http_status": 400, "body": {"error": "Action manquante"}}))
         return 1

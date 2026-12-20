@@ -46,6 +46,10 @@ const ALLOWED_ENGINE_ACTIONS = new Set([
   'project_diff',
   'project_report',
   'project_export',
+  'project_sandbox',
+  'project_validate',
+  'project_validation',
+  'project_snippet',
 ]);
 
 interface EngineCallResult {
@@ -56,7 +60,7 @@ interface EngineCallResult {
 function callPythonEngine(
   action: string,
   payload: Record<string, unknown> = {},
-  limits: { timeoutMs?: number; maxChars?: number } = {}
+  limits: { timeoutMs?: number; maxChars?: number; signal?: AbortSignal } = {}
 ): Promise<EngineCallResult> {
   if (!ALLOWED_ENGINE_ACTIONS.has(action)) {
     return Promise.resolve({ http_status: 400, body: { error: `Action interdite : ${action}` } });
@@ -67,10 +71,20 @@ function callPythonEngine(
       cwd: __dirname,
       stdio: ['pipe', 'pipe', 'pipe'],
       shell: false,
+      // The engine and the tools it starts never need the keys of this server.
+      env: Object.fromEntries(
+        Object.entries(process.env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSW|CREDENTIAL/i.test(name))
+      ),
     });
+    // SIGTERM lets the engine remove its temporary files; the sandbox dies with it in any case.
+    const stop = () => {
+      child.kill('SIGTERM');
+      setTimeout(() => child.kill('SIGKILL'), 3_000).unref();
+    };
+    limits.signal?.addEventListener('abort', stop, { once: true });
 
     const timeout = setTimeout(() => {
-      child.kill('SIGKILL');
+      stop();
       reject(new Error('Délai dépassé lors de l’appel au moteur Python.'));
     }, limits.timeoutMs ?? 15_000);
 
@@ -322,7 +336,7 @@ api.get('/health', async (_req: Request, res: Response, next: NextFunction) => {
       fastapi_reference: 'backend/api/app.py',
       engine_version: String(caps.engine_version ?? 'unknown'),
       ir_schema_version: String(caps.ir_schema_version ?? 'unknown'),
-      phase: '2',
+      phase: '3',
       persistence: {
         engine: 'sqlite',
         ready: true,
@@ -331,7 +345,7 @@ api.get('/health', async (_req: Request, res: Response, next: NextFunction) => {
       },
       ai_enabled: Boolean(settings.ai_enabled),
       ai_provider: String(settings.ai_provider ?? 'disabled'),
-      sandbox_isolation_available: false,
+      sandbox_isolation_available: caps.supports_sandbox_execution === true,
       network_calls_allowed: false,
     });
   } catch (err) {
@@ -632,6 +646,7 @@ for (const [route, action] of [
   ['comparison', 'project_compare'],
   ['diff', 'project_diff'],
   ['report', 'project_report'],
+  ['validation', 'project_validation'],
 ] as const) {
   api.get(`/projects/:id/${route}`, async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -744,6 +759,124 @@ api.post('/projects/:id/cancel', async (req: Request, res: Response, next: NextF
     res.status(out.http_status).json(out.body);
   } catch (err) {
     next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Sandboxed validation (Phase 3). This server never runs imported code itself.
+// ---------------------------------------------------------------------------
+const VALIDATION_LIMITS = { timeoutMs: 30 * 60_000, maxChars: 64 * 1024 * 1024 };
+let validationRunning = false;
+
+api.get('/sandbox', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const out = await callPythonEngine('project_sandbox');
+    res.status(out.http_status).json(out.body);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const casesSchema = z
+  .array(z.object({ path: z.string().max(500).optional(), function: z.string().max(200), args: z.array(z.unknown()).max(50) }))
+  .max(200)
+  .optional();
+const validateSchema = z.object({ confirm_execution: z.literal(true), cases: casesSchema });
+
+/** Shared refusals: running code is reserved to the local user, one validation at a time. */
+function refuseExecution(req: Request, res: Response): boolean {
+  if (!isLocalRequest(req)) {
+    res.status(403).json({
+      error: 'L’exécution de code est réservée à l’ordinateur qui exécute CodeTranslator.',
+      code: 'LOCAL_ONLY',
+    });
+    return true;
+  }
+  if (validationRunning) {
+    res.status(409).json({ error: 'Une validation est déjà en cours.', code: 'BUSY' });
+    return true;
+  }
+  return false;
+}
+
+api.post('/projects/:id/validate', (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  if (refuseExecution(req, res)) return;
+  const parsed = validateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({
+      error: 'Confirmez l’exécution et vérifiez la liste des appels.',
+      details: parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
+    });
+    return;
+  }
+  if (!isImported(id)) {
+    res.status(404).json({ error: 'Projet introuvable.' });
+    return;
+  }
+  if (runningTranslations.has(id)) {
+    res.status(409).json({ error: 'Une opération est en cours sur ce projet.', code: 'BUSY' });
+    return;
+  }
+  fs.rmSync(path.join(WORKSPACE_ROOT, id, 'cancel'), { force: true });
+  runningTranslations.add(id);
+  validationRunning = true;
+  validationErrors.delete(id);
+  callPythonEngine(
+    'project_validate',
+    { ...parsed.data, project_id: id, workspace_root: WORKSPACE_ROOT, allowed_roots: IMPORT_ROOTS },
+    VALIDATION_LIMITS
+  )
+    .then((out) => {
+      if (out.http_status !== 200) validationErrors.set(id, String(out.body.error ?? 'Erreur moteur'));
+    })
+    .catch((err: Error) => {
+      console.error('Validation failed:', err.message);
+      validationErrors.set(id, 'La validation a été interrompue.');
+    })
+    .finally(() => {
+      runningTranslations.delete(id);
+      validationRunning = false;
+    });
+  res.status(202).json({ id, state: 'running' });
+});
+
+const validationErrors = new Map<string, string>();
+
+api.get('/projects/:id/validation-progress', (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  if (!isImported(id)) {
+    res.status(404).json({ error: 'Projet introuvable.' });
+    return;
+  }
+  const file = path.join(WORKSPACE_ROOT, id, 'validation_progress.json');
+  const progress = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : null;
+  res.json({ progress, running: runningTranslations.has(id), error: validationErrors.get(id) ?? null });
+});
+
+api.post('/validation/snippet', async (req: Request, res: Response, next: NextFunction) => {
+  if (refuseExecution(req, res)) return;
+  const parsed = validateSchema
+    .extend({
+      source_language: z.enum(['python', 'typescript']),
+      target_language: z.enum(['python', 'typescript']),
+      content: z.string().min(1).max(500_000),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: 'Requête de validation invalide.' });
+    return;
+  }
+  validationRunning = true;
+  const abort = new AbortController();
+  res.on('close', () => abort.abort()); // leaving the page stops the run
+  try {
+    const out = await callPythonEngine('project_snippet', parsed.data, { ...VALIDATION_LIMITS, signal: abort.signal });
+    res.status(out.http_status).json(out.body);
+  } catch (err) {
+    if (!abort.signal.aborted) next(err);
+  } finally {
+    validationRunning = false;
   }
 });
 
@@ -952,7 +1085,7 @@ async function start(): Promise<void> {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CodeTranslator Phase 2 gateway listening on http://0.0.0.0:${PORT}`);
+    console.log(`CodeTranslator Phase 3 gateway listening on http://0.0.0.0:${PORT}`);
   });
 }
 

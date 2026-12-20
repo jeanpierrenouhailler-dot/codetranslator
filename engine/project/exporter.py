@@ -19,7 +19,7 @@ from .workspace import Workspace
 
 NOT_PROVEN = (
     "Ce projet a été exporté, pas prouvé équivalent. La validation porte sur la syntaxe, les imports et, pour "
-    "TypeScript, les types. Aucun code n'a été exécuté."
+    "TypeScript, les types. Les exécutions en sandbox, s'il y en a eu, figurent dans conformance.md."
 )
 
 
@@ -91,16 +91,16 @@ def build_manifest(workspace: Workspace, project: dict[str, Any], translation: d
     }
 
 
-def _cell(value: Any) -> str:
+def markdown_cell(value: Any) -> str:
     return re.sub(r"\s+", " ", str(value)).replace("|", "\\|")
 
 
-def _table(headers: list[str], rows: list[list[Any]]) -> list[str]:
+def markdown_table(headers: list[str], rows: list[list[Any]]) -> list[str]:
     if not rows:
         return ["Aucun.", ""]
     return [
         f"| {' | '.join(headers)} |", f"|{'---|' * len(headers)}",
-        *(f"| {' | '.join(_cell(c) for c in row)} |" for row in rows), "",
+        *(f"| {' | '.join(markdown_cell(c) for c in row)} |" for row in rows), "",
     ]
 
 
@@ -123,10 +123,10 @@ def migration_report(project: dict[str, Any], analysis: dict[str, Any], translat
     dependencies = translation["dependencies"]
     labels = {"replaced": "Remplacée", "partial": "Partielle, intervention requise", "unresolved": "Non résolue, intervention requise", "unused": "Déclarée, non importée"}
     lines = [
-        f"# Rapport de migration : {_cell(project['name'])}", "",
+        f"# Rapport de migration : {markdown_cell(project['name'])}", "",
         f"**{NOT_PROVEN}**", "",
         "## Synthèse", "",
-        *_table(["Élément", "Valeur"], [
+        *markdown_table(["Élément", "Valeur"], [
             ["Sens", f"{translation['source_language']} → {translation['target_language']}"],
             ["Origine", f"{project['origin']['type']} : {project['origin']['location']}"],
             ["Résultat", {"completed": "Complet", "partial": "Partiel", "blocked": "Bloqué"}[translation["status"]]],
@@ -143,16 +143,16 @@ def migration_report(project: dict[str, Any], analysis: dict[str, Any], translat
             ["Source d'origine", integrity["note"]],
         ]),
         "## Fichiers", "",
-        *_table(["Source", "Cible", "État"], [
+        *markdown_table(["Source", "Cible", "État"], [
             [f["path"], f["target_path"] or "—", STATUS_LABELS.get(f["status"], f["status"])] for f in translation["files"]
         ]),
         "## Diagnostics", "",
-        *_table(["Fichier", "Ligne", "Gravité", "Code", "Message"], [
+        *markdown_table(["Fichier", "Ligne", "Gravité", "Code", "Message"], [
             [f["path"], (d.get("location") or {}).get("start", {}).get("line", "—"), d["severity"], d["code"], d["message"]]
             for f in translation["files"] for d in f["diagnostics"] if d["severity"] != "info"
         ] + [["(projet)", "—", d["severity"], d["code"], d["message"]] for d in translation["diagnostics"]]),
         "## Dépendances externes", "",
-        *_table(["Dépendance", "Membres utilisés", "État", "Remplacement", "Piste non vérifiée"], [
+        *markdown_table(["Dépendance", "Membres utilisés", "État", "Remplacement", "Piste non vérifiée"], [
             [d["specifier"], ", ".join(d["members_used"]) or "—", labels[d["status"]],
              ", ".join(f"{k} → {v}" for k, v in d["replacements"].items()) or "—", d["candidate"] or "—"]
             for d in dependencies
@@ -160,7 +160,7 @@ def migration_report(project: dict[str, Any], analysis: dict[str, Any], translat
         "## Cycles d'imports", "",
         *([f"- {' ↔ '.join(c)}" for c in translation["cycles"]] or ["Aucun."]), "",
         "## Lancement", "",
-        *_table(["Origine", "Commande source", "Commande cible"], [
+        *markdown_table(["Origine", "Commande source", "Commande cible"], [
             [s["origin"], s["source_command"], s["target_command"] or f"À faire : {s['note']}"] for s in translation["launch_scripts"]
         ]),
         "## Limitations connues", "", *(f"- {item}" for item in LIMITATIONS), "",
@@ -201,7 +201,8 @@ def check_destination(raw: str, allowed_roots: list[Path], project: dict[str, An
 
 
 def export_project(
-    workspace: Workspace, project: dict[str, Any], analysis: dict[str, Any], translation: dict[str, Any], destination: Path | None
+    workspace: Workspace, project: dict[str, Any], analysis: dict[str, Any], translation: dict[str, Any], destination: Path | None,
+    extra_reports: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Write a brand new folder, never merging into an existing one."""
     if translation["status"] == "blocked":
@@ -229,6 +230,8 @@ def export_project(
             "graph": analysis["graph"],
         }
         (reports / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        for file_name, text in (extra_reports or {}).items():
+            (reports / file_name).write_text(text, encoding="utf-8")
         if destination.exists():
             raise ProjectError("La destination existe déjà.", code="DESTINATION_EXISTS")
         staging.chmod(0o755)

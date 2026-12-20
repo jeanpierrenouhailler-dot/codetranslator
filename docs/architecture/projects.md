@@ -46,7 +46,7 @@ python3 run_tests.py
 
 - Classes, dictionnaires, décorateurs, fonctions asynchrones, compréhensions et TSX sont bloqués.
 - La validation vers TypeScript couvre la syntaxe, les imports et les types ; vers Python, la syntaxe et les imports.
-- L'équivalence fonctionnelle n'est jamais affirmée : rien n'est exécuté.
+- L'équivalence fonctionnelle n'est jamais affirmée, même après une validation en sandbox sans différence.
 - L'annulation prend effet entre deux fichiers, donc après l'analyse.
 
 ## Configuration

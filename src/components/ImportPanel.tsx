@@ -151,7 +151,7 @@ export function ImportPanel({ onImported }: { onImported: (id: string) => void }
       {origin === 'github' && (
         <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
           <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />
-          <span>J’autorise le téléchargement de ce dépôt depuis github.com (50 Mo maximum). Son code n’est jamais exécuté.</span>
+          <span>J’autorise le téléchargement de ce dépôt depuis github.com (50 Mo maximum). L’import n’exécute pas son code.</span>
         </label>
       )}
       {error && <NoticeBanner tone="unavailable" title="Import refusé">{error}</NoticeBanner>}
