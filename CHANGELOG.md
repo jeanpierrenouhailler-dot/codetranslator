@@ -15,6 +15,10 @@
 - Le moteur Python ne reçoit plus les variables d'environnement du serveur dont le nom évoque un secret.
 - `DependencyPolicy` : seule `DENY_ALL` est acceptée.
 
+### Corrigé
+
+- Index de liste : vers TypeScript, `values[i]` garde le comportement de Python (index négatif depuis la fin, exception hors des limites) grâce à des fonctions d'accès générées, et `values[-1]` n'est plus bloqué. Vers Python, une lecture hors des limites rend `None` et une écriture hors des limites lève `IndexError`, avec l'avertissement `INDEX_OUT_OF_RANGE`.
+
 ## 0.3.0 — 2026-12-19 (Phase 2 : Projets multi-fichiers)
 
 ### Ajouté

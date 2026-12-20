@@ -200,10 +200,8 @@ class TestTranslation(ProjectCase):
 
     def test_silent_mistranslations_stay_fixed(self) -> None:
         _, files = self.migrate({
-            "neg.py": "def f(a: list[int]) -> int:\n    return a[-1]\n",
             "empty.py": "def f(a: list[int]) -> bool:\n    if a:\n        return True\n    return False\n",
         }, "typescript")
-        self.assertIn("NEGATIVE_INDEX", self.codes(files["neg.py"]))
         self.assertIn("TRUTHINESS_MISMATCH", self.codes(files["empty.py"]))
 
     def test_cancel_keeps_finished_files_and_resume_reuses_them(self) -> None:

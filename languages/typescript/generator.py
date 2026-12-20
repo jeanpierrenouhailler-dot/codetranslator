@@ -26,6 +26,37 @@ _PY_TO_TS_OP = {
 ENTRY_FUNCTION_NAME = "__runMain"
 
 
+# Accessors reproducing Python indexing. Each one is emitted only in the modules that use it.
+_HELPERS = {
+    "__pyIndex": """\
+/** Index Python : négatif depuis la fin, exception hors des limites. */
+function __pyIndex(length: number, index: number, message: string = "list index out of range"): number {
+  const position = index < 0 ? index + length : index;
+  if (!Number.isInteger(position)) {
+    throw new TypeError("list indices must be integers or slices, not float");
+  }
+  if (position < 0 || position >= length) {
+    throw new RangeError(message);
+  }
+  return position;
+}""",
+    "__pyItem": """\
+/** Lecture Python values[index] ; une chaîne est indexée par caractère, pas par unité UTF-16. */
+function __pyItem<T>(values: ArrayLike<T>, index: number): T {
+  if (typeof values === "string") {
+    const characters: ArrayLike<T> = Array.from<T>(values);
+    return characters[__pyIndex(characters.length, index, "string index out of range")];
+  }
+  return values[__pyIndex(values.length, index)];
+}""",
+    "__pyStoreItem": """\
+/** Écriture Python values[index] = value ; la valeur est évaluée en premier, comme en Python. */
+function __pyStoreItem<T>(value: T, values: T[], index: number): void {
+  values[__pyIndex(values.length, index, "list assignment index out of range")] = value;
+}""",
+}
+
+
 def emit_ts_import(imp: IRImport) -> str:
     """Emit a resolved internal import as a TypeScript statement."""
     if imp.import_kind == "namespace":
@@ -45,10 +76,14 @@ class TypeScriptGenerator:
         self.diagnostics: list[Diagnostic] = []
         # Names visible in the enclosing blocks; None disables Python scoping rules.
         self._declared: set[str] | None = None
+        self._python_indexing = False
+        self._helpers: set[str] = set()
 
     def generate(self, module: IRModule) -> tuple[str, list[Diagnostic]]:
         self.diagnostics = []
         python_source = module.provenance.source_language == "python"
+        self._python_indexing = python_source
+        self._helpers = set()
         lines: list[str] = []
 
         for comment in module.comments:
@@ -122,7 +157,16 @@ class TypeScriptGenerator:
                 )
             )
 
+        # Function declarations are hoisted: at the end they stay out of the reader's way.
+        for name, code in _HELPERS.items():
+            if name in self._helpers:
+                lines.extend(["", *code.splitlines()])
+
         return ("\n".join(lines).rstrip() + "\n") if lines else "", self.diagnostics
+
+    def _helper(self, name: str) -> str:
+        self._helpers |= {name, "__pyIndex"}
+        return name
 
     def _emit_type(self, ir_type: IRType | None) -> str:
         if ir_type is None:
@@ -229,6 +273,13 @@ class TypeScriptGenerator:
                     "sa portée TypeScript ne peut pas être établie. Initialisez-la au début de la fonction.",
                     stmt,
                 )
+            if self._python_indexing and stmt.target.kind == "index" and len(stmt.target.operands) == 2:
+                values, index = stmt.target.operands
+                value = self._emit_expr(stmt.expression)
+                if op == "=":
+                    return [f"{pad}{self._helper('__pyStoreItem')}({value}, {self._emit_expr(values)}, {self._emit_expr(index)});"]
+                target = self._emit_operand(values)
+                return [f"{pad}{target}[{self._helper('__pyIndex')}({target}.length, {self._emit_expr(index)})] {op} {value};"]
             return [f"{pad}{self._emit_expr(stmt.target)} {op} {self._emit_expr(stmt.expression)};"]
 
         if stmt.kind == "expression" and stmt.expression is not None:
@@ -348,6 +399,8 @@ class TypeScriptGenerator:
             return "[" + ", ".join(self._emit_expr(op) for op in expr.operands) + "]"
 
         if expr.kind == "index" and len(expr.operands) == 2:
+            if self._python_indexing:
+                return f"{self._helper('__pyItem')}({self._emit_expr(expr.operands[0])}, {self._emit_expr(expr.operands[1])})"
             return f"{self._emit_operand(expr.operands[0])}[{self._emit_expr(expr.operands[1])}]"
 
         if expr.kind == "member" and len(expr.operands) == 1:

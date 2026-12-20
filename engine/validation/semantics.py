@@ -29,6 +29,12 @@ _PY_CALL_TO_TS = {
     "print": "console", "str": "String", "int": "Math", "float": "Number", "abs": "Math",
     "min": "Math", "max": "Math", "round": "Math", "sqrt": "Math", "floor": "Math", "ceil": "Math",
 }
+# Index accessors added to the generated code, and the target globals they rely on.
+_INDEX_HELPERS = {
+    "typescript": {"read": ("__pyItem", "__pyIndex"), "write": ("__pyStoreItem", "__pyIndex"), "update": ("__pyIndex",)},
+    "python": {"read": ("_ts_item",), "write": ("_ts_store_item", "_ts_index"), "update": ("_ts_index",)},
+}
+_INDEX_HELPER_GLOBALS = {"typescript": {"Array", "Number", "RangeError", "TypeError"}, "python": {"IndexError", "int", "len"}}
 _PRIMITIVES = {"int": "number", "float": "number", "number": "number", "string": "string", "bool": "bool"}
 
 
@@ -102,6 +108,7 @@ class _Checker:
         self.diags: list[Diagnostic] = []
         self._once: set[str] = set()
         self.used_target_names: set[str] = set()
+        self.used_helper_globals: set[str] = set()
         self.bound: set[str] = set()
         self.math_aliases: set[str] = set()
         self.namespaces: set[str] = set()
@@ -166,7 +173,7 @@ class _Checker:
             self._function(fn)
         self.block(self.module.statements, dict(self.module_env), in_function=False)
         self.block(self.module.entry_statements, dict(self.module_env), in_function=True)
-        for name in sorted(self.used_target_names & self.bound):
+        for name in sorted(self.used_target_names & self.bound | self.used_helper_globals & set(self.module_env)):
             self.error(
                 "NAME_COLLISION",
                 f"Le nom '{name}' est défini dans ce module alors que le code {self.target} généré en a besoin "
@@ -269,7 +276,9 @@ class _Checker:
         elif stmt.kind == "assignment" and stmt.target and stmt.expression:
             value = self.expr(stmt.expression, env)
             target = stmt.target
-            if target.kind != "identifier":
+            if target.kind == "index" and len(target.operands) == 2:
+                self._index(target, env, "write" if stmt.operator == "=" else "update")
+            elif target.kind != "identifier":
                 self.expr(target, env)
             elif self.source == "typescript" and in_function and target.raw not in own and target.raw in self.module_env:
                 self.error(
@@ -419,18 +428,7 @@ class _Checker:
             return f"array:{(next(iter(types)) or '') if len(types) == 1 else ''}"
 
         if kind == "index" and len(expr.operands) == 2:
-            base, index = expr.operands
-            base_type = self.expr(base, env) or ""
-            self.expr(index, env)
-            if index.kind == "unary" and index.operator == "-":
-                self.error(
-                    "NEGATIVE_INDEX",
-                    "Un index négatif compte depuis la fin en Python mais vaut undefined en TypeScript.",
-                    expr,
-                )
-            if base_type.startswith("array:"):
-                return base_type.partition(":")[2] or None
-            return "string" if base_type == "string" else None
+            return self._index(expr, env, "read")
 
         if kind == "member" and len(expr.operands) == 1:
             return self._member(expr, env, called=False)
@@ -448,6 +446,59 @@ class _Checker:
         if kind == "call" and expr.operands:
             return self._call(expr, env, statement)
         return None
+
+    def _index(self, expr: IRExpression, env: dict[str, str | None], access: str) -> str | None:
+        """Check `values[i]`; the generators emit an accessor that reproduces the source semantics.
+
+        Python -> TypeScript is exact. In the other direction a read outside the bounds gives
+        None for undefined, and a write outside the bounds (which grows a JavaScript array)
+        raises: both remain visible differences, hence the warnings.
+        """
+        base, index = expr.operands
+        base_type = self.expr(base, env) or ""
+        index_type = self.expr(index, env)
+        self.used_target_names.update(_INDEX_HELPERS[self.target][access])
+        self.used_helper_globals |= _INDEX_HELPER_GLOBALS[self.target]
+        if index_type == "string":
+            self.error("UNSUPPORTED_CONSTRUCT", "L'accès par clé textuelle n'a pas d'équivalence établie : seuls les index numériques sont traduits.", expr)
+        if access == "update" and has_call(base):
+            self.error(
+                "UNSUPPORTED_CONSTRUCT",
+                "Affectation composée sur un élément dont la liste vient d'un appel : le code généré évaluerait cet appel deux fois.",
+                expr,
+                hint="Rangez d'abord la liste dans une variable.",
+            )
+        if self.source == "typescript":
+            if index.kind == "unary" and index.operator == "-":
+                self.error(
+                    "NEGATIVE_INDEX",
+                    "Un index négatif compte depuis la fin en Python mais vaut undefined en TypeScript.",
+                    expr,
+                )
+            elif access == "read":
+                self.warn(
+                    "INDEX_OUT_OF_RANGE",
+                    "Lire hors des limites donne undefined en TypeScript ; le code Python rend None. La suite peut différer : "
+                    "None s'affiche autrement, est égal à null, et lève TypeError dans un calcul ou une concaténation.",
+                    expr,
+                    hint="Vérifiez l'index avant la lecture.",
+                )
+            else:
+                self.warn(
+                    "INDEX_OUT_OF_RANGE",
+                    "Écrire hors des limites agrandit ou altère un tableau TypeScript ; le code Python lève IndexError.",
+                    expr,
+                    hint="Utilisez push() pour ajouter un élément.",
+                )
+            if base_type == "string":
+                self.warn(
+                    "STRING_INDEX_UNITS",
+                    "TypeScript indexe les chaînes par unité UTF-16, Python par caractère : le résultat diffère après un emoji, par exemple.",
+                    expr,
+                )
+        if base_type.startswith("array:"):
+            return base_type.partition(":")[2] or None
+        return "string" if base_type == "string" else None
 
     def _binary(self, expr: IRExpression, env: dict[str, str | None]) -> str | None:
         op, (left, right) = expr.operator or "", expr.operands

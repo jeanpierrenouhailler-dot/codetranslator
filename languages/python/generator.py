@@ -24,6 +24,28 @@ _TS_TO_PY_OP = {
 }
 
 
+# Accessors reproducing TypeScript indexing. Each one is emitted only in the modules that use it.
+_HELPERS = {
+    "_ts_item": '''\
+def _ts_item(values, index):
+    """Lecture TypeScript values[index] : None (pour undefined) hors des limites, jamais depuis la fin."""
+    size = len(values)
+    if index is not None and 0 <= index < size and index == int(index):
+        return values[int(index)]
+    return None''',
+    "_ts_index": '''\
+def _ts_index(values, index):
+    """Index d'un élément existant ; écrire ailleurs agrandirait le tableau en TypeScript, donc c'est refusé ici."""
+    if 0 <= index < len(values) and index == int(index):
+        return int(index)
+    raise IndexError("écriture hors des limites : sans équivalent Python établi")''',
+    "_ts_store_item": '''\
+def _ts_store_item(values, index, value):
+    """Écriture TypeScript values[index] = value ; la valeur est évaluée en dernier, comme en TypeScript."""
+    values[_ts_index(values, index)] = value''',
+}
+
+
 def emit_python_import(imp: IRImport) -> str:
     """Emit a resolved internal import as an absolute Python import."""
     spec = imp.target_specifier or ""
@@ -45,10 +67,14 @@ class PythonGenerator:
     def __init__(self) -> None:
         self.diagnostics: list[Diagnostic] = []
         self._needs_math = False
+        self._typescript_indexing = False
+        self._helpers: set[str] = set()
 
     def generate(self, module: IRModule) -> tuple[str, list[Diagnostic]]:
         self.diagnostics = []
         self._needs_math = False
+        self._typescript_indexing = module.provenance.source_language == "typescript"
+        self._helpers = set()
         body_lines: list[str] = []
 
         # Emit preserved non-trivial top-level comments
@@ -82,6 +108,7 @@ class PythonGenerator:
         if any(not imp.deferred for imp in resolved):
             body_lines.append("")
 
+        helpers_at = len(body_lines)  # helpers go before any code that may run at load time
         for const in module.constants:
             t_ann = f": {self._emit_type(const.type_ref)}" if const.type_ref else ""
             body_lines.append(f"{const.name}{t_ann} = {self._emit_expr(const.value)}")
@@ -117,6 +144,12 @@ class PythonGenerator:
             for stmt in module.entry_statements:
                 body_lines.extend(self._emit_stmt(stmt, indent=1))
 
+        helper_lines: list[str] = []
+        for name, code in _HELPERS.items():
+            if name in self._helpers:
+                helper_lines.extend([*code.splitlines(), "", ""])
+        body_lines[helpers_at:helpers_at] = helper_lines
+
         header_lines: list[str] = []
         if self._needs_math:
             header_lines.append("import math")
@@ -124,6 +157,10 @@ class PythonGenerator:
 
         full_lines = header_lines + body_lines
         return ("\n".join(full_lines).rstrip() + "\n") if full_lines else "", self.diagnostics
+
+    def _helper(self, name: str) -> str:
+        self._helpers |= {name, "_ts_index"} if name == "_ts_store_item" else {name}
+        return name
 
     def _emit_type(self, ir_type: IRType | None) -> str:
         if ir_type is None:
@@ -193,6 +230,13 @@ class PythonGenerator:
 
         if stmt.kind == "assignment" and stmt.target is not None and stmt.expression is not None:
             op = stmt.operator or "="
+            if self._typescript_indexing and stmt.target.kind == "index" and len(stmt.target.operands) == 2:
+                values, index = stmt.target.operands
+                value = self._emit_expr(stmt.expression)
+                if op == "=":
+                    return [f"{pad}{self._helper('_ts_store_item')}({self._emit_expr(values)}, {self._emit_expr(index)}, {value})"]
+                target = self._emit_operand(values)
+                return [f"{pad}{target}[{self._helper('_ts_index')}({target}, {self._emit_expr(index)})] {op} {value}"]
             return [f"{pad}{self._emit_expr(stmt.target)} {op} {self._emit_expr(stmt.expression)}"]
 
         if stmt.kind == "expression" and stmt.expression is not None:
@@ -383,6 +427,8 @@ class PythonGenerator:
             return "[" + ", ".join(self._emit_expr(op) for op in expr.operands) + "]"
 
         if expr.kind == "index" and len(expr.operands) == 2:
+            if self._typescript_indexing:
+                return f"{self._helper('_ts_item')}({self._emit_expr(expr.operands[0])}, {self._emit_expr(expr.operands[1])})"
             return f"{self._emit_operand(expr.operands[0])}[{self._emit_expr(expr.operands[1])}]"
 
         if expr.kind == "member" and len(expr.operands) == 1:
