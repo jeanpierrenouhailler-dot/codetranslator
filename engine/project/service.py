@@ -17,6 +17,7 @@ from languages.registry import create_default_registry
 from sandbox import SandboxRunner, evaluate_backends, all_policies, select_runner
 
 from .compare import compare_project, file_diff
+from .elements import Supplement
 from .exporter import check_destination, export_project, migration_report, source_integrity, zip_export
 from .importer import ImportOptions, check_local_path, check_ref, download_github, import_folder, import_git, import_zip
 from .model import ProjectModel, build_model
@@ -82,7 +83,7 @@ class ProjectService:
                 "options": {"excluded_dirs": list(options.excluded_dirs), "max_file_bytes": options.max_file_bytes},
                 **result.to_dict(),
             }
-            model = self._build(source, project)
+            model = self.build(source, project)
             project["source_language"], project["target_language"] = model.source_language, model.target_language
             analysis = analysis_report(model)
             Workspace._write_json(staging / "project.json", project)
@@ -94,16 +95,25 @@ class ProjectService:
             raise
         return {"project": project, "analysis": analysis}
 
-    def _build(self, source: Path, project: dict[str, Any]) -> ProjectModel:
+    def build(self, source: Path, project: dict[str, Any], supplements: dict[str, Supplement] | None = None) -> ProjectModel:
         records = [dict(f) for f in project["files"]]
-        model = build_model(self.engine, source, records, project["target_language"])
+        model = build_model(self.engine, source, records, project["target_language"], supplements)
         if not model.modules:
             raise ProjectError(
                 f"Aucun fichier {model.source_language} à traduire vers {model.target_language}.", code="NO_SOURCE_FILES"
             )
         return model
 
-    def _open(self, project_id: str) -> tuple[Workspace, dict[str, Any]]:
+    @staticmethod
+    def supplements(workspace: Workspace, project: dict[str, Any]) -> dict[str, Supplement]:
+        """Accepted supplements, for the current translation direction only."""
+        stored = (workspace.read("supplements") or {}).get("items", {})
+        return {
+            path: Supplement(tuple(s["elements"]), s["code"], s["label"], s["details"])
+            for path, s in stored.items() if s["target_language"] == project["target_language"]
+        }
+
+    def open(self, project_id: str) -> tuple[Workspace, dict[str, Any]]:
         workspace = Workspace(self.root, project_id).require()
         project = workspace.read("project")
         assert project is not None
@@ -112,10 +122,10 @@ class ProjectService:
     # -- analysis and translation ---------------------------------------------------
     def analyze(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Analyze the snapshot again, optionally for another target language."""
-        workspace, project = self._open(project_id)
+        workspace, project = self.open(project_id)
         if payload.get("target_language"):
             project["target_language"] = payload["target_language"]
-        model = self._build(workspace.source, project)
+        model = self.build(workspace.source, project, self.supplements(workspace, project))
         changed = project["source_language"] != model.source_language
         project["source_language"], project["target_language"] = model.source_language, model.target_language
         analysis = analysis_report(model)
@@ -128,7 +138,7 @@ class ProjectService:
         return {"project": project, "analysis": analysis}
 
     def translate(self, project_id: str, payload: dict[str, Any], on_progress: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
-        workspace, project = self._open(project_id)
+        workspace, project = self.open(project_id)
         started = _now()
 
         def report(state: str, **values: Any) -> None:
@@ -146,7 +156,7 @@ class ProjectService:
         # flag is cleared at the end of a run, never at the beginning.
         report("running", stage="analysis", done=0, total=0, current=None)
         try:
-            model = self._build(workspace.source, project)
+            model = self.build(workspace.source, project, self.supplements(workspace, project))
             translation = translate_project(
                 model, workspace, name=project["name"], resume=payload.get("resume") is True,
                 should_cancel=workspace.cancel_requested, on_progress=progress,
@@ -167,12 +177,12 @@ class ProjectService:
         return {"state": "finished", "status": translation["status"], "counts": translation["counts"]}
 
     def cancel(self, project_id: str, _payload: dict[str, Any]) -> dict[str, Any]:
-        workspace, _ = self._open(project_id)
+        workspace, _ = self.open(project_id)
         workspace.request_cancel()
         return {"state": "cancelling"}
 
     def _translated(self, project_id: str) -> tuple[Workspace, dict[str, Any], dict[str, Any], dict[str, Any]]:
-        workspace, project = self._open(project_id)
+        workspace, project = self.open(project_id)
         analysis, translation = workspace.read("analysis"), workspace.read("translation")
         if analysis is None or translation is None:
             raise ProjectError("Ce projet n'a pas encore été traduit.", code="NOT_TRANSLATED")
@@ -199,7 +209,7 @@ class ProjectService:
 
         progress("Préparation")
         try:
-            model = self._build(workspace.source, project)
+            model = self.build(workspace.source, project, self.supplements(workspace, project))
             report = validate_translation(
                 model, translation, workspace.source, workspace.target, name=project["name"], runner=runner or select_runner(),
                 user_cases=payload.get("cases"), should_cancel=workspace.cancel_requested, on_progress=progress,
@@ -218,7 +228,7 @@ class ProjectService:
         return {"state": "finished", "verdict": report["verdict"], "message": report["message"]}
 
     def validation(self, project_id: str, _payload: dict[str, Any]) -> dict[str, Any]:
-        workspace, _ = self._open(project_id)
+        workspace, _ = self.open(project_id)
         report = workspace.read("validation")
         markdown = None
         if report:
@@ -229,7 +239,7 @@ class ProjectService:
 
     # -- reading ---------------------------------------------------------------------
     def overview(self, project_id: str, _payload: dict[str, Any]) -> dict[str, Any]:
-        workspace, project = self._open(project_id)
+        workspace, project = self.open(project_id)
         translation = workspace.read("translation")
         if translation:
             translation.pop("ir_project", None)

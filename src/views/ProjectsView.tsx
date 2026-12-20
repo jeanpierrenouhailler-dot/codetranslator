@@ -6,7 +6,7 @@ import { deleteProject, fetchProjects } from '../lib/api';
 import type { ProjectRecord } from '../types/api';
 import { ProjectWorkspace } from './ProjectWorkspace';
 
-export function ProjectsView() {
+export function ProjectsView({ onSettings }: { onSettings: () => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,7 +40,7 @@ export function ProjectsView() {
   };
 
   if (openId !== null) {
-    return <ProjectWorkspace key={openId} id={openId} onClose={() => setOpenId(null)} />;
+    return <ProjectWorkspace key={openId} id={openId} onClose={() => setOpenId(null)} onSettings={onSettings} />;
   }
 
   return (

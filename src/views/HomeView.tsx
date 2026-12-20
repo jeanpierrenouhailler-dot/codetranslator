@@ -22,7 +22,7 @@ const PRINCIPLES = [
     icon: Cpu,
     title: 'IA hybride facultative',
     description:
-      'Le moteur central fonctionne sans IA. Aucun appel vers un fournisseur distant n’est effectué sans confirmation explicite.',
+      'Le moteur traduit sans IA. Un modèle local peut proposer du code pour ce que le moteur bloque ; chaque proposition est contrôlée, puis vous décidez.',
   },
   {
     icon: Shield,
@@ -37,7 +37,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     <div className="mx-auto max-w-5xl space-y-10">
       <section className="space-y-5 pt-2">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Phase 3 · Projets Python ↔ TypeScript (sous-ensemble déterministe) · Licence MIT
+          Phase 4 · Projets Python ↔ TypeScript (sous-ensemble déterministe) · Licence MIT
         </p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
           CodeTranslator traduit désormais un sous-ensemble réel entre Python et TypeScript.
@@ -92,7 +92,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
 
       <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
         <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-          Périmètre réel de la Phase 3
+          Périmètre réel de la Phase 4
         </h2>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -123,6 +123,13 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 <td className="py-2.5 pr-4 text-emerald-700 dark:text-emerald-400">Opérationnel</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
                   Évolution rétrocompatible avec migration automatique depuis v0.1.0 et v0.2.0.
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">Assistance IA</td>
+                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Expérimentale, facultative</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Projets seulement, avec Ollama. Désactivée par défaut ; aucun code proposé n’est intégré sans votre accord.
                 </td>
               </tr>
               <tr>

@@ -51,6 +51,19 @@ const ALLOWED_ENGINE_ACTIONS = new Set([
   'project_validation',
   'project_snippet',
 ]);
+// The assistance has its own entry point: the engine never loads it (see ADR-002).
+const ALLOWED_AI_ACTIONS = new Set([
+  'ai_status',
+  'ai_overview',
+  'ai_prepare',
+  'ai_run',
+  'ai_accept',
+  'ai_refuse',
+  'ai_rollback',
+  'ai_clear',
+  'ai_record',
+]);
+const AI_KEY_NAME = 'CODETRANSLATOR_AI_API_KEY';
 
 interface EngineCallResult {
   http_status: number;
@@ -62,18 +75,21 @@ function callPythonEngine(
   payload: Record<string, unknown> = {},
   limits: { timeoutMs?: number; maxChars?: number; signal?: AbortSignal } = {}
 ): Promise<EngineCallResult> {
-  if (!ALLOWED_ENGINE_ACTIONS.has(action)) {
+  const ai = ALLOWED_AI_ACTIONS.has(action);
+  if (!ai && !ALLOWED_ENGINE_ACTIONS.has(action)) {
     return Promise.resolve({ http_status: 400, body: { error: `Action interdite : ${action}` } });
   }
 
   return new Promise((resolve, reject) => {
-    const child = spawn('python3', ['-m', 'engine.cli', action], {
+    const child = spawn('python3', ['-m', ai ? 'ai.cli' : 'engine.cli', action], {
       cwd: __dirname,
       stdio: ['pipe', 'pipe', 'pipe'],
       shell: false,
       // The engine and the tools it starts never need the keys of this server.
       env: Object.fromEntries(
-        Object.entries(process.env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSW|CREDENTIAL/i.test(name))
+        Object.entries(process.env).filter(
+          ([name]) => (ai && name === AI_KEY_NAME) || !/KEY|TOKEN|SECRET|PASSW|CREDENTIAL/i.test(name)
+        )
       ),
     });
     // SIGTERM lets the engine remove its temporary files; the sandbox dies with it in any case.
@@ -225,6 +241,10 @@ function runMigrations(): void {
     theme: 'system',
     ai_enabled: false,
     ai_provider: 'disabled',
+    ai_model: '',
+    ai_endpoint: '',
+    ai_history: true,
+    ai_timeout_seconds: 300,
     allow_remote_ai: false,
     locale: 'fr',
   };
@@ -293,7 +313,16 @@ const previewTranslationSchema = z.object({
 const settingsUpdateSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']).optional(),
   ai_enabled: z.boolean().optional(),
-  ai_provider: z.enum(['disabled', 'local-stub', 'remote-opt-in']).optional(),
+  ai_provider: z.enum(['disabled', 'ollama', 'compatible']).optional(),
+  ai_model: z.string().trim().max(200).optional(),
+  ai_endpoint: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((value) => value === '' || /^https?:\/\/[^\s@]+$/i.test(value), 'adresse http(s) sans identifiant attendue')
+    .optional(),
+  ai_history: z.boolean().optional(),
+  ai_timeout_seconds: z.number().int().min(10).max(3600).optional(),
   allow_remote_ai: z.boolean().optional(),
   locale: z.enum(['fr', 'en']).optional(),
 });
@@ -304,6 +333,8 @@ function readSettings(): Record<string, unknown> {
   for (const row of rows) {
     result[String(row.key)] = JSON.parse(String(row.value_json));
   }
+  // Placeholder providers of earlier versions never worked: they mean "disabled".
+  if (!['ollama', 'compatible'].includes(String(result.ai_provider))) result.ai_provider = 'disabled';
   return result;
 }
 
@@ -336,7 +367,7 @@ api.get('/health', async (_req: Request, res: Response, next: NextFunction) => {
       fastapi_reference: 'backend/api/app.py',
       engine_version: String(caps.engine_version ?? 'unknown'),
       ir_schema_version: String(caps.ir_schema_version ?? 'unknown'),
-      phase: '3',
+      phase: '4',
       persistence: {
         engine: 'sqlite',
         ready: true,
@@ -346,7 +377,7 @@ api.get('/health', async (_req: Request, res: Response, next: NextFunction) => {
       ai_enabled: Boolean(settings.ai_enabled),
       ai_provider: String(settings.ai_provider ?? 'disabled'),
       sandbox_isolation_available: caps.supports_sandbox_execution === true,
-      network_calls_allowed: false,
+      network_calls_allowed: settings.ai_enabled === true && settings.allow_remote_ai === true,
     });
   } catch (err) {
     next(err);
@@ -711,6 +742,14 @@ api.post('/projects/:id/analyze', async (req: Request, res: Response, next: Next
   }
 });
 
+/** True when the translation contains code proposed by an AI and accepted by the user. */
+function usesAiCode(id: string): boolean {
+  const file = path.join(WORKSPACE_ROOT, id, 'translation.json');
+  if (!fs.existsSync(file)) return false;
+  const { files } = JSON.parse(fs.readFileSync(file, 'utf-8')) as { files: Array<{ supplement?: { origin?: string } }> };
+  return files.some((item) => item.supplement?.origin === 'ai');
+}
+
 function recordProjectJob(id: string, status: string, message: string | null): void {
   const project = db.prepare('SELECT source_language, target_language FROM projects WHERE id = ?').get(id);
   if (!project) return;
@@ -718,8 +757,8 @@ function recordProjectJob(id: string, status: string, message: string | null): v
   db.prepare(`
     INSERT INTO translation_jobs (
       id, project_id, source_language, target_language, file_path, status, ai_enabled, error_message, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
-  `).run(crypto.randomUUID(), id, String(project.source_language), String(project.target_language), '(projet)', status, message, now, now);
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(crypto.randomUUID(), id, String(project.source_language), String(project.target_language), '(projet)', status, usesAiCode(id) ? 1 : 0, message, now, now);
 }
 
 api.post('/projects/:id/translate', (req: Request, res: Response) => {
@@ -852,6 +891,116 @@ api.get('/projects/:id/validation-progress', (req: Request, res: Response) => {
   const file = path.join(WORKSPACE_ROOT, id, 'validation_progress.json');
   const progress = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : null;
   res.json({ progress, running: runningTranslations.has(id), error: validationErrors.get(id) ?? null });
+});
+
+// ---------------------------------------------------------------------------
+// Optional assistance (Phase 4). All rules live in `ai/` (Python).
+// ---------------------------------------------------------------------------
+const AI_LIMITS = { timeoutMs: 2 * 60 * 60_000, maxChars: 64 * 1024 * 1024 };
+const aiErrors = new Map<string, string>();
+
+function refuseAi(res: Response): void {
+  res.status(403).json({
+    error: 'L’assistance IA est réservée à l’ordinateur qui exécute CodeTranslator.',
+    code: 'LOCAL_ONLY',
+  });
+}
+
+function callAi(action: string, id: string | null, payload: Record<string, unknown> = {}): Promise<EngineCallResult> {
+  return callPythonEngine(
+    action,
+    { settings: readSettings(), ...payload, project_id: id, workspace_root: WORKSPACE_ROOT, allowed_roots: IMPORT_ROOTS },
+    AI_LIMITS
+  );
+}
+
+/** State of the providers, for the stored settings or for the ones being edited. */
+api.post('/ai/status', async (req: Request, res: Response, next: NextFunction) => {
+  if (!isLocalRequest(req)) {
+    refuseAi(res);
+    return;
+  }
+  const parsed = settingsUpdateSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(422).json({ error: 'Paramètres IA invalides : vérifiez l’adresse du service.' });
+    return;
+  }
+  try {
+    const out = await callAi('ai_status', null, { settings: { ...readSettings(), ...parsed.data } });
+    res.status(out.http_status).json({ ...out.body, key_present: Boolean(process.env[AI_KEY_NAME]) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const aiRequestSchema = z.object({
+  kind: z.enum(['translate', 'fix', 'explain']).optional(),
+  path: z.string().max(1000).optional(),
+  request_id: z.string().regex(/^[0-9a-f]{32}$/).optional(),
+  based_on: z.string().regex(/^[0-9a-f]{32}$/).optional(),
+  confirm_remote: z.string().max(64).optional(),
+  accept_differences: z.boolean().optional(),
+});
+
+const AI_ROUTES = ['overview', 'record', 'prepare', 'run', 'accept', 'refuse', 'rollback', 'clear'] as const;
+api.post('/projects/:id/ai/:action', async (req: Request, res: Response, next: NextFunction) => {
+  const id = String(req.params.id);
+  const action = AI_ROUTES.find((name) => name === req.params.action);
+  if (!isLocalRequest(req)) {
+    refuseAi(res);
+    return;
+  }
+  const parsed = aiRequestSchema.safeParse(req.body ?? {});
+  if (!action || !isImported(id) || !parsed.success) {
+    res.status(parsed.success ? 404 : 422).json({ error: parsed.success ? 'Projet ou action introuvable.' : 'Demande IA invalide.' });
+    return;
+  }
+  const readOnly = action === 'overview' || action === 'record';
+  if (!readOnly && runningTranslations.has(id)) {
+    res.status(409).json({ error: 'Une opération est en cours sur ce projet.', code: 'BUSY' });
+    return;
+  }
+  if (action === 'run') {
+    if (refuseExecution(req, res)) return; // the proposal is then run in the sandbox
+    fs.rmSync(path.join(WORKSPACE_ROOT, id, 'cancel'), { force: true });
+    runningTranslations.add(id);
+    validationRunning = true;
+    aiErrors.delete(id);
+    callAi('ai_run', id, parsed.data)
+      .then((out) => {
+        if (out.http_status !== 200) aiErrors.set(id, String(out.body.error ?? 'Erreur de l’assistance'));
+      })
+      .catch((err: Error) => {
+        console.error('AI request failed:', err.message);
+        aiErrors.set(id, 'La demande à l’IA a été interrompue.');
+      })
+      .finally(() => {
+        runningTranslations.delete(id);
+        validationRunning = false;
+      });
+    res.status(202).json({ id, state: 'running' });
+    return;
+  }
+  if (!readOnly) runningTranslations.add(id);
+  try {
+    const out = await callAi(`ai_${action}`, id, parsed.data);
+    res.status(out.http_status).json(action === 'overview' ? { ...out.body, running: runningTranslations.has(id) } : out.body);
+  } catch (err) {
+    next(err);
+  } finally {
+    if (!readOnly) runningTranslations.delete(id);
+  }
+});
+
+api.get('/projects/:id/ai-progress', (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  if (!isImported(id)) {
+    res.status(404).json({ error: 'Projet introuvable.' });
+    return;
+  }
+  const file = path.join(WORKSPACE_ROOT, id, 'ai_progress.json');
+  const progress = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : null;
+  res.json({ progress, running: runningTranslations.has(id), error: aiErrors.get(id) ?? null });
 });
 
 api.post('/validation/snippet', async (req: Request, res: Response, next: NextFunction) => {
@@ -1015,6 +1164,13 @@ api.put('/settings', (req: Request, res: Response) => {
     return;
   }
 
+  const current = readSettings();
+  const changesAi = Object.entries(parsed.data).some(([key, value]) => key.includes('ai') && value !== undefined && value !== current[key]);
+  if (changesAi && !isLocalRequest(req)) {
+    refuseAi(res);
+    return;
+  }
+
   const upsert = db.prepare(`
     INSERT INTO application_settings (key, value_json, updated_at)
     VALUES (?, ?, ?)
@@ -1085,7 +1241,7 @@ async function start(): Promise<void> {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CodeTranslator Phase 3 gateway listening on http://0.0.0.0:${PORT}`);
+    console.log(`CodeTranslator Phase 4 gateway listening on http://0.0.0.0:${PORT}`);
   });
 }
 

@@ -7,7 +7,7 @@ const SIDES = [
   ['source', 'Source'],
   ['target', 'Cible'],
 ] as const;
-const CHECK: Record<CheckStatus, { label: string; tone: keyof typeof TONE }> = {
+export const CHECK: Record<CheckStatus, { label: string; tone: keyof typeof TONE }> = {
   passed: { label: 'Réussi', tone: 'ok' },
   failed: { label: 'Échec', tone: 'bad' },
   not_run: { label: 'Non exécuté', tone: 'muted' },
@@ -76,7 +76,7 @@ function decode(value: EncodedValue | undefined): string {
   return value.t === 'opaque' ? `(${String(value.v)})` : JSON.stringify(value.v);
 }
 
-function observation(call: CallObservation): string {
+export function observation(call: CallObservation): string {
   if (call.error) return `${call.error.name} : ${call.error.message}`;
   if (call.state !== 'done') return call.state === 'stopped' ? 'Arrêté par une limite' : 'Non exécuté';
   return decode(call.value) + (call.stdout ? ` ; affiche ${JSON.stringify(call.stdout)}` : '');

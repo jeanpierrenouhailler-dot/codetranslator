@@ -83,7 +83,7 @@ export default function App() {
       case 'translate':
         return <TranslateView isDark={isDark} />;
       case 'projects':
-        return <ProjectsView />;
+        return <ProjectsView onSettings={() => handleNavigate('settings')} />;
       case 'history':
         return <HistoryView />;
       case 'settings':
@@ -130,7 +130,7 @@ export default function App() {
         </nav>
 
         <div className="border-t border-slate-200 dark:border-slate-800 px-5 py-3 text-xs text-slate-500 dark:text-slate-400">
-          Phase 3 · Local-first · MIT
+          Phase 4 · Local-first · MIT
         </div>
       </aside>
 

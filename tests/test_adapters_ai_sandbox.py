@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from ai.orchestration import AIOrchestrator
-from ai.providers import AIConfig, AIProviderKind, RemoteAIProvider
+from ai.providers import AIConfig, AIProviderKind, CompatibleProvider
 from engine.analysis import AnalysisRequest
 from engine.core import TranslationEngine
 from engine.diagnostics.errors import AdapterNotFoundError, AIProviderError, SandboxPolicyError
@@ -103,11 +103,11 @@ class TestAdaptersEngineAISandbox(unittest.TestCase):
         remote_orch = AIOrchestrator(
             config=AIConfig(
                 enabled=True,
-                provider_id="remote-opt-in",
+                provider_id="compatible",
                 provider_kind=AIProviderKind.REMOTE,
                 allow_remote_upload=True,
             ),
-            provider=RemoteAIProvider(),
+            provider=CompatibleProvider("https://ai.example.test/v1", "model"),
         )
         with self.assertRaises(AIProviderError):
             remote_orch.request_structured("secret code", user_confirmed_remote=False)

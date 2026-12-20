@@ -136,10 +136,11 @@ def translate_project(
         if should_cancel():
             raise TranslationCancelled
 
+    supplements = repr(sorted(model.supplements.items()))
     fingerprint = "|".join(f"{f['path']}:{f['sha256']}" for f in model.files)
     for done, path in enumerate(order):
         step("translation", done, path)
-        key = hashlib.sha256(f"{ENGINE_VERSION}|{model.target_language}|{path}|{fingerprint}".encode()).hexdigest()
+        key = hashlib.sha256(f"{ENGINE_VERSION}|{model.target_language}|{path}|{fingerprint}|{supplements}".encode()).hexdigest()
         cached = workspace.read_result(key)
         if cached is not None:
             codes[path] = cached["code"]
@@ -210,6 +211,8 @@ def translate_project(
             item["diagnostics"] = [d.to_dict() for d in diagnostics[path]]
             item["imports"] = model.linked[path].rewrites if path in model.linked else []
             item["renamed"] = model.layout.renamed.get(path)
+            if path in model.supplements:
+                item["supplement"] = {"elements": list(model.supplements[path].elements), **model.supplements[path].details}
             if item["status"] in ("translated", "incomplete"):
                 item["target_path"] = targets[path]
                 contents[targets[path]] = modules[targets[path]]

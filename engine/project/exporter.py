@@ -23,6 +23,16 @@ NOT_PROVEN = (
 )
 
 
+_CHECKS = {
+    "format": "format", "references": "noms", "security": "dépendances et appels", "syntax": "syntaxe", "compilation": "compilation",
+    "tests": "tests", "behaviour": "comparaison avec la source",
+}
+
+
+def _checks(names: list[str] | None) -> str:
+    return ", ".join(_CHECKS.get(n, n) for n in names or []) or "aucun"
+
+
 def _sha256(path: Path) -> str:
     with open(path, "rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
@@ -66,7 +76,7 @@ def build_manifest(workspace: Workspace, project: dict[str, Any], translation: d
             "source": item["path"], "source_sha256": item["source_sha256"], "source_encoding": item["encoding"],
             "target": target, "target_sha256": _sha256(workspace.target / target) if target else None,
             "status": item["status"], "imports": item.get("imports", []), "renamed": item.get("renamed"),
-            "diagnostics": sorted({d["code"] for d in item["diagnostics"]}),
+            "diagnostics": sorted({d["code"] for d in item["diagnostics"]}), "supplement": item.get("supplement"),
         })
     return {
         "format": "codetranslator-migration/1",
@@ -87,7 +97,7 @@ def build_manifest(workspace: Workspace, project: dict[str, Any], translation: d
         "validation": translation["validation"],
         "source_integrity": integrity,
         "functional_equivalence": "not_proven",
-        "ai_used": False,
+        "ai_used": any((f.get("supplement") or {}).get("origin") == "ai" for f in translation["files"]),
     }
 
 
@@ -144,7 +154,15 @@ def migration_report(project: dict[str, Any], analysis: dict[str, Any], translat
         ]),
         "## Fichiers", "",
         *markdown_table(["Source", "Cible", "État"], [
-            [f["path"], f["target_path"] or "—", STATUS_LABELS.get(f["status"], f["status"])] for f in translation["files"]
+            [f["path"], f["target_path"] or "—", STATUS_LABELS.get(f["status"], f["status"]) + (", avec du code proposé par une IA" if f.get("supplement") else "")]
+            for f in translation["files"]
+        ]),
+        "## Code proposé par une IA et accepté", "",
+        "Ce code ne vient pas du moteur déterministe. Les contrôles indiqués sont les seuls réussis avant l'acceptation.", "",
+        *markdown_table(["Fichier", "Éléments", "Modèle", "Contrôles réussis", "Contrôles en échec, acceptés ainsi", "Accepté le"], [
+            [f["path"], ", ".join(f["supplement"]["elements"]), f["supplement"].get("model"), _checks(f["supplement"].get("passed")), _checks(f["supplement"].get("failed")),
+             f["supplement"].get("accepted_at")]
+            for f in translation["files"] if f.get("supplement")
         ]),
         "## Diagnostics", "",
         *markdown_table(["Fichier", "Ligne", "Gravité", "Code", "Message"], [

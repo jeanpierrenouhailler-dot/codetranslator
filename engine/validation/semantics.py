@@ -113,7 +113,7 @@ def _line(node: Any) -> int:
 
 
 class _Checker:
-    def __init__(self, module: IRModule, target: str) -> None:
+    def __init__(self, module: IRModule, target: str, provided: frozenset[str] = frozenset()) -> None:
         self.module = module
         self.source = module.provenance.source_language
         self.target = target
@@ -121,10 +121,10 @@ class _Checker:
         self._once: set[str] = set()
         self.used_target_names: set[str] = set()
         self.used_helper_globals: set[str] = set()
-        self.bound: set[str] = set()
+        self.bound: set[str] = set(provided)
         self.math_aliases: set[str] = set()
         self.namespaces: set[str] = set()
-        self.module_env: dict[str, str | None] = {}
+        self.module_env: dict[str, str | None] = dict.fromkeys(provided)
         self.functions = {f.name: f for f in module.functions}
 
         for imp in module.imports:
@@ -658,8 +658,11 @@ class _Checker:
             )
 
 
-def check_module_semantics(module: IRModule, target_language: str) -> list[Diagnostic]:
-    """Run the equivalence rules for the Python <-> TypeScript pair."""
+def check_module_semantics(module: IRModule, target_language: str, provided: frozenset[str] = frozenset()) -> list[Diagnostic]:
+    """Run the equivalence rules for the Python <-> TypeScript pair.
+
+    `provided` names exist in the target module without being in the IR.
+    """
     if {module.provenance.source_language, target_language} != {"python", "typescript"}:
         return []
-    return _Checker(module, target_language).run()
+    return _Checker(module, target_language, provided).run()

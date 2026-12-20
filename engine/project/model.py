@@ -18,6 +18,7 @@ from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
 from engine.ir.project import IRProject, IRSymbol, symbol_id
 
 from .dependencies import ExternalDependency, normalize, package_name, read_declared
+from .elements import Element, Supplement, hide, insert_supplement, split_elements, visible_outline
 from .graph import DependencyGraph, ModuleResolver, build_graph, is_test_file
 from .importer import decode_source
 from .linker import LinkedModule, ProjectIndex, link_project
@@ -49,6 +50,8 @@ class ProjectModel:
     order: list[str] = field(default_factory=list)
     dependencies: list[dict[str, Any]] = field(default_factory=list)
     launch_scripts: list[dict[str, Any]] = field(default_factory=list)
+    supplements: dict[str, Supplement] = field(default_factory=dict)
+    elements: dict[str, list[Element]] = field(default_factory=dict)
     graph: DependencyGraph = field(init=False)
 
     @property
@@ -67,10 +70,20 @@ class ProjectModel:
         diagnostics += [*linked.module.diagnostics, *linked.diagnostics]
         if any(is_blocking(d) for d in diagnostics):
             # Still run the equivalence rules, so one pass reports every problem.
-            _, more = self.engine.generate_module(linked.module, self.target_language)
+            _, more = self.engine.generate_module(linked.module, self.target_language, self._provided(path))
             return None, diagnostics + more
-        code, more = self.engine.generate_module(linked.module, self.target_language)
+        code, more = self.engine.generate_module(linked.module, self.target_language, self._provided(path))
+        supplement = self.supplements.get(path)
+        if code is not None and supplement is not None and supplement.code:
+            code = insert_supplement(self.target_language, code, supplement)
         return code, diagnostics + more
+
+    def _provided(self, path: str) -> frozenset[str]:
+        """Names a supplement defines. Classes are left out: calling one needs `new` in TypeScript only."""
+        supplement = self.supplements.get(path)
+        return frozenset(
+            e.name for e in self.elements.get(path, []) if supplement and e.name in supplement.elements and e.kind in ("function", "constant", "variable")
+        )
 
     def ir_index(self) -> IRProject:
         return IRProject(
@@ -98,9 +111,12 @@ def choose_languages(files: list[dict[str, Any]], target: str | None) -> tuple[s
     return source, SUPPORTED_PAIRS[source]
 
 
-def build_model(engine: TranslationEngine, source_dir: Path, files: list[dict[str, Any]], target: str | None) -> ProjectModel:
+def build_model(
+    engine: TranslationEngine, source_dir: Path, files: list[dict[str, Any]], target: str | None,
+    supplements: dict[str, Supplement] | None = None,
+) -> ProjectModel:
     source_language, target_language = choose_languages(files, target)
-    model = ProjectModel(engine, files, source_language, target_language)
+    model = ProjectModel(engine, files, source_language, target_language, supplements=dict(supplements or {}))
     adapter = engine.registry.get(source_language)
     _load(model, source_dir)
 
@@ -110,8 +126,16 @@ def build_model(engine: TranslationEngine, source_dir: Path, files: list[dict[st
             continue
         outline = adapter.outline(path, model.texts[path])
         assert outline is not None
+        text = model.texts[path]
+        model.elements[path] = split_elements(source_language, text, outline)
+        if path in model.supplements:
+            hidden = [e for e in model.elements[path] if e.name in model.supplements[path].elements]
+            text = hide(text, hidden)
+            reduced = adapter.outline(path, text)
+            assert reduced is not None
+            outline = visible_outline(outline, reduced)
         model.outlines[path] = outline
-        result = engine.analyze(AnalysisRequest(source_language, path, model.texts[path]))
+        result = engine.analyze(AnalysisRequest(source_language, path, text))
         model.analyses[path] = result
         if result.ir_module is None or result.metadata.get("blocked"):
             model.diagnostics.setdefault(path, []).extend(

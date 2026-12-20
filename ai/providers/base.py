@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Any
 
@@ -22,76 +23,78 @@ class AIConfig:
     provider_id: str = "disabled"
     provider_kind: AIProviderKind = AIProviderKind.DISABLED
     allow_remote_upload: bool = False
-    timeout_seconds: float = 30.0
-    max_retries: int = 0
+    timeout_seconds: float = 300.0
     endpoint_url: str | None = None
     model_name: str | None = None
+    history_enabled: bool = True
 
     def validate(self) -> list[str]:
         issues: list[str] = []
         if self.timeout_seconds <= 0:
-            issues.append("timeout_seconds must be positive")
-        if self.max_retries < 0:
-            issues.append("max_retries cannot be negative")
+            issues.append("Le délai doit être positif.")
         if self.provider_kind == AIProviderKind.REMOTE and self.enabled and not self.allow_remote_upload:
-            issues.append(
-                "Remote AI provider requires explicit allow_remote_upload=True confirmation"
-            )
+            issues.append("Les envois distants ne sont pas autorisés dans les paramètres.")
         return issues
 
 
 @dataclass(frozen=True)
-class AIProposalTrace:
-    """Traceability record for any AI-assisted proposal."""
+class ModelInfo:
+    """A model, and where it really runs: a local service can relay to a remote one."""
 
+    name: str
+    remote: bool
+    remote_host: str | None = None
+    size_bytes: int | None = None
+    parameters: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class ProviderStatus:
     provider_id: str
-    provider_kind: str
-    model_name: str | None
-    request_id: str
-    duration_ms: float
-    uncertainty_notes: tuple[str, ...] = ()
-    remote_transfer_occurred: bool = False
+    kind: AIProviderKind
+    available: bool
+    reason: str
+    endpoint: str | None = None
+    models: tuple[ModelInfo, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "provider_id": self.provider_id,
-            "provider_kind": self.provider_kind,
-            "model_name": self.model_name,
-            "request_id": self.request_id,
-            "duration_ms": self.duration_ms,
-            "uncertainty_notes": list(self.uncertainty_notes),
-            "remote_transfer_occurred": self.remote_transfer_occurred,
+            "provider_id": self.provider_id, "kind": self.kind.value, "available": self.available, "reason": self.reason,
+            "endpoint": self.endpoint, "models": [m.to_dict() for m in self.models],
         }
 
 
 @dataclass(frozen=True)
-class AIResponse:
-    """Structured validated response returned by an AIProvider."""
+class AIProposalTrace:
+    """Who answered, when the request left, and where it went."""
 
-    status: str  # disabled | unavailable | ok | error
-    content: str | None
-    structured_payload: dict[str, Any] | None
-    confidence: float | None
-    uncertainties: tuple[str, ...] = ()
-    trace: AIProposalTrace | None = None
-    error_message: str | None = None
-    metadata: dict[str, Any] = field(default_factory=dict)
+    provider_id: str
+    provider_kind: str
+    model_name: str | None
+    duration_ms: float
+    remote_transfer_occurred: bool = False
+    remote_host: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "status": self.status,
-            "content": self.content,
-            "structured_payload": self.structured_payload,
-            "confidence": self.confidence,
-            "uncertainties": list(self.uncertainties),
-            "trace": self.trace.to_dict() if self.trace else None,
-            "error_message": self.error_message,
-            "metadata": dict(self.metadata),
-        }
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class AIResponse:
+    """Raw answer of a provider. It is never valid before it has been checked."""
+
+    status: str  # disabled | ok
+    content: str | None
+    trace: AIProposalTrace | None = None
 
 
 class AIProvider(ABC):
-    """Abstract interface implemented by disabled, local, and remote AI providers."""
+    """Interface of every provider: disabled, local or remote."""
 
     @property
     @abstractmethod
@@ -101,20 +104,25 @@ class AIProvider(ABC):
     @property
     @abstractmethod
     def kind(self) -> AIProviderKind:
-        """Whether the provider is disabled, local, or remote."""
+        """Where the service itself runs. See `destination` for a given model."""
 
-    @property
     @abstractmethod
-    def is_available(self) -> bool:
-        """True only if configured and ready to accept explicit user requests."""
+    def status(self) -> ProviderStatus:
+        """Availability. A remote service is never contacted for this."""
+
+    @abstractmethod
+    def destination(self) -> tuple[bool, str]:
+        """(does the configured model receive data outside this computer, host name)."""
 
     @abstractmethod
     def complete_structured(
         self,
         prompt: str,
         *,
-        expected_keys: tuple[str, ...] = (),
-        timeout_seconds: float = 30.0,
+        system: str = "",
+        schema: dict[str, Any] | None = None,
+        timeout_seconds: float = 300.0,
         user_confirmed_remote: bool = False,
+        should_cancel: Callable[[], bool] = lambda: False,
     ) -> AIResponse:
-        """Produce a structured response while honoring timeout and privacy policies."""
+        """Return the raw answer, or raise AIProviderError."""

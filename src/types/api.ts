@@ -150,7 +150,11 @@ export interface TranslationJobRecord {
 export interface AppSettings {
   theme: ThemeMode;
   ai_enabled: boolean;
-  ai_provider: 'disabled' | 'local-stub' | 'remote-opt-in';
+  ai_provider: 'disabled' | 'ollama' | 'compatible';
+  ai_model: string;
+  ai_endpoint: string;
+  ai_history: boolean;
+  ai_timeout_seconds: number;
   allow_remote_ai: boolean;
   locale: 'fr' | 'en';
 }

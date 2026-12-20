@@ -2,5 +2,5 @@
   "name": "CodeTranslator",
   "description": "CodeTranslator : plateforme open source local-first de traduction de code et de migration de projets entre Python et TypeScript avec IR versionnée, registre de connecteurs, SQLite et interface React/Monaco.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

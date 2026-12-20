@@ -151,6 +151,10 @@ class SQLiteDatabase:
                 "theme": "system",
                 "ai_enabled": False,
                 "ai_provider": "disabled",
+                "ai_model": "",
+                "ai_endpoint": "",
+                "ai_history": True,
+                "ai_timeout_seconds": 300,
                 "allow_remote_ai": False,
                 "locale": "fr",
             }

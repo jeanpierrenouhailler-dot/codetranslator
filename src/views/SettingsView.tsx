@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { ErrorState, LoadingState, NoticeBanner } from '../components/StatusView';
+import { AiSettings } from '../components/AiSettings';
 import { fetchSettings, updateSettings } from '../lib/api';
 import type { AppSettings, ThemeMode } from '../types/api';
 
@@ -102,59 +103,7 @@ export function SettingsView({ themeMode, onThemeChange }: SettingsViewProps) {
           </p>
         </section>
 
-        <section className="space-y-4 border-t border-slate-200 dark:border-slate-800 pt-5">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Assistance IA (optionnelle)
-          </h2>
-
-          <label className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
-            <input
-              type="checkbox"
-              checked={settings.ai_enabled}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  ai_enabled: e.target.checked,
-                  ai_provider: e.target.checked ? settings.ai_provider : 'disabled',
-                })
-              }
-              className="mt-1 h-4 w-4 rounded border-slate-300 accent-blue-600"
-            />
-            <span>
-              <span className="font-medium block">Autoriser la configuration d’un fournisseur IA</span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                Désactivé par défaut. Le moteur de traduction ne dépend jamais de l’IA.
-              </span>
-            </span>
-          </label>
-
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-400 max-w-xs">
-            Fournisseur sélectionné
-            <select
-              disabled={!settings.ai_enabled}
-              value={settings.ai_provider}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  ai_provider: e.target.value as AppSettings['ai_provider'],
-                })
-              }
-              className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 disabled:opacity-50"
-            >
-              <option value="disabled">Désactivé</option>
-              <option value="local-stub">Local (contrat seulement)</option>
-              <option value="remote-opt-in">Distant opt-in (contrat seulement)</option>
-            </select>
-          </label>
-
-          <NoticeBanner
-            tone="info"
-            title="Aucun transfert réseau automatique"
-          >
-            Aucun fournisseur IA local ou distant n’effectue d’appel réseau réel.
-            Tout envoi futur de code vers un service distant exigera une confirmation explicite.
-          </NoticeBanner>
-        </section>
+        <AiSettings settings={settings} onChange={setSettings} />
 
         {error && <NoticeBanner tone="unavailable" title="Erreur de sauvegarde">{error}</NoticeBanner>}
         {savedNotice && (

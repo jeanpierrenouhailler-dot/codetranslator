@@ -15,7 +15,7 @@ from engine.validation.semantics import check_module_semantics
 from sandbox import select_runner
 from languages.registry import LanguageRegistry
 
-ENGINE_VERSION = "0.4.0-phase3"
+ENGINE_VERSION = "0.5.0-phase4"
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,7 @@ class TranslationEngine:
         return EngineCapabilities(
             engine_version=ENGINE_VERSION,
             ir_schema_version=CURRENT_IR_VERSION,
-            phase="Phase 3 — Validation en sandbox des projets Python ↔ TypeScript (sous-ensemble déterministe)",
+            phase="Phase 4 — Projets Python ↔ TypeScript : moteur déterministe, validation en sandbox, assistance IA facultative",
             supports_syntax_analysis=has_to_ir,
             supports_semantic_analysis=False,
             supports_translation_preview=has_to_ir and has_from_ir,
@@ -114,7 +114,7 @@ class TranslationEngine:
             )
         return adapter.parse_to_ir(request.file_path, request.content)
 
-    def generate_module(self, module: IRModule, target_language: str) -> tuple[str | None, list[Diagnostic]]:
+    def generate_module(self, module: IRModule, target_language: str, provided: frozenset[str] = frozenset()) -> tuple[str | None, list[Diagnostic]]:
         """Validate one IR module and generate its target code.
 
         Shared by single-file previews and project migrations. Returns no code as
@@ -124,7 +124,7 @@ class TranslationEngine:
         blocking = (DiagnosticSeverity.ERROR, DiagnosticSeverity.FATAL)
         if any(d.severity in blocking for d in diagnostics):
             return None, diagnostics
-        diagnostics.extend(check_module_semantics(module, target_language))
+        diagnostics.extend(check_module_semantics(module, target_language, provided))
         adapter = self._registry.get(target_language)
         with_diagnostics = getattr(adapter, "generate_from_ir_with_diagnostics", None)
         if callable(with_diagnostics):

@@ -100,7 +100,7 @@ export function DashboardView({ onNavigate }: { onNavigate: (s: NavSection) => v
         title="Moteur déterministe Python ↔ TypeScript actif sans IA"
       >
         Passerelle unique : <code className="font-mono">{health.engine_source_of_truth ?? 'engine.cli'}</code> ·
-        Assistance IA : {health.ai_enabled ? 'activée (aucun transfert automatique)' : 'désactivée'} ·
+        Assistance IA : {health.ai_enabled ? 'activée (aucun envoi automatique)' : 'désactivée'} ·
         Isolation sandbox : {health.sandbox_isolation_available ? 'disponible' : 'indisponible, exécutions refusées'}.
       </NoticeBanner>
 

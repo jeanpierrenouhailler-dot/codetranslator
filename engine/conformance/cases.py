@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from engine.diagnostics.errors import ProjectError
-from engine.ir.schema import IRFunction, IRType
+from engine.ir.schema import IRExpression, IRFunction, IRParameter, IRType
 
 MAX_ROWS = 8
 MAX_USER_CASES = 200
@@ -30,6 +31,43 @@ def _pool(type_ref: IRType | None) -> list[Any] | None:
         if items:
             return [items[:3], [], items[:1], items[::-1]]
     return None
+
+
+_TYPES = {"int": "int", "float": "float", "number": "number", "str": "string", "string": "string", "bool": "bool", "boolean": "bool"}
+
+
+def _type(text: str) -> IRType | None:
+    text = text.strip()
+    if text in _TYPES:
+        return IRType(f"type:{text}", _TYPES[text], "primitive")
+    match = re.fullmatch(r"(?:list|List)\[(.+)\]|(?:Array|ReadonlyArray)<(.+)>|(.+)\[\]", text)
+    item = _type(next(g for g in match.groups() if g)) if match else None
+    return IRType(f"type:{text}", "array", "generic", (item,)) if item else None
+
+
+def declared_function(name: str, signature: str) -> IRFunction:
+    """Describe a function the engine does not translate, from its declaration alone."""
+    inside, depth, parts = "", 0, []
+    for char in signature[signature.find("(") + 1:] if "(" in signature else "":
+        if char in ")]}>" and depth == 0:
+            break
+        depth += (char in "([{<") - (char in ")]}>")
+        if char == "," and depth == 0:
+            parts.append(inside)
+            inside = ""
+        else:
+            inside += char
+    parameters = []
+    for part in [p for p in [*parts, inside] if p.strip()]:
+        declared, _, default = part.partition("=")
+        label, _, annotation = declared.partition(":")
+        label = label.strip()
+        optional = bool(default) or label.endswith("?")
+        parameters.append(IRParameter(
+            f"parameter:{label}", label.strip("?*. "), None if label in ("*", "/") else _type(annotation),
+            None if not optional else IRExpression(f"default:{label}", "raw", default.strip()), label.startswith(("*", "...")),
+        ))
+    return IRFunction(f"function:{name}", name, tuple(parameters), exported=True)
 
 
 def automatic_inputs(function: IRFunction) -> tuple[list[list[Any]], str]:

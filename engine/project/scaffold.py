@@ -103,7 +103,7 @@ def _typescript(model: ProjectModel, ready: set[str], taken: set[str], name: str
     files["package.json"] = json.dumps(
         {
             "name": name, "version": "0.0.0", "private": True, "type": "module",
-            "engines": {"node": ">=22.18"}, "scripts": scripts, "devDependencies": {"typescript": ">=5.7"},
+            "engines": {"node": ">=22.18"}, "scripts": scripts, "devDependencies": {"typescript": ">=5.8"},
         },
         indent=2,
     ) + "\n"
@@ -112,6 +112,7 @@ def _typescript(model: ProjectModel, ready: set[str], taken: set[str], name: str
             "compilerOptions": {
                 "target": "ES2022", "module": "NodeNext", "lib": ["ES2022", "DOM"], "types": [], "strict": True,
                 "moduleDetection": "force", "rewriteRelativeImportExtensions": True, "skipLibCheck": True,
+                "erasableSyntaxOnly": True,  # Node runs the files as they are: it only removes the types
                 "rootDir": ".", "outDir": "dist",
             },
             "include": ["**/*.ts"], "exclude": ["node_modules", "dist"],

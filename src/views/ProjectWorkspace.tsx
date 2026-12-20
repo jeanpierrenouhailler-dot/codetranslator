@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Download } from 'lucide-react';
+import { AssistancePanel } from '../components/AssistancePanel';
 import { DependencyGraph } from '../components/DependencyGraph';
 import { ErrorState, LoadingState, NoticeBanner } from '../components/StatusView';
 import { CARD, DataTable, Mono, PRIMARY, SECONDARY, Section, TONE } from '../components/ui';
@@ -32,13 +33,14 @@ import type {
 } from '../types/project';
 import type { SandboxStatus, ValidationResponse } from '../types/validation';
 
-type Tab = 'tree' | 'graph' | 'analysis' | 'translation' | 'comparison' | 'validation' | 'export';
+type Tab = 'tree' | 'graph' | 'analysis' | 'translation' | 'assistance' | 'comparison' | 'validation' | 'export';
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'analysis', label: 'Analyse' },
   { id: 'tree', label: 'Arborescence' },
   { id: 'graph', label: 'Dépendances' },
   { id: 'translation', label: 'Traduction' },
+  { id: 'assistance', label: 'Assistance IA' },
   { id: 'comparison', label: 'Comparaison' },
   { id: 'validation', label: 'Validation' },
   { id: 'export', label: 'Export' },
@@ -47,6 +49,7 @@ const LANGUAGE: Record<string, string> = { python: 'Python', typescript: 'TypeSc
 const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'muted' }> = {
   translatable: { label: 'Traduisible', tone: 'ok' },
   translated: { label: 'Traduit', tone: 'ok' },
+  ai_translated: { label: 'Traduit, avec du code d’IA', tone: 'warn' },
   depends_on_blocked: { label: 'Dépend d’un module bloqué', tone: 'warn' },
   incomplete: { label: 'Dépend d’un module bloqué', tone: 'warn' },
   blocked: { label: 'Bloqué', tone: 'bad' },
@@ -587,7 +590,7 @@ function ExportTab({ id, overview, onExported }: { id: string; overview: Project
   );
 }
 
-export function ProjectWorkspace({ id, onClose }: { id: string; onClose: () => void }) {
+export function ProjectWorkspace({ id, onClose, onSettings }: { id: string; onClose: () => void; onSettings: () => void }) {
   const [tab, setTab] = useState<Tab>('analysis');
   const [overview, setOverview] = useState<ProjectOverview | null>(null);
   const [progress, setProgress] = useState<TranslationProgress | null>(null);
@@ -600,6 +603,9 @@ export function ProjectWorkspace({ id, onClose }: { id: string; onClose: () => v
     setError(null);
     try {
       const data = await fetchOverview(id);
+      for (const file of data.translation?.files ?? []) {
+        if (file.status === 'translated' && file.supplement?.origin === 'ai') file.status = 'ai_translated';
+      }
       setOverview(data);
       setProgress(data.progress);
       setRunning(data.running);
@@ -673,9 +679,9 @@ export function ProjectWorkspace({ id, onClose }: { id: string; onClose: () => v
         )}
       </div>
 
-      <nav aria-label="Sections du projet" className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+      <nav aria-label="Sections du projet" className="flex flex-wrap border-b border-slate-200 dark:border-slate-800">
         {TABS.map((item) => {
-          const disabled = ((item.id === 'comparison' || item.id === 'validation') && (!translation || running)) || (item.id === 'export' && !exportable);
+          const disabled = ((item.id === 'comparison' || item.id === 'validation' || item.id === 'assistance') && (!translation || running)) || (item.id === 'export' && !exportable);
           return (
             <button
               key={item.id}
@@ -733,6 +739,7 @@ export function ProjectWorkspace({ id, onClose }: { id: string; onClose: () => v
           onCancel={() => void act(async () => { await cancelProject(id); setCancelling(true); })}
         />
       )}
+      {tab === 'assistance' && translation && !running && <AssistancePanel id={id} onChanged={load} onSettings={onSettings} />}
       {tab === 'comparison' && translation && !running && <ComparisonTab key={translation.finished_at} id={id} />}
       {tab === 'validation' && translation && !running && <ValidationTab key={translation.finished_at} id={id} />}
       {tab === 'export' && exportable && <ExportTab id={id} overview={overview} onExported={() => void load()} />}

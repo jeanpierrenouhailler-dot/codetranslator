@@ -19,6 +19,7 @@ import type {
   ProjectOverview,
   TargetLanguage,
 } from '../types/project';
+import type { AiProgress, AiStatus } from '../types/ai';
 import type { CallCase, SandboxStatus, ValidationProgressResponse, ValidationResponse } from '../types/validation';
 
 const API_BASE = '/api/v1';
@@ -279,4 +280,20 @@ export async function validateSnippet(
   signal: AbortSignal
 ): Promise<ValidationResponse> {
   return requestJson('/validation/snippet', { method: 'POST', body: JSON.stringify({ ...input, confirm_execution: true }), signal });
+}
+
+export async function fetchAiStatus(settings: Partial<AppSettings> = {}): Promise<AiStatus> {
+  return requestJson('/ai/status', { method: 'POST', body: JSON.stringify(settings) });
+}
+
+export async function callAi<T>(
+  id: string,
+  action: 'overview' | 'record' | 'prepare' | 'run' | 'accept' | 'refuse' | 'rollback' | 'clear',
+  body: Record<string, unknown> = {}
+): Promise<T> {
+  return requestJson(projectPath(id, `ai/${action}`), { method: 'POST', body: JSON.stringify(body) });
+}
+
+export async function fetchAiProgress(id: string): Promise<AiProgress> {
+  return requestJson(projectPath(id, 'ai-progress'));
 }

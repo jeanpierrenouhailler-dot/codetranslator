@@ -46,8 +46,8 @@ class AdapterUnavailableError(CodeTranslatorError):
 class AIProviderError(CodeTranslatorError):
     """Raised when an AI provider fails, times out, or returns invalid data."""
 
-    def __init__(self, message: str, *, provider_id: str = "unknown") -> None:
-        super().__init__(message, code="AI_PROVIDER_ERROR")
+    def __init__(self, message: str, *, provider_id: str = "unknown", code: str = "AI_PROVIDER_ERROR") -> None:
+        super().__init__(message, code=code)
         self.provider_id = provider_id
 
 

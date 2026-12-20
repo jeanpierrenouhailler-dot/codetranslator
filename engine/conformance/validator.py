@@ -18,7 +18,7 @@ from engine.project.graph import is_test_file
 from engine.project.model import ProjectModel
 from sandbox import ExecutionRequest, ExecutionResult, SandboxRunner, evaluate_backends, policy_for
 
-from .cases import automatic_inputs, check_user_cases
+from .cases import automatic_inputs, check_user_cases, declared_function
 from .compare import RULES, compare_calls, compare_runs
 
 FORMAT = "codetranslator-conformance/1"
@@ -177,12 +177,19 @@ def _call_results(events: list[dict[str, Any]], status: str, ids: list[str]) -> 
 
 
 def _compare_functions(
-    session: _Session, model: ProjectModel, folders: dict[str, Path], targets: dict[str, str], user_cases: Any, unverified: list[dict[str, str]]
+    session: _Session, model: ProjectModel, folders: dict[str, Path], targets: dict[str, str], user_cases: Any, unverified: list[dict[str, str]],
+    only: str | None = None,
 ) -> list[dict[str, Any]]:
-    functions = {
-        path: [f for f in model.linked[path].module.functions if f.exported and not (is_test_file(path) and f.name.lower().startswith("test"))]
-        for path in targets
-    }
+    functions = {}
+    for path in [only] if only else targets:
+        listed = list(model.linked[path].module.functions)
+        symbols = [s for s in model.outlines[path].symbols if path in model.supplements and s.name in model.supplements[path].elements]
+        listed += [declared_function(s.name, s.signature) for s in symbols if s.kind == "function" and s.exported]
+        unverified.extend(
+            {"path": path, "element": s.name, "reason": "Élément complété hors du moteur : vérifié seulement à travers ses appelants."}
+            for s in symbols if s.kind != "function" or not s.exported
+        )
+        functions[path] = [f for f in listed if f.exported and not (is_test_file(path) and f.name.lower().startswith("test"))]
     cases = check_user_cases(user_cases, {p: {f.name for f in items} for p, items in functions.items()})
     for path, items in functions.items():
         for function in items:
@@ -342,7 +349,7 @@ def _not_run(message: str) -> dict[str, Any]:
 
 def validate_translation(
     model: ProjectModel, translation: dict[str, Any], source: Path, target: Path, *, name: str, runner: SandboxRunner,
-    user_cases: Any = None, should_cancel: Callable[[], bool] = lambda: False, on_progress: Callable[[str], None] = lambda _: None,
+    user_cases: Any = None, only: str | None = None, should_cancel: Callable[[], bool] = lambda: False, on_progress: Callable[[str], None] = lambda _: None,
 ) -> dict[str, Any]:
     """Run every check and return the conformance report. Never claims equivalence."""
     backend = runner.status()
@@ -403,7 +410,7 @@ def validate_translation(
             }
             tests = _run_tests(session, model, folders, targets, unverified)
             programs = _compare_programs(session, model, folders, translation, targets, unverified)
-            functions = _compare_functions(session, model, folders, targets, user_cases, unverified)
+            functions = _compare_functions(session, model, folders, targets, user_cases, unverified, only)
         except SandboxPolicyError as exc:
             raise ProjectError(str(exc), code="SANDBOX_REFUSED") from exc
 

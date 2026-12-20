@@ -45,6 +45,22 @@ Les erreurs ont la forme `{ "error", "code" }`. L'import `local` ou `git` et la 
 
 L'exécution n'est acceptée que depuis la machine locale (`403 LOCAL_ONLY`), une seule à la fois (`409 BUSY`). Sans sandbox, le rapport a le verdict `refused` et aucun contrôle n'y est marqué réussi.
 
-Les routes des projets et de la validation n'existent pas encore dans la référence FastAPI.
+## Assistance IA (Phase 4, passerelle Express uniquement)
+
+| Route | Rôle |
+|---|---|
+| `POST /ai/status` | Fournisseurs et modèles. Accepte des réglages non enregistrés ; ne contacte rien si l'IA est désactivée |
+| `POST /projects/{id}/ai/overview` | Fichiers concernés, code accepté, historique, journal |
+| `POST /projects/{id}/ai/prepare` | `kind` : `translate`, `fix`, `explain` ; `path` ; `based_on` optionnel. Rend le contenu exact, sans l'envoyer |
+| `POST /projects/{id}/ai/run` | `request_id`. Répond `202`. Pour un envoi distant, `confirm_remote` doit valoir le `digest` de la demande |
+| `GET /projects/{id}/ai-progress` | Étape en cours, erreur éventuelle |
+| `POST /projects/{id}/ai/record` | Une demande, avec ses contrôles |
+| `POST /projects/{id}/ai/accept` | `accept_differences: true` si un contrôle de comportement a échoué |
+| `POST /projects/{id}/ai/refuse`, `/rollback`, `/clear` | Refus, retrait du code d'un fichier (`path`), effacement de l'historique |
+| `POST /projects/{id}/cancel` | Annule aussi une demande à l'IA |
+
+Ces routes et les réglages de l'IA ne sont acceptés que depuis la machine locale (`403 LOCAL_ONLY`).
+
+Les routes des projets, de la validation et de l'assistance n'existent pas encore dans la référence FastAPI.
 
 La référence FastAPI (`backend/api/app.py`) expose automatiquement OpenAPI sur `/api/v1/openapi.json` et Swagger sur `/api/v1/docs`.

@@ -115,6 +115,7 @@ export interface TranslatedFile {
   status: string;
   target_path: string | null;
   diagnostics: DiagnosticItem[];
+  supplement?: { elements: string[]; origin?: string; model?: string };
 }
 
 export interface ProjectTranslation {

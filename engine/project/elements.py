@@ -1,0 +1,137 @@
+"""Split a source file into top-level elements, and hide some of them from the engine.
+
+When a module is blocked by one function, the rest can still be translated. The
+hidden elements are then provided by a supplement: target code that does not come
+from the deterministic generator (see `ProjectModel.supplements`).
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+from dataclasses import dataclass, field, replace
+
+from engine.analysis.outline import ModuleOutline
+from languages.typescript.outline import _scan as scan_typescript
+
+
+@dataclass(frozen=True)
+class Element:
+    """One top-level declaration, with its exact lines (1-based, inclusive)."""
+
+    name: str
+    kind: str  # function | class | constant | variable | interface | type | enum | import | code
+    start: int
+    end: int
+    exported: bool = True
+
+
+@dataclass(frozen=True)
+class Supplement:
+    """Target code for elements the engine does not translate."""
+
+    elements: tuple[str, ...]
+    code: str
+    label: str = "complément"
+    details: dict[str, object] = field(default_factory=dict, compare=False)
+
+
+_TS_START = {"import", "export", "function", "class", "const", "let", "var", "interface", "type", "enum", "async", "abstract", "declare", "namespace"}
+
+
+def split_elements(language: str, text: str, outline: ModuleOutline) -> list[Element]:
+    spans = _python_spans(text) if language == "python" else _typescript_spans(text)
+    elements = []
+    for start, end, is_import in spans:
+        symbols = [s for s in outline.symbols if start <= s.line <= end]
+        if is_import:
+            found = next((i for i in outline.imports if start <= i.line <= end), None)
+            elements.append(Element(f"import {found.display}" if found else "import", "import", start, end))
+        elif symbols:
+            for symbol in symbols[:1]:
+                elements.append(Element(symbol.name, symbol.kind, start, end, symbol.exported))
+        else:
+            elements.append(Element(f"(lignes {start}-{end})", "code", start, end))
+    return elements
+
+
+def _python_spans(text: str) -> list[tuple[int, int, bool]]:
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return []
+    spans = []
+    for node in tree.body:
+        first = min([node.lineno, *(d.lineno for d in getattr(node, "decorator_list", []))])
+        spans.append((first, node.end_lineno or node.lineno, isinstance(node, (ast.Import, ast.ImportFrom))))
+    return spans
+
+
+def _typescript_spans(text: str) -> list[tuple[int, int, bool]]:
+    tokens = scan_typescript(text)
+    starts: list[int] = []
+    last_line: list[int] = []
+    depth = 0
+    for i, tok in enumerate(tokens):
+        previous = tokens[i - 1] if i else None
+        first_on_line = previous is None or previous.line != tok.line
+        ended = previous is not None and previous.value in (";", "}")
+        if depth == 0 and first_on_line and (i == 0 or ended or tok.kind == "word" and tok.value in _TS_START):
+            starts.append(i)
+            last_line.append(tok.line)
+        if starts:
+            last_line[-1] = max(last_line[-1], tok.line + tok.value.count("\n"))
+        if tok.kind == "punct":
+            depth += tok.value in "([{"
+            depth -= tok.value in ")]}"
+    return [(tokens[i].line, end, tokens[i].value == "import") for i, end in zip(starts, last_line, strict=True)]
+
+
+def hide(text: str, elements: list[Element]) -> str:
+    """Blank the lines of these elements; the other lines keep their number."""
+    lines = text.split("\n")
+    for element in elements:
+        for number in range(element.start - 1, min(element.end, len(lines))):
+            lines[number] = ""
+    return "\n".join(lines)
+
+
+def visible_outline(original: ModuleOutline, reduced: ModuleOutline) -> ModuleOutline:
+    """Importers still see every symbol; the imports are those that remain."""
+    return replace(reduced, symbols=original.symbols, has_dynamic_import=reduced.has_dynamic_import)
+
+
+def insert_supplement(language: str, code: str, supplement: Supplement) -> str:
+    """Place the supplement after the leading imports, between two markers."""
+    mark = "#" if language == "python" else "//"
+    label = re.sub(r"\s+", " ", supplement.label)
+    block = [f"{mark} >>> {label}", *supplement.code.strip("\n").split("\n"), f"{mark} <<< {label}"]
+    lines = code.rstrip("\n").split("\n") if code.strip() else []
+    position = _after_imports(language, lines)
+    gap = ["", ""] if language == "python" else [""]
+    head, tail = lines[:position], lines[position:]
+    while tail and not tail[0].strip():
+        tail.pop(0)
+    return "\n".join([*head, *(gap if head else []), *block, *(gap if tail else []), *tail]) + "\n"
+
+
+def _after_imports(language: str, lines: list[str]) -> int:
+    if language == "python":
+        try:
+            tree = ast.parse("\n".join(lines))
+        except SyntaxError:
+            return 0
+        end = 0
+        for index, node in enumerate(tree.body):
+            docstring = index == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+            if not docstring and not isinstance(node, (ast.Import, ast.ImportFrom)):
+                break
+            end = node.end_lineno or end
+        return end
+    end = 0
+    for number, line in enumerate(lines, 1):
+        if line.startswith("import "):
+            end = number
+        elif line.strip() and not line.lstrip().startswith(("//", "/*", "*")):
+            break
+    return end

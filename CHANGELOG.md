@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.0 — 2026-12-20 (Phase 4 : Assistance IA facultative)
+
+### Ajouté
+
+- Assistance IA pour les éléments bloqués d'un projet : traduction, correction, explication. Désactivée par défaut.
+- Fournisseur Ollama, et fournisseur expérimental pour les services compatibles « chat completions ». Les modèles « cloud » d'Ollama sont traités comme distants.
+- Réponses structurées selon un schéma strict et versionné ; contrôle des noms, dépendances, appels interdits, syntaxe, compilation, tests et comportement avant toute décision.
+- Aperçu exact des données, masquage des secrets, retrait des commentaires, confirmation de chaque envoi distant, journal des fournisseurs.
+- Onglet « Assistance IA » : comparaison, incertitudes, acceptation, refus, retour arrière, historique. Le code d'IA est signalé jusque dans l'export.
+
+### Modifié
+
+- Les projets TypeScript exportés activent `erasableSyntaxOnly` et demandent TypeScript 5.8 : Node exécute les fichiers sans les transformer, et ne sait pas lire certaines syntaxes.
+- Les réglages de l'IA ne sont modifiables que depuis la machine locale.
+
+### Supprimé
+
+- Dépendance `@google/genai` et clé `GEMINI_API_KEY`, qui n'étaient pas utilisées.
+- Fournisseurs IA fictifs des phases précédentes.
+
 ## 0.4.0 — 2026-12-20 (Phase 3 : Sandbox et validation comportementale)
 
 ### Ajouté
