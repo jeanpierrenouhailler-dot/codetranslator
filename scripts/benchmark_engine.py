@@ -17,6 +17,7 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 FUNCTION = '''
@@ -86,7 +87,7 @@ def run_scenario(name: str) -> dict:
 
     language, build = SCENARIOS[name]
     files = build()
-    checked = {"seconds": 0.0, "isolation": None}
+    checked: dict[str, Any] = {"seconds": 0.0, "isolation": None}
     original = validator.validate_typescript_project
 
     def timed(content):  # type: ignore[no-untyped-def]

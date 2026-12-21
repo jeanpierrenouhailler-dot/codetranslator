@@ -21,6 +21,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TIMEOUT = 600
 WORKERS = 6  # the sandbox tests measure time limits: do not saturate the machine
+PYTHON_FOLDERS = ("backend", "engine", "languages", "ai", "sandbox", "tests", "scripts")
+# Optional tools: they run when they are installed, and the verdict names the missing ones.
+TOOLS = {
+    "ruff": ("lint Python (ruff)", ["ruff", "check", *PYTHON_FOLDERS]),
+    "mypy": ("types Python (mypy)", ["mypy", *PYTHON_FOLDERS]),
+}
 # Longest first, so that the total is close to the duration of the longest one.
 SLOWEST = ("test_phase41_conformance", "test_phase3_conformance", "test_phase4_ai", "test_runtime_errors", "test_phase3_sandbox")
 
@@ -81,8 +87,7 @@ def checks() -> list[Check]:
         Check("build du frontend", ["npm", "run", "build"]),
         Check("tests du serveur local", ["node", "--test", "--test-reporter=tap", "tests/server/*.test.ts"], "node"),
     ]
-    if shutil.which("ruff"):
-        found.append(Check("lint Python (ruff)", ["ruff", "check", "backend", "engine", "languages", "ai", "sandbox", "tests", "scripts"]))
+    found[3:3] = [Check(name, command) for tool, (name, command) in TOOLS.items() if shutil.which(tool)]
     return found
 
 
@@ -113,8 +118,9 @@ def main() -> int:
     tests = [r for r in results if r.tests]
     print(f"\n{label} en {time.monotonic() - started:.0f} s : {sum(r.counts[0] for r in tests)} tests, "
           f"{sum(r.counts[1] for r in tests)} ignorés, {sum(r.status == 'échec' for r in results)} contrôle(s) en échec.")
-    if not shutil.which("ruff"):
-        print("Non exécuté : lint Python (ruff n'est pas installé).")
+    for tool, (name, _) in TOOLS.items():
+        if not shutil.which(tool):
+            print(f"Non exécuté : {name}, car {tool} n'est pas installé.")
     print("Ces résultats ne valent que pour cette machine.")
     return code
 

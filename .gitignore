@@ -14,4 +14,5 @@ data/workspaces/
 data/*.sqlite*
 
 __pycache__/
+.mypy_cache/
 *.pyc

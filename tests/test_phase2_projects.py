@@ -11,6 +11,7 @@ import tempfile
 import unittest
 import uuid
 import zipfile
+from collections.abc import Mapping
 from pathlib import Path
 
 from engine.diagnostics.errors import ProjectError
@@ -40,7 +41,7 @@ class ProjectCase(unittest.TestCase):
         self.tmp = Path(tmp.name).resolve()
         self.service = ProjectService(self.tmp / "workspaces", [self.tmp])
 
-    def write(self, files: dict[str, str | bytes], name: str = "src") -> Path:
+    def write(self, files: Mapping[str, str | bytes], name: str = "src") -> Path:
         root = self.tmp / name
         for path, content in files.items():
             target = root / path
@@ -52,7 +53,7 @@ class ProjectCase(unittest.TestCase):
         project_id = str(uuid.uuid4())
         return project_id, self.service.import_project(project_id, payload)
 
-    def migrate(self, files: dict[str, str | bytes], target: str) -> tuple[str, dict[str, dict]]:
+    def migrate(self, files: Mapping[str, str | bytes], target: str) -> tuple[str, dict[str, dict]]:
         project_id, _ = self.load(kind="local", path=str(self.write(files)), target_language=target)
         self.service.translate(project_id, {})
         overview = self.service.overview(project_id, {})

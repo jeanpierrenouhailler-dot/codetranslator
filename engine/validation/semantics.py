@@ -16,7 +16,7 @@ from functools import cached_property
 from typing import Any
 
 from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
-from engine.ir.schema import IRExpression, IRFunction, IRModule, IRStatement, IRType
+from engine.ir.schema import IRConstant, IRExpression, IRFunction, IRModule, IRStatement, IRType, IRVariable
 
 # Source-language globals the generators know how to translate.
 SOURCE_GLOBALS = {
@@ -232,8 +232,9 @@ class _Checker:
     # -- entry point -------------------------------------------------------
     def run(self) -> list[Diagnostic]:
         self._check_order()
-        for item in (*self.module.constants, *self.module.variables, *self.module.functions):
-            self.bind(item.name, item)
+        declared: tuple[IRConstant | IRVariable | IRFunction, ...] = (*self.module.constants, *self.module.variables, *self.module.functions)
+        for node in declared:
+            self.bind(node.name, node)
         for item in self.module.constants:
             self.expr(item.value, self.module_env)
         for var in self.module.variables:
@@ -258,7 +259,7 @@ class _Checker:
         all_data = {c.name for c in self.module.constants} | {v.name for v in self.module.variables}
         statements = executable(self.module.statements)
         first_stmt = min((_line(s) for s in statements), default=None)
-        items = [(c.name, c.value, c) for c in self.module.constants]
+        items: list[tuple[str, IRExpression, Any]] = [(c.name, c.value, c) for c in self.module.constants]
         items += [(v.name, v.initializer, v) for v in self.module.variables if v.initializer is not None]
         for name, init, node in items:
             refs = identifiers(init)
@@ -660,7 +661,7 @@ class _Checker:
         if op in ("==", "!=", "===", "!=="):
             sides = (left, right)
             zero = any(s.kind == "literal" and s.raw == "0" for s in sides)
-            types = []
+            types: list[str | None] = []
             for side in sides:
                 if zero and side.kind == "binary" and side.operator == "%":
                     for operand in side.operands:  # `x % n == 0` agrees in both languages

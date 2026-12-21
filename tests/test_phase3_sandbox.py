@@ -20,6 +20,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from engine.diagnostics.errors import SandboxPolicyError
@@ -113,11 +114,11 @@ class AttackTests(unittest.TestCase):
         self.work = Path(folder.name) / "work"
         self.work.mkdir()
 
-    def python(self, code: str, *, args: tuple[str, ...] = (), **limits: object) -> ExecutionResult:
+    def python(self, code: str, *, args: tuple[str, ...] = (), **limits: Any) -> ExecutionResult:
         (self.work / "attack.py").write_text(code)
         return RUNNER.execute(ExecutionRequest("python", str(self.work), "attack.py", replace(RUN, **limits), args))
 
-    def node(self, code: str, **limits: object) -> ExecutionResult:
+    def node(self, code: str, **limits: Any) -> ExecutionResult:
         (self.work / "attack.mjs").write_text(code)
         return RUNNER.execute(ExecutionRequest("node", str(self.work), "attack.mjs", replace(policy_for("typescript", "run"), **limits)))
 
@@ -303,7 +304,12 @@ class AttackTests(unittest.TestCase):
 
         units: list[str] = []
         kill = BubblewrapRunner.kill
-        with mock.patch.object(BubblewrapRunner, "kill", lambda _self, unit: (units.append(unit), kill(unit))):
+
+        def record(_self: BubblewrapRunner, unit: str) -> None:
+            units.append(unit)
+            kill(unit)
+
+        with mock.patch.object(BubblewrapRunner, "kill", record):
             result = RUNNER.execute(ExecutionRequest("python", str(self.work), "attack.py", RUN, (marker,)), cancel)
         self.assertEqual(result.status, "cancelled")
         self.assertTrue(any(seen), "the guest was really running")

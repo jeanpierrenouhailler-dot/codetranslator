@@ -302,12 +302,12 @@ class _PythonIRBuilder:
         if isinstance(node, ast.BoolOp):
             op = "and" if isinstance(node.op, ast.And) else "or"
             expr = self.convert_expr(node.values[0])
-            for val in node.values[1:]:
+            for value in node.values[1:]:
                 expr = IRExpression(
                     id=self.ids.next("expr"),
                     kind="binary",
                     operator=op,
-                    operands=(expr, self.convert_expr(val)),
+                    operands=(expr, self.convert_expr(value)),
                     location=loc,
                 )
             return expr
@@ -937,7 +937,7 @@ def parse_python_to_ir(file_path: str, source: str) -> AnalysisResult:
                     DiagnosticSeverity.WARNING,
                     node,
                 )
-        elif _is_main_guard(node):
+        elif isinstance(node, ast.If) and _is_main_guard(node):
             for sub in node.body:
                 converted = builder.convert_stmt(sub)
                 if converted is not None:

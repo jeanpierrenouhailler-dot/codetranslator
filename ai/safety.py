@@ -135,10 +135,10 @@ def _python_safety(code: str, surface: Surface) -> list[str]:
         return []  # reported by the syntax check
     problems = []
     allowed = (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Assign, ast.AnnAssign)
-    for node in tree.body:
-        constant = isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
-        if not isinstance(node, allowed) and not constant and type(node).__name__ != "TypeAlias":
-            problems.append(f"Ligne {node.lineno} : code exécuté dès l'import du module.")
+    for stmt in tree.body:
+        constant = isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
+        if not isinstance(stmt, allowed) and not constant and type(stmt).__name__ != "TypeAlias":
+            problems.append(f"Ligne {stmt.lineno} : code exécuté dès l'import du module.")
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and (node.id in _PYTHON_FORBIDDEN or node.id == "open" and not surface.files):
             problems.append(f"Ligne {node.lineno} : « {node.id} » interdit.")

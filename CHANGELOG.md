@@ -8,7 +8,7 @@
 - Règles d'équivalence : `LITERAL_PRECISION`, `SEQUENCE_OPERATOR`, `BOOLEAN_ARITHMETIC`, `MIXED_TYPE_EQUALITY`, `RESERVED_NAME` (refus) ; `MATH_DOMAIN`, `INTEGER_PRECISION`, `STRING_LENGTH_UNITS`, `LOOP_BOUND_INTEGER`, `ZERO_DIVISION_MESSAGE`, `TYPE_UNKNOWN_OPERATION` (avertissements).
 - Modulo de Python reproduit exactement en TypeScript (`__pyMod`).
 - Jeton d'accès (`CODETRANSLATOR_ACCESS_TOKEN`) pour une écoute hors de la machine ; `CODETRANSLATOR_REQUIRE_SANDBOX`.
-- `npm run validate` : tous les contrôles en local et en parallèle, avec un verdict `VALIDÉ`, `INCOMPLET` ou `ÉCHEC`.
+- `npm run validate` : tous les contrôles en local et en parallèle, avec un verdict `VALIDÉ`, `INCOMPLET` ou `ÉCHEC`. `ruff` et `mypy` en font partie s'ils sont installés.
 - `npm run test:server`, `python3 -m sandbox.report`, `scripts/benchmark_engine.py`, `package-lock.json`, `.nvmrc`.
 - Audit : `docs/audit/phase-4.1-*.md`.
 

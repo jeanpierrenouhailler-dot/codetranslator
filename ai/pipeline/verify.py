@@ -210,7 +210,8 @@ def _matches(value: Any, declared: IRType | None) -> bool:
         return isinstance(value, list) and all(_matches(v, declared.type_args[0] if declared.type_args else None) for v in value)
     if declared.name == "bool":
         return isinstance(value, bool)
-    expected = {"int": int, "float": (int, float), "number": (int, float), "string": str}.get(declared.name)
+    kinds: dict[str, type | tuple[type, ...]] = {"int": int, "float": (int, float), "number": (int, float), "string": str}
+    expected = kinds.get(declared.name)
     return expected is None or isinstance(value, expected) and not isinstance(value, bool)
 
 

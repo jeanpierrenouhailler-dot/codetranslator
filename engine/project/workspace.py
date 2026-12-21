@@ -36,7 +36,8 @@ class Workspace:
 
     def read(self, name: str) -> dict[str, Any] | None:
         try:
-            return json.loads((self.path / f"{name}.json").read_text(encoding="utf-8"))
+            data: dict[str, Any] = json.loads((self.path / f"{name}.json").read_text(encoding="utf-8"))
+            return data
         except FileNotFoundError:
             return None
         except ValueError as exc:
@@ -69,7 +70,8 @@ class Workspace:
 
     def read_result(self, key: str) -> dict[str, Any] | None:
         try:
-            return json.loads((self._results / f"{key}.json").read_text(encoding="utf-8"))
+            data: dict[str, Any] = json.loads((self._results / f"{key}.json").read_text(encoding="utf-8"))
+            return data
         except (FileNotFoundError, ValueError):
             return None
 

@@ -57,7 +57,7 @@ def same_value(a: dict[str, Any], b: dict[str, Any], rules: set[str]) -> bool | 
             return False
         pairs = [(a["v"][k], b["v"][k]) for k in a["v"]]
     else:
-        return a["v"] == b["v"]
+        return bool(a["v"] == b["v"])
     results = [same_value(x, y, rules) for x, y in pairs]
     return False if False in results else None if None in results else True
 

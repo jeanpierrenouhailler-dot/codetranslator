@@ -100,7 +100,12 @@ def build_context(kind: str, request_id: str, isolation: Isolation, extra: dict[
     names = {"python": "Python", "typescript": "TypeScript"}
     system = template.format(source=names[source], target=names[target], rules=_RULES[target], builtin=_BUILTIN[target])
     leaks: list[bool] = []
-    _each_text(document, lambda text: leaks.append(has_secret(text)) or text)
+
+    def inspect(text: str) -> str:
+        leaks.append(has_secret(text))
+        return text
+
+    _each_text(document, inspect)
     if any(leaks):
         raise AIProviderError("Un secret n'a pas pu être retiré de la demande. Rien n'a été envoyé.", code="AI_SECRET_FOUND")
     warnings = [f"Texte ressemblant à une instruction dans le code importé : « {t} ». Il est traité comme une donnée." for t in find_instructions(original)]

@@ -52,21 +52,21 @@ def _dispatch(action: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]
         return code, res.to_dict()
 
     if action == "translate":
-        req = TranslationRequest(
+        request = TranslationRequest(
             source_language=str(payload.get("source_language", "")),
             target_language=str(payload.get("target_language", "")),
             file_path=str(payload.get("file_path", "untitled")),
             content=str(payload.get("content", "")),
             use_ai=False,
         )
-        res = engine.preview_translation(req)
-        if res.status == "unavailable":
+        preview = engine.preview_translation(request)
+        if preview.status == "unavailable":
             code = 501
-        elif res.status in ("blocked", "error"):
+        elif preview.status in ("blocked", "error"):
             code = 422
         else:
             code = 200
-        return code, res.to_dict()
+        return code, preview.to_dict()
 
     if action == "validate_ir":
         doc = payload.get("document", payload)

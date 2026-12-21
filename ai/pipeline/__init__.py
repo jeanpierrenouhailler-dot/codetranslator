@@ -224,6 +224,7 @@ class AIService:
             count += 1
             workspace.write("ai_progress", {"state": "running", "request_id": record["id"], "step": count, "current": label, "updated_at": _now()})
 
+        error: str | None
         state, error = "cancelled", "Demande annulée."  # also the outcome if this process is stopped
         sent = False
         try:

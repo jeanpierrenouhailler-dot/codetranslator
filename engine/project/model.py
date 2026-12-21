@@ -279,12 +279,12 @@ def _dependencies(model: ProjectModel, resolver: ModuleResolver) -> None:
                 dep.declared, dep.declared_version = True, declared[key]
     model.dependencies = [d.evaluate(model.source_language, model.target_language) for _, d in sorted(found.items())]
     used = {normalize(d["name"]) if model.source_language == "python" else d["name"] for d in model.dependencies}
-    for dep in model.dependencies:
-        if not dep["declared"]:
+    for entry in model.dependencies:
+        if not entry["declared"]:
             model.project_diagnostics.append(
                 Diagnostic(
                     "DEPENDENCY_UNDECLARED",
-                    f"'{dep['name']}' est importé mais absent des manifestes : paquet non déclaré ou fichier manquant.",
+                    f"'{entry['name']}' est importé mais absent des manifestes : paquet non déclaré ou fichier manquant.",
                     DiagnosticSeverity.WARNING, "project",
                 )
             )

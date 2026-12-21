@@ -132,7 +132,8 @@ def node_calls(code: str, calls: list[tuple[str, list[Any]]]) -> list[Any]:
         proc = subprocess.run(["node", str(path)], capture_output=True, text=True, timeout=30, check=False)
     if proc.returncode:
         raise AssertionError(proc.stderr)
-    return json.loads(proc.stdout)
+    results: list[Any] = json.loads(proc.stdout)
+    return results
 
 
 class DivisionTests(unittest.TestCase):

@@ -52,7 +52,8 @@ GOOD = "export function count(words: string[]): number {\n  return new Set(words
 
 class SimulatedProvider(AIProvider):
     def __init__(self, answer: Callable[[dict[str, Any]], str], *, remote: bool = False) -> None:
-        self.answer, self.remote, self.prompts = answer, remote, []
+        self.answer, self.remote = answer, remote
+        self.prompts: list[tuple[str, str]] = []
 
     provider_id = "simulated"
 
@@ -138,6 +139,7 @@ class ContractTests(unittest.TestCase):
     def test_malformed_and_incomplete_answers_are_rejected(self) -> None:
         texts = ["", "Voici le code :", "```json\n{}\n```", "[]", "null", json.dumps(self.valid)[:-5], "[" * 100_000, '{"code": "a", "code": "b"}']
         texts += [json.dumps({k: v for k, v in self.valid.items() if k != name}) for name in self.valid]
+        change: dict[str, Any]
         for change in (
             {"request_id": "other"}, {"target_language": "python"}, {"schema_version": "2.0.0"}, {"code": ""}, {"code": ["x"]}, {"confidence": 0.99},
             {"changes": []}, {"source_elements": ["other"]}, {"justification": " "}, {"recommended_tests": [{"function": "f"}]},
@@ -217,6 +219,7 @@ class RemoteTests(AICase):
         request = self.ai.prepare(self.project, {"kind": "translate", "path": "main.py"})
         workspace, _ = self.service.open(self.project)
         record = workspace.read(f"ai/{request['id']}")
+        assert record is not None
         workspace.write(f"ai/{request['id']}", {**record, "prompt": record["prompt"] + " "})
         with self.assertRaises(ProjectError):
             self.ai.run(self.project, {"request_id": request["id"], "confirm_remote": request["digest"]})
@@ -535,9 +538,9 @@ class TransportTests(unittest.TestCase):
             self.assertEqual({m.name: m.remote for m in OllamaProvider(url).status().models}, {"small:7b": False, "big:cloud": True, "x:1t-cloud": True})
             for name in ("big:cloud", "x:1t-cloud"):
                 orchestrator = AIOrchestrator.from_settings({"ai_enabled": True, "ai_provider": "ollama", "ai_endpoint": url, "ai_model": name})
-                for kwargs in ({}, {"user_confirmed_remote": True}):  # a confirmation does not replace the permission
+                for confirmed in (False, True):  # a confirmation does not replace the permission
                     with self.assertRaises(AIProviderError):
-                        orchestrator.request_structured("secret", **kwargs)
+                        orchestrator.request_structured("secret", user_confirmed_remote=confirmed)
                 with self.assertRaises(AIProviderError):
                     OllamaProvider(url, name).complete_structured("secret")
             self.assertNotIn("/api/chat", seen)
@@ -549,7 +552,10 @@ class TransportTests(unittest.TestCase):
             "AI_UNAVAILABLE": lambda r: send(r, {"error": "out of memory"}),
         }
         for code, reply in cases.items():
-            with service(lambda r, reply=reply: send(r, TAGS) if r.path == "/api/tags" else reply(r)) as (url, _), self.assertRaises(AIProviderError) as caught:
+            def answer(r: Any, reply: Callable[[Any], None] = reply) -> None:
+                (send(r, TAGS) if r.path == "/api/tags" else reply(r))
+
+            with service(answer) as (url, _), self.assertRaises(AIProviderError) as caught:
                 OllamaProvider(url, "small:7b").complete_structured("x")
             self.assertEqual(caught.exception.code, code)
         with service(lambda r: send(r, {})) as (elsewhere, reached), \
@@ -565,6 +571,7 @@ class TransportTests(unittest.TestCase):
             self.assertEqual(reached, [])
 
     def test_timeout_and_cancellation_are_immediate(self) -> None:
+        started = time.monotonic()
         for code, options in (("AI_TIMEOUT", {"timeout_seconds": 0.5}), ("AI_CANCELLED", {"should_cancel": lambda: time.monotonic() - started > 0.5})):
             with service(lambda r: send(r, TAGS) if r.path == "/api/tags" else time.sleep(8)) as (url, _):
                 started = time.monotonic()

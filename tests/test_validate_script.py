@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from scripts.validate import Check, checks, judge, verdict
 
@@ -40,6 +41,12 @@ class VerdictTests(unittest.TestCase):
         names = {c.name for c in checks()}
         self.assertIn("tests Python : test_validate_script", names)
         self.assertIn("tests du serveur local", names)
+
+    def test_optional_tools_run_only_when_installed(self) -> None:
+        tools = {"lint Python (ruff)", "types Python (mypy)"}
+        for found, expected in (("/usr/bin/tool", tools), (None, set())):
+            with mock.patch("scripts.validate.shutil.which", return_value=found):
+                self.assertEqual({c.name for c in checks()} & tools, expected)
 
 
 if __name__ == "__main__":

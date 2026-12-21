@@ -92,9 +92,10 @@ Défauts trouvés après la rédaction de la partie 1 :
 
 Autres points ouverts :
 
-- `mypy` n'a pas été exécuté : il n'est pas installé ici.
-- `ruff` 0.8.6 a été installé après l'audit, le 2026-12-21. Il a relevé un import et une variable inutilisés, retirés depuis.
-  `npm run validate` lance `ruff` s'il est installé, et signale son absence sinon.
+- `ruff` 0.8.6 et `mypy` 2.5.0 ont été installés après l'audit, le 2026-12-21. `ruff` a relevé un import et une variable
+  inutilisés ; `mypy`, 31 types imprécis dans le code et 31 dans les tests, sans bogue trouvé à la relecture. Tout est corrigé.
+  `npm run validate` les lance s'ils sont installés, et signale leur absence sinon. `mypy` n'est pas en mode strict : il ne
+  vérifie pas le corps des fonctions sans annotation.
 - Décision du 2026-12-21 : pas de CI distante (GitHub demande une facturation). La validation se fait en local par
   `npm run validate`, donc sur une seule machine et une seule version de Python (3.13) : la compatibilité avec Python 3.11
   et 3.12 et avec d'autres distributions Linux n'est pas vérifiée. Le workflow GitHub reste lançable à la main ; il n'a

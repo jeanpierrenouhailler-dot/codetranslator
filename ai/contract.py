@@ -18,7 +18,7 @@ class ContractError(ValueError):
 
 def schema_for(kind: str, request: dict[str, Any]) -> dict[str, Any]:
     """The published schema, narrowed to one request."""
-    schema = copy.deepcopy(json.loads((_SCHEMAS / f"{_NAMES[kind]}.v{CONTRACT_VERSION}.schema.json").read_text(encoding="utf-8")))
+    schema: dict[str, Any] = copy.deepcopy(json.loads((_SCHEMAS / f"{_NAMES[kind]}.v{CONTRACT_VERSION}.schema.json").read_text(encoding="utf-8")))
     for key in ("$schema", "title"):
         schema.pop(key, None)
     for key in ("request_id", "source_language", "target_language"):
@@ -32,7 +32,7 @@ def schema_for(kind: str, request: dict[str, Any]) -> dict[str, Any]:
 def parse_answer(text: str, schema: dict[str, Any]) -> dict[str, Any]:
     """Parse and check an answer. No repair and no guess: a wrong answer is an error."""
     try:
-        value = json.loads(text, object_pairs_hook=_unique)
+        value: dict[str, Any] = json.loads(text, object_pairs_hook=_unique)
     except (ValueError, RecursionError) as exc:
         raise ContractError(f"La réponse n'est pas un JSON valide : {exc}") from exc
     problems: list[str] = []

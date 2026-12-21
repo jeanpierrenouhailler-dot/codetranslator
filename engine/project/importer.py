@@ -22,6 +22,7 @@ import zipfile
 import zlib
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass, field
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -249,7 +250,7 @@ def _folder_entries(root: Path, options: ImportOptions, result: ImportResult) ->
             if not stat.S_ISREG(info.st_mode):
                 result.skipped.append({"path": rel, "reason": "Lien symbolique ou fichier spécial non suivi"})
                 continue
-            yield Entry(rel, info.st_size, lambda limit, full=full: _read_regular(full, limit))
+            yield Entry(rel, info.st_size, partial(_read_regular, full))
 
 
 def check_local_path(raw: str, allowed_roots: Iterable[Path], forbidden: Path | None = None) -> Path:
@@ -310,7 +311,7 @@ def import_zip(archive_path: Path, destination: Path, options: ImportOptions, or
             tops = {name.split("/", 1)[0] for name, _ in members}
             prefix = f"{tops.pop()}/" if len(tops) == 1 and all("/" in name for name, _ in members) else ""
             entries = (
-                Entry(name[len(prefix):], info.file_size, lambda limit, info=info: _read_zip_member(archive, info, limit))
+                Entry(name[len(prefix):], info.file_size, partial(_read_zip_member, archive, info))
                 for name, info in members
             )
             return _ingest(entries, destination, options, result)
@@ -326,6 +327,10 @@ def check_ref(ref: str) -> str:
     if not _REF.match(ref):
         raise ProjectError(f"Référence Git invalide : {ref!r}", code="GIT_INVALID_REF")
     return ref
+
+
+def _read_blob(root: Path, oid: str, _limit: int) -> bytes:
+    return _git(root, "cat-file", "blob", oid)
 
 
 def _git(root: Path, *args: str, stdin: bytes | None = None) -> bytes:
@@ -366,7 +371,7 @@ def import_git(root: Path, destination: Path, options: ImportOptions, ref: str =
         if kind != "blob" or mode == "120000":
             result.skipped.append({"path": path, "reason": "Sous-module ou lien symbolique non suivi"})
             continue
-        entries.append(Entry(path, int(size), lambda limit, oid=oid: _git(root, "cat-file", "blob", oid)))
+        entries.append(Entry(path, int(size), partial(_read_blob, root, oid)))
     return _ingest(entries, destination, options, result)
 
 

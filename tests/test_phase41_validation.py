@@ -7,6 +7,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from engine.core import TranslationEngine
@@ -68,7 +69,7 @@ class TypeScriptCheckTests(unittest.TestCase):
         self.assertEqual((report.status, report.syntax_valid), ("skipped", None))
 
     def test_the_host_check_gets_no_secret_and_ignores_the_current_folder(self) -> None:
-        seen: dict[str, object] = {}
+        seen: dict[str, Any] = {}
         real = validator.subprocess.run
 
         def spy(command, **kwargs):  # type: ignore[no-untyped-def]
@@ -88,9 +89,9 @@ class TypeScriptCheckTests(unittest.TestCase):
             finally:
                 os.chdir(cwd)
             self.assertFalse((Path(folder) / "pwned").exists())
-        self.assertNotIn(folder, " ".join(map(str, seen["command"])))  # type: ignore[arg-type]
-        self.assertNotIn("CT_TEST_SECRET", seen["env"])  # type: ignore[operator]
-        self.assertNotIn("PATH", seen["env"])  # type: ignore[operator]
+        self.assertNotIn(folder, " ".join(map(str, seen["command"])))
+        self.assertNotIn("CT_TEST_SECRET", seen["env"])
+        self.assertNotIn("PATH", seen["env"])
         if os.name == "posix":
             self.assertIsNotNone(seen["limits"])
 

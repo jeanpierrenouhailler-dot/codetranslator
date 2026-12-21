@@ -286,8 +286,8 @@ class ModuleLinker:
         )
 
         by_alias = {alias: target for alias, target in namespaces.values()}
-        for alias, members in used_namespace_members.items():
-            for name, location in sorted(members, key=lambda m: m[0]):
+        for alias, used in used_namespace_members.items():
+            for name, location in sorted(used, key=lambda m: m[0]):
                 found = self.index.lookup(by_alias[alias], name)
                 if found is None:
                     error("SYMBOL_NOT_FOUND", f"'{name}' est introuvable dans le module '{alias}'.", location)

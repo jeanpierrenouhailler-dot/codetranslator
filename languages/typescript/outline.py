@@ -97,7 +97,8 @@ class _Outliner:
         i += 1
         if self.at(i).value == "type" and self.at(i + 1).value != "from":
             i += 1
-        kind, alias, names = "side_effect", None, []
+        kind, alias = "side_effect", None
+        names: list[tuple[str, str]] = []
         while True:
             tok = self.at(i)
             if tok.value == "{":

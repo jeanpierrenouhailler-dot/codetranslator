@@ -170,13 +170,13 @@ def translate_project(
     owners = {t: p for p, t in targets.items()}
     invalid: set[str] = set()
     for target, problems in found.items():
-        path = owners.get(target)
-        if path is None:
+        owner = owners.get(target)
+        if owner is None:
             model.project_diagnostics.extend(problems)
             continue
-        diagnostics[path].extend(problems)
+        diagnostics[owner].extend(problems)
         if any(is_blocking(d) for d in problems):
-            invalid.add(path)
+            invalid.add(owner)
     if invalid:
         incomplete = _dependents(model, blocked | invalid)
         ready = set(targets) - incomplete - invalid

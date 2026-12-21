@@ -64,15 +64,16 @@ jobs:
         run: python3 -m unittest tests.test_phase41_conformance tests.test_phase3_sandbox -v
 
   python-lint:
-    name: Lint Python (ruff)
+    name: Lint et types Python (ruff, mypy)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: pip install 'ruff==0.8.6'
-      - run: ruff check backend engine languages ai sandbox tests
+      - run: pip install 'ruff==0.8.6' 'mypy==2.5.0'
+      - run: ruff check backend engine languages ai sandbox tests scripts
+      - run: mypy backend engine languages ai sandbox tests scripts
 
   frontend:
     name: Frontend (types, build, serveur local)

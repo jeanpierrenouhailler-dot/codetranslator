@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from typing import Any
 
 from engine.conformance.compare import compare_calls, same_text, same_value
 from engine.diagnostics.errors import ProjectError
@@ -41,7 +42,7 @@ class RefusalTests(ProjectCase):
 
 class RuleTests(unittest.TestCase):
     def test_each_normalization_is_named(self) -> None:
-        cases = [
+        cases: list[tuple[dict[str, Any], dict[str, Any], set[str]]] = [
             ({"t": "float", "v": "5.0", "integral": True}, {"t": "float", "v": "5.0"}, {"INTEGRAL_FLOAT"}),
             ({"t": "null"}, {"t": "null", "undefined": True}, {"UNDEFINED_VALUE"}),
             ({"t": "string", "v": "a"}, {"t": "string", "v": "a"}, set()),
@@ -50,9 +51,9 @@ class RuleTests(unittest.TestCase):
             rules: set[str] = set()
             self.assertIs(same_value(a, b, rules), True)
             self.assertEqual(rules, expected)
-        for a, b, expected in (("True 5.0\n", "true 5\n", {"BOOLEAN_TEXT", "INTEGRAL_FLOAT_TEXT"}), ("None", "null", {"NULL_TEXT"})):
+        for left, right, expected in (("True 5.0\n", "true 5\n", {"BOOLEAN_TEXT", "INTEGRAL_FLOAT_TEXT"}), ("None", "null", {"NULL_TEXT"})):
             rules = set()
-            self.assertTrue(same_text(a, b, rules))
+            self.assertTrue(same_text(left, right, rules))
             self.assertEqual(rules, expected)
 
     def test_normalization_never_hides_a_difference(self) -> None:
@@ -78,7 +79,8 @@ class ValidationTests(ProjectCase):
             path.write_text(text.replace(edit[1], edit[2]))
         self.project = project
         self.service.validate(project, {"confirm_execution": True, "cases": cases})
-        return self.service.validation(project, {})["report"]
+        report: dict = self.service.validation(project, {})["report"]
+        return report
 
     @staticmethod
     def outcomes(report: dict) -> dict[str, set[str]]:
