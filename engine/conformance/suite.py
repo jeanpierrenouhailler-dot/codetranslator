@@ -111,7 +111,7 @@ def fingerprint() -> str:
 
 def _run_project(cases: list[Case], service: Any, folder: Path) -> dict[str, dict[str, Any]]:
     """Import, translate and validate a folder holding the files of `cases`."""
-    source, target = cases[0].direction, DIRECTIONS[cases[0].direction][0]
+    target = DIRECTIONS[cases[0].direction][0]
     project = folder / uuid.uuid4().hex[:8]
     for case in cases:
         for path, code in case.files.items():

@@ -92,7 +92,8 @@ Défauts trouvés après la rédaction de la partie 1 :
 
 Autres points ouverts :
 
-- `ruff` et `mypy` n'ont pas été exécutés : ils ne sont pas installés ici et leur téléchargement n'a pas été autorisé.
+- `mypy` n'a pas été exécuté : il n'est pas installé ici.
+- `ruff` 0.8.6 a été installé après l'audit, le 2026-12-21. Il a relevé un import et une variable inutilisés, retirés depuis.
   `npm run validate` lance `ruff` s'il est installé, et signale son absence sinon.
 - Décision du 2026-12-21 : pas de CI distante (GitHub demande une facturation). La validation se fait en local par
   `npm run validate`, donc sur une seule machine et une seule version de Python (3.13) : la compatibilité avec Python 3.11

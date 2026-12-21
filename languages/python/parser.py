@@ -10,7 +10,6 @@ from __future__ import annotations
 import ast
 import io
 import tokenize
-from typing import Any
 
 from engine.analysis import AnalysisResult
 from engine.analysis.treesitter import create_python_parser
