@@ -57,7 +57,9 @@ nœud par nœud), et les 245 cas de conformité restent conformes.
 
 ## Limites connues, non traitées
 
-- Un même projet est analysé trois fois (import, analyse, traduction) : les deux analyses en trop font environ 60 % du temps du grand projet.
-  Mettre ce modèle en cache demanderait de garantir son invalidation ; ce n'est pas fait.
+- Le total du tableau additionne import, analyse et traduction, et chaque étape analyse le projet. Dans l'application, l'étape
+  « analyse » ne tourne à part que si l'on inverse le sens de traduction : importer puis traduire coûte donc import +
+  traduction, soit environ 3,6 s pour le grand projet Py → TS. La traduction relit le projet au lieu de réutiliser l'analyse
+  de l'import : chaque action est un processus distinct, et un cache sur disque devrait être invalidé sans erreur.
 - Le lieur (`engine/project/linker.py`) reconstruit chaque fonction même sans import à réécrire.
 - Aucune mesure sur Windows, macOS ou une machine plus modeste.

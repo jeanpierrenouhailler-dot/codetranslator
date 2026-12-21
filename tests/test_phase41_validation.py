@@ -106,6 +106,19 @@ class TypeScriptCheckTests(unittest.TestCase):
             )
         self.assertEqual(result.validation["status"], "skipped")  # type: ignore[index]
         self.assertIsNone(result.validation["syntax_valid"])  # type: ignore[index]
+        self.assertIn("n'a pas été vérifié", result.message)
+        self.assertNotIn("effectuée", result.message)
+
+    def test_a_compile_failure_is_not_announced_as_a_translation(self) -> None:
+        from languages.typescript import generator
+
+        engine = TranslationEngine(create_default_registry())
+        request = TranslationRequest("python", "typescript", "a.py", "def f(a: int) -> int:\n    return a\n")
+        with mock.patch.object(generator.TypeScriptGenerator, "generate", lambda *_: ("export const x: number = 'a';\n", [])):
+            result = engine.preview_translation(request)
+        self.assertEqual((result.status, result.validation["syntax_valid"]), ("error", False))  # type: ignore[index]
+        self.assertIn("en échec", result.message)
+        self.assertNotIn("effectuée", result.message)
 
 
 if __name__ == "__main__":

@@ -473,6 +473,18 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 </span>
               </div>
 
+              {outcome.validation && (outcome.validation.syntax_valid !== true || outcome.validation.metadata?.isolation === 'none') && (
+                <p
+                  className={`text-xs ${
+                    outcome.validation.syntax_valid === false
+                      ? 'text-red-700 dark:text-red-400'
+                      : 'text-amber-700 dark:text-amber-400'
+                  }`}
+                >
+                  {outcome.validation.message}
+                </p>
+              )}
+
               {outcome.diagnostics.length > 0 && (
                 <ul className="space-y-1.5 border-t border-slate-100 dark:border-slate-800 pt-3 font-mono text-xs">
                   {outcome.diagnostics.map((d, idx) => (

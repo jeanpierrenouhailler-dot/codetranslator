@@ -26,8 +26,8 @@ python3 -m engine.conformance.suite           # vérifie, n'écrit rien
 python3 -m engine.conformance.suite --write   # enregistre engine/conformance/results/python-typescript.json
 ```
 
-Dernière exécution enregistrée : 245/245 cas conformes à l'attendu, 52,3 s, 742 comparaisons d'exécution
-(395 + 347), le 2026-12-20. Environnement : Debian 13, noyau 6.12, x86-64, Python 3.13.5, Node v22.24.0, tsc 7.1.2,
+Dernière exécution enregistrée : 245/245 cas conformes à l'attendu, 57,1 s, 742 comparaisons d'exécution
+(395 + 347), le 2026-12-21. Environnement : Debian 13, noyau 6.12, x86-64, Python 3.13.5, Node v22.24.0, tsc 7.1.2,
 sandbox Bubblewrap.
 
 Le fichier de résultats porte une **empreinte** (SHA-256 du moteur, des connecteurs, du catalogue et du harnais). Si le code
@@ -70,6 +70,10 @@ Le détail (nombre de cas, codes d'avertissement, cas refusés) est servi par `G
 du catalogue.
 
 ## Défauts trouvés et corrigés pendant la Phase 4.1
+
+Sept de ces quatorze lignes étaient des différences **silencieuses** : A7, A8, A9, A14, A15, le message d'une division
+décimale par zéro et `+` sur un type inconnu. Les autres étaient déjà refusées ou annoncées, mais trop tard ou avec un
+message trompeur ; les refus venant de `tsc` pouvaient en plus être masqués par le défaut A3.
 
 | Défaut (audit) | Avant | Maintenant |
 | --- | --- | --- |

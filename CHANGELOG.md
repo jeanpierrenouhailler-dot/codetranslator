@@ -17,9 +17,10 @@
 - Une erreur de syntaxe dans un fichier ne masque plus les erreurs de types des autres.
 - Le parseur TypeScript exige une vraie fin d'instruction (`x = a as number;` n'est plus lu comme trois instructions).
 - Interface : « compilation : non vérifiée » quand rien n'a été vérifié, « (hors sandbox) » le cas échéant ; libellés « Phase 1 » retirés.
+- Le message d'une traduction ne dit plus « effectuée » quand le code généré ne compile pas ou n'a pas été vérifié ; l'interface en affiche la raison.
 - CI : tâches séparées, aucune erreur masquée, `npm ci`, versions fixées.
 - Référence FastAPI : les routes POST lisent leur corps JSON (elles répondaient toutes 422) ; contrôle des noms d'hôte.
-- Parcours de l'IR environ 25 % plus rapide sur un projet de 200 fichiers (mesuré).
+- Import, analyse et traduction d'un projet de 200 fichiers : durée totale réduite de 20 à 25 % (mesuré).
 
 ### Supprimé
 - `data/codetranslator.sqlite` n'est plus suivi par git (le fichier local est conservé).

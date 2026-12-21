@@ -226,10 +226,12 @@ class TranslationEngine:
 
         warnings = tuple(d.message for d in all_diags if d.severity == DiagnosticSeverity.WARNING)
         final_status = "completed" if validation_report.syntax_valid is not False else "error"
-        message = (
-            f"Traduction {request.source_language} → {request.target_language} effectuée via IR v{CURRENT_IR_VERSION} "
-            f"(validation cible : {validation_report.status})."
-        )
+        pair = f"{request.source_language} → {request.target_language}"
+        message = {
+            True: f"Traduction {pair} effectuée via IR v{CURRENT_IR_VERSION} ; le code cible passe la vérification.",
+            False: f"Traduction {pair} en échec : le code généré ne passe pas la vérification de la cible.",
+            None: f"Traduction {pair} générée via IR v{CURRENT_IR_VERSION}, mais le code cible n'a pas été vérifié.",
+        }[validation_report.syntax_valid]
         return TranslationResult(
             status=final_status,
             source_language=request.source_language,

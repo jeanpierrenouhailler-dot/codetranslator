@@ -63,6 +63,7 @@ Défauts trouvés après la rédaction de la partie 1 :
 | A23 | P1 | La référence FastAPI répondait 422 à **toutes** les routes POST : `from __future__ import annotations` lui faisait lire le corps JSON comme un paramètre d'URL. | essai uvicorn réel |
 | A24 | P2 | `data/codetranslator.sqlite` était suivi par git (0 projet, 3 travaux, 5 paramètres). | `git ls-files` |
 | A25 | P2 | L'interface charge Monaco et des polices depuis Internet. | `index.html`, `CodeSurface` |
+| A26 | P2 | Le message d'une traduction disait « effectuée » même quand le code généré ne compilait pas ; la raison d'une compilation non vérifiée n'apparaissait qu'au survol. | `engine/core/__init__.py`, `TranslateView.tsx` |
 
 ## 2. Corrections et points ouverts
 
@@ -76,7 +77,7 @@ Défauts trouvés après la rédaction de la partie 1 :
 | A6 | Corrigé avec réserve | `tsc` en sandbox ; sans sandbox, sur la machine avec environnement réduit et limites, signalé | `tests/test_phase41_validation.py` ; le risque hors sandbox est réduit, pas éliminé |
 | A7–A15 | Corrigés | Refus ou avertissements dédiés ; modulo de Python exact | suite de conformité 245/245, `tests/test_phase41_conformance.py` |
 | A10 | Corrigé | Matrice calculée à partir des résultats enregistrés, invalidée si le code change | `tests/test_phase41_conformance.py` |
-| A11 | Corrigé, non exécuté | CI réécrite en tâches séparées, sans `\|\| true` | le workflow n'a pas encore tourné sur GitHub |
+| A11 | Corrigé, non exécuté | CI réécrite en tâches séparées, sans `\|\| true` | les jobs n'ont pas démarré (facturation GitHub) |
 | A16 | Corrigé | 400 `BAD_REQUEST` | `npm run test:server` |
 | A17 | Corrigé | « compilation : non vérifiée », « (hors sandbox) », libellés « Phase 1 » retirés | vérifié dans le navigateur |
 | A18 | Corrigé | Champ `isolation` dans le résultat | `tests/test_phase41_validation.py` |
@@ -86,15 +87,28 @@ Défauts trouvés après la rédaction de la partie 1 :
 | A22 | Corrigé | `end_statement()` : fin d'instruction obligatoire | `tests/test_phase41_conformance.py` |
 | A23 | Corrigé | Annotations évaluées normalement | `tests/test_phase41_fastapi.py` |
 | A24 | Corrigé | Retiré de l'index git, ignoré | `git status` |
+| A26 | Corrigé | Trois messages distincts : vérifié, en échec, non vérifié ; raison affichée | `tests/test_phase41_validation.py`, navigateur |
 | A25 | **Ouvert** | Documenté dans SECURITY.md ; repli sur une zone de texte sans réseau | — |
 
 Autres points ouverts :
 
 - `ruff` et `mypy` n'ont pas été exécutés : ils ne sont pas installés ici et leur téléchargement n'a pas été autorisé.
   La CI installe `ruff==0.8.6` ; sa première exécution peut révéler des erreurs.
-- La CI n'a pas encore tourné : la disponibilité de la sandbox sur les machines Ubuntu 24.04 de GitHub n'est pas établie.
+- La CI n'a pas encore tourné : GitHub refuse de démarrer les jobs pour un motif de facturation du compte. La disponibilité de la sandbox sur les machines Ubuntu 24.04 de GitHub n'est pas établie.
   Si elle manque, le job le dit et les tests d'exécution sont ignorés, pas réussis.
 - L'application Desktop (Tauri) n'est ni construite ni testée.
 - `bun.lock` est conservé mais n'est plus la référence : `package-lock.json` l'est.
 - Le message d'une division décimale par zéro diffère (avertissement, pas correction).
-- Un projet est analysé trois fois par traduction ([performances](phase-4.1-performance.md)).
+- La traduction d'un projet refait l'analyse de l'import ([performances](phase-4.1-performance.md)).
+
+### États de l'interface vérifiés dans le navigateur
+
+| État | Comment il a été obtenu | Affichage |
+| --- | --- | --- |
+| Succès, compilation en sandbox | instance normale | « compilation : ok » |
+| Pas de sandbox | instance sans bus systemd utilisateur : l'auto-test échoue vraiment | « compilation : ok (hors sandbox) », « Exécution refusée », raison de l'échec |
+| Pas de sandbox, `CODETRANSLATOR_REQUIRE_SANDBOX=1` | même instance | « compilation : non vérifiée » ; projet : « Traduction partielle : compilation non vérifiée » ; bouton de validation désactivé |
+| Échec de compilation | générateur volontairement fautif ; sa réponse, simulée dans la page | « compilation : échec », erreur `tsc` affichée |
+| Matrice à jour, puis périmée | modification du moteur sans relancer la suite | « Vérifié pour un sous-ensemble défini », puis « Résultats périmés » |
+
+Les états des propositions de l'IA n'ont pas été revus dans le navigateur pendant cette phase ; leurs tests automatiques passent.
