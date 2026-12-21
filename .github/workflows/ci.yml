@@ -72,8 +72,8 @@ jobs:
         with:
           python-version: '3.13'
       - run: pip install 'ruff==0.8.6' 'mypy==2.5.0'
-      - run: ruff check backend engine languages ai sandbox tests scripts
-      - run: mypy backend engine languages ai sandbox tests scripts
+      - run: ruff check backend engine languages ai sandbox tests scripts deb
+      - run: mypy backend engine languages ai sandbox tests scripts deb
 
   frontend:
     name: Frontend (types, build, serveur local)

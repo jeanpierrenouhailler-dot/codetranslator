@@ -8,6 +8,31 @@ Une **assistance IA** facultative, désactivée par défaut, peut proposer du co
 
 Pour migrer un projet, ouvrez l'espace **Projets**. Voir [la migration de projets](docs/architecture/projects.md).
 
+## Installation sous Debian (paquet .deb)
+
+Le paquet `codetranslator_<version>_amd64.deb` est joint aux [releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases).
+Il demande Node.js >= 22.18, plus récent que celui de Debian 13 : installez-le d'abord, par exemple depuis NodeSource.
+
+```bash
+sudo apt install ./codetranslator_0.5.1_amd64.deb
+```
+
+Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un terminal :
+
+| Commande | Effet |
+| --- | --- |
+| `codetranslator` | Démarre le serveur local si besoin et ouvre `http://localhost:3210` dans le navigateur. |
+| `codetranslator stop` | Arrête le serveur. Fermer l'onglet ne l'arrête pas. |
+| `codetranslator status` | Dit s'il est en marche. |
+| `codetranslator serve` | Le lance dans le terminal, pour voir ses messages. |
+
+- Réglages : `~/.config/codetranslator/env`, une ligne `NOM=valeur` par variable, par exemple `PORT=3300`.
+- Données : `~/.local/share/codetranslator`. `sudo apt remove codetranslator` ne les supprime pas.
+- Mise à jour : arrêtez le serveur avant d'installer la nouvelle version.
+- L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
+
+Pour construire le paquet : `npm run build:deb` (résultat dans `release/`).
+
 ## Architecture du monorepo
 
 - `src/` (et `apps/web/README.md`) : Interface React + TypeScript + Tailwind v4 + Monaco Editor.
@@ -17,6 +42,7 @@ Pour migrer un projet, ouvrez l'espace **Projets**. Voir [la migration de projet
 - `engine/` : Cœur modulaire Python sans dépendance frontend ni IA (`core`, `ir`, `analysis`, `project`, `translation`, `validation`, `diagnostics`).
 - `languages/` : Contrat `LanguageAdapter`, registre, matrice de compatibilité et connecteur expérimental `demo-exp`.
 - `ai/` : Assistance IA facultative : fournisseurs, protection des données, contrôle des propositions.
+- `deb/` : Lanceur, service et entrée de menu du paquet Debian.
 - `sandbox/` : Exécution isolée (Bubblewrap, seccomp, cgroups) et politiques par langage. Voir [la sandbox](docs/architecture/security.md).
 - `shared/schemas/` : Schémas JSON Schema versionnés et exemple IR v0.1.0.
 - `examples/projects/` : Cinq projets de démonstration multi-fichiers.

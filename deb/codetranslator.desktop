@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=CodeTranslator
+GenericName=Traduction de code
+Comment=Traduire du code et migrer des projets entre Python et TypeScript, en local
+Exec=codetranslator
+Icon=codetranslator
+Terminal=false
+Categories=Development;
+Keywords=python;typescript;traduction;migration;
+Actions=stop;
+
+[Desktop Action stop]
+Name=Arrêter le serveur
+Exec=codetranslator stop

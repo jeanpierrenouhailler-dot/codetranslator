@@ -15,4 +15,5 @@ data/*.sqlite*
 
 __pycache__/
 .mypy_cache/
+release/
 *.pyc

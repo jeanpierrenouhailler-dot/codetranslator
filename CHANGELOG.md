@@ -9,6 +9,7 @@
 - Modulo de Python reproduit exactement en TypeScript (`__pyMod`).
 - Jeton d'accès (`CODETRANSLATOR_ACCESS_TOKEN`) pour une écoute hors de la machine ; `CODETRANSLATOR_REQUIRE_SANDBOX`.
 - `npm run validate` : tous les contrôles en local et en parallèle, avec un verdict `VALIDÉ`, `INCOMPLET` ou `ÉCHEC`. `ruff` et `mypy` en font partie s'ils sont installés.
+- Paquet Debian `amd64` (`npm run build:deb`) : commande `codetranslator`, entrée de menu, serveur démarré à la demande. Le paquet est déballé, lancé et testé avant d'être conservé.
 - `npm run test:server`, `python3 -m sandbox.report`, `scripts/benchmark_engine.py`, `package-lock.json`, `.nvmrc`.
 - Audit : `docs/audit/phase-4.1-*.md`.
 

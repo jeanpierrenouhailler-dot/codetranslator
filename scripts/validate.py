@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TIMEOUT = 600
 WORKERS = 6  # the sandbox tests measure time limits: do not saturate the machine
-PYTHON_FOLDERS = ("backend", "engine", "languages", "ai", "sandbox", "tests", "scripts")
+PYTHON_FOLDERS = ("backend", "engine", "languages", "ai", "sandbox", "tests", "scripts", "deb")
 # Optional tools: they run when they are installed, and the verdict names the missing ones.
 TOOLS = {
     "ruff": ("lint Python (ruff)", ["ruff", "check", *PYTHON_FOLDERS]),

@@ -1,0 +1,8 @@
+[Unit]
+Description=CodeTranslator, serveur local
+Documentation=file:///usr/share/doc/codetranslator/README.md
+
+# Started on demand by the `codetranslator` command, never at login.
+[Service]
+Type=exec
+ExecStart=/usr/bin/codetranslator serve
