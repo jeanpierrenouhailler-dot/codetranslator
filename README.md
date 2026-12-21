@@ -8,6 +8,9 @@ Une **assistance IA** facultative, désactivée par défaut, peut proposer du co
 
 Pour migrer un projet, ouvrez l'espace **Projets**. Voir [la migration de projets](docs/architecture/projects.md).
 
+**Version 0.5.1**, publiée le 2026-12-21 en préversion avec un paquet Debian. Ce qu'il reste à faire est listé dans
+[CONTEXT.md](CONTEXT.md).
+
 ## Installation sous Debian (paquet .deb)
 
 Le paquet `codetranslator_<version>_amd64.deb` est joint aux [releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases).
@@ -31,12 +34,10 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - Mise à jour : arrêtez le serveur avant d'installer la nouvelle version.
 - L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
 
-Pour construire le paquet : `npm run build:deb` (résultat dans `release/`).
-
 ## Architecture du monorepo
 
 - `src/` (et `apps/web/README.md`) : Interface React + TypeScript + Tailwind v4 + Monaco Editor.
-- `apps/desktop/` : Squelette Tauri 2 avec permissions minimales.
+- `apps/desktop/` : Squelette Tauri 2 avec permissions minimales, ni construit ni testé.
 - `server.ts` : Serveur Express + `node:sqlite` implémentant `/api/v1` en direct pour l'aperçu local.
 - `backend/` : Architecture Python FastAPI + SQLite (`api`, `application`, `projects`, `persistence`).
 - `engine/` : Cœur modulaire Python sans dépendance frontend ni IA (`core`, `ir`, `analysis`, `project`, `translation`, `validation`, `diagnostics`).
@@ -58,8 +59,13 @@ npm ci
 # Serveur de développement Web + API SQLite : http://localhost:3000, accessible depuis cette machine seulement
 npm run dev
 
-# Validation complète avant un commit : tous les contrôles ci-dessous, en parallèle (environ une minute)
+# Validation complète avant un commit : tous les contrôles ci-dessous, en parallèle (environ une minute).
+# Il n'y a pas de CI distante. ruff et mypy en font partie s'ils sont installés :
+#   uv tool install ruff==0.8.6 && uv tool install mypy==2.5.0
 npm run validate
+
+# Paquet Debian amd64, construit puis testé : release/codetranslator_<version>_amd64.deb
+npm run build:deb
 
 # Vérification TypeScript
 npm run lint

@@ -2,6 +2,8 @@
 
 ## 0.5.1 — 2026-12-20 (Phase 4.1 : Consolidation du moteur Python ↔ TypeScript)
 
+Publiée le 2026-12-21 en préversion (`v0.5.1`), avec le paquet `codetranslator_0.5.1_amd64.deb`.
+
 ### Ajouté
 - Suite de conformité (`engine/conformance/suite.py`) : 245 cas dans les deux sens, exécutés en sandbox, résultats enregistrés avec une empreinte du code.
 - Matrice de compatibilité fondée sur ces résultats : champ `verification` et états `SUPPORTED`, `PARTIAL`, `UNSUPPORTED`, `NOT_VERIFIED` par construction, affichés dans « État du moteur ».
@@ -23,6 +25,7 @@
 - La validation est locale. Le workflow GitHub, réécrit sans erreur masquée, ne se lance plus que manuellement.
 - Référence FastAPI : les routes POST lisent leur corps JSON (elles répondaient toutes 422) ; contrôle des noms d'hôte.
 - Import, analyse et traduction d'un projet de 200 fichiers : durée totale réduite de 20 à 25 % (mesuré).
+- Code Python vérifié par `ruff` 0.8.6 et `mypy` 2.5.0 (versions fixées) : un import et une variable inutilisés retirés, 62 types imprécis corrigés, sans changement de comportement.
 
 ### Supprimé
 - `data/codetranslator.sqlite` n'est plus suivi par git (le fichier local est conservé).
