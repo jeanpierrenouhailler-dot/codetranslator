@@ -1,9 +1,8 @@
 name: CI
 
+# Manual only: the project is validated locally with `npm run validate`, and hosted runners are not used.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 # Every job reports its own result. No step hides a failure: a tool that cannot run makes its job fail,
 # except the sandbox, whose absence is reported as such (the tests that need it are then skipped).

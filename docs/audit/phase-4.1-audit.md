@@ -77,12 +77,12 @@ Défauts trouvés après la rédaction de la partie 1 :
 | A6 | Corrigé avec réserve | `tsc` en sandbox ; sans sandbox, sur la machine avec environnement réduit et limites, signalé | `tests/test_phase41_validation.py` ; le risque hors sandbox est réduit, pas éliminé |
 | A7–A15 | Corrigés | Refus ou avertissements dédiés ; modulo de Python exact | suite de conformité 245/245, `tests/test_phase41_conformance.py` |
 | A10 | Corrigé | Matrice calculée à partir des résultats enregistrés, invalidée si le code change | `tests/test_phase41_conformance.py` |
-| A11 | Corrigé, non exécuté | CI réécrite en tâches séparées, sans `\|\| true` | les jobs n'ont pas démarré (facturation GitHub) |
+| A11 | Corrigé, non exécuté | CI réécrite en tâches séparées, sans `\|\| true` | workflow jamais exécuté ; remplacé par la validation locale (`npm run validate`) |
 | A16 | Corrigé | 400 `BAD_REQUEST` | `npm run test:server` |
 | A17 | Corrigé | « compilation : non vérifiée », « (hors sandbox) », libellés « Phase 1 » retirés | vérifié dans le navigateur |
 | A18 | Corrigé | Champ `isolation` dans le résultat | `tests/test_phase41_validation.py` |
 | A19 | Corrigé | Versions 0.5.1, `engines` Node, descriptions | lecture |
-| A20 | Corrigé | Le test d'annulation suit sa propre unité | `tests/test_phase3_sandbox.py` |
+| A20 | Corrigé | Les trois tests concernés suivent leur propre unité ; deux échouaient encore quand d'autres sandbox tournaient | `tests/test_phase3_sandbox.py` |
 | A21 | Partiel | Corps JSON et noms d'hôte corrigés (A23) ; projets importés, validation et IA restent absents de FastAPI | `tests/test_phase41_fastapi.py` |
 | A22 | Corrigé | `end_statement()` : fin d'instruction obligatoire | `tests/test_phase41_conformance.py` |
 | A23 | Corrigé | Annotations évaluées normalement | `tests/test_phase41_fastapi.py` |
@@ -93,9 +93,11 @@ Défauts trouvés après la rédaction de la partie 1 :
 Autres points ouverts :
 
 - `ruff` et `mypy` n'ont pas été exécutés : ils ne sont pas installés ici et leur téléchargement n'a pas été autorisé.
-  La CI installe `ruff==0.8.6` ; sa première exécution peut révéler des erreurs.
-- La CI n'a pas encore tourné : GitHub refuse de démarrer les jobs pour un motif de facturation du compte. La disponibilité de la sandbox sur les machines Ubuntu 24.04 de GitHub n'est pas établie.
-  Si elle manque, le job le dit et les tests d'exécution sont ignorés, pas réussis.
+  `npm run validate` lance `ruff` s'il est installé, et signale son absence sinon.
+- Décision du 2026-12-21 : pas de CI distante (GitHub demande une facturation). La validation se fait en local par
+  `npm run validate`, donc sur une seule machine et une seule version de Python (3.13) : la compatibilité avec Python 3.11
+  et 3.12 et avec d'autres distributions Linux n'est pas vérifiée. Le workflow GitHub reste lançable à la main ; il n'a
+  jamais tourné.
 - L'application Desktop (Tauri) n'est ni construite ni testée.
 - `bun.lock` est conservé mais n'est plus la référence : `package-lock.json` l'est.
 - Le message d'une division décimale par zéro diffère (avertissement, pas correction).

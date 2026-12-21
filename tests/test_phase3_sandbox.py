@@ -16,6 +16,8 @@ import tempfile
 import threading
 import time
 import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
@@ -36,6 +38,21 @@ def scopes() -> str:
     return subprocess.run(
         ["systemctl", "--user", "list-units", "--all", "--no-legend", "codetranslator-sandbox-*"], capture_output=True, text=True, check=True
     ).stdout.strip()
+
+
+@contextmanager
+def own_units() -> Iterator[list[str]]:
+    """Names of the units started inside the block: other sandboxes may be active on the machine."""
+    units: list[str] = []
+    uuid4 = backend.uuid.uuid4
+
+    def record() -> object:
+        value = uuid4()
+        units.append(f"codetranslator-sandbox-{value.hex}.scope")
+        return value
+
+    with mock.patch.object(backend.uuid, "uuid4", record):
+        yield units
 
 
 def marked(marker: str) -> list[str]:
@@ -197,14 +214,16 @@ class AttackTests(unittest.TestCase):
         self.assertLessEqual(result.memory_peak_bytes or 0, 64 * 1024 * 1024)
 
     def test_fork_bomb_is_contained(self) -> None:
-        result = self.python(
-            "import os, time\nmade = 0\ntry:\n    while True:\n        if os.fork() == 0:\n            time.sleep(60)\n        made += 1\n"
-            "except OSError:\n    print('limit', made, flush=True)\n    os._exit(0)\n",
-            max_processes=16,
-        )
+        with own_units() as units:
+            result = self.python(
+                "import os, time\nmade = 0\ntry:\n    while True:\n        if os.fork() == 0:\n            time.sleep(60)\n        made += 1\n"
+                "except OSError:\n    print('limit', made, flush=True)\n    os._exit(0)\n",
+                max_processes=16,
+            )
         self.assertIn("processes", result.limits_hit)
         self.assertLess(int(result.stdout.split()[1]), 16)
-        self.assertEqual(scopes(), "")
+        self.assertEqual(len(units), 1)
+        self.assertNotIn(units[0], scopes())
 
     def test_disk_and_output_floods_are_bounded(self) -> None:
         code = "try:\n    with open('big', 'wb') as f:\n        while True:\n            f.write(b'0' * 65536)\nexcept OSError as e:\n    print(e.strerror)\n"
@@ -261,14 +280,16 @@ class AttackTests(unittest.TestCase):
     # -- cleanup --------------------------------------------------------------------------
     def test_detached_children_die_with_the_run(self) -> None:
         marker = f"ct-marker-{os.getpid()}"
-        result = self.python(
-            "import os, subprocess, sys\n"
-            f"p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)', '{marker}'], start_new_session=True,"
-            " stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\nprint('left', p.pid)\n"
-        )
+        with own_units() as units:
+            result = self.python(
+                "import os, subprocess, sys\n"
+                f"p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)', '{marker}'], start_new_session=True,"
+                " stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\nprint('left', p.pid)\n"
+            )
         self.assertEqual((result.status, result.exit_code), ("completed", 0), result.stderr)
         self.assertEqual(marked(marker), [])
-        self.assertEqual(scopes(), "")
+        self.assertEqual(len(units), 1)
+        self.assertNotIn(units[0], scopes())
 
     def test_cancellation_kills_everything(self) -> None:
         marker = f"ct-cancel-{os.getpid()}"

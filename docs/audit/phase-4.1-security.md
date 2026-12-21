@@ -44,10 +44,11 @@ maintenant les fichiers en erreur de syntaxe et relance `tsc` sur le reste.
 
 Aucune protection n'a été retirée. Changements :
 
-- le test d'annulation (A20) vérifie l'unité de **sa** propre exécution, et non toutes celles de la machine ;
-- `python3 -m sandbox.report` écrit l'état de la sandbox et le résultat de chaque contrôle d'isolation ; la CI le publie,
-  et signale par un avertissement que les tests d'exécution sont **ignorés** quand la sandbox manque.
+- trois tests (A20 : annulation, processus détachés, multiplication de processus) vérifient l'unité de **leur** propre
+  exécution, et non toutes celles de la machine ;
+- `python3 -m sandbox.report` écrit l'état de la sandbox et le résultat de chaque contrôle d'isolation.
+  `npm run validate` rend `INCOMPLET`, et non `VALIDÉ`, quand la sandbox manque et que des tests sont ignorés.
 
 Plateforme vérifiée : **Linux x86-64, Debian 13, noyau 6.12** (24 tests d'attaque et d'isolation réussis). Windows et
-macOS : exécution refusée, non testés, non conformes. La CI GitHub (Ubuntu 24.04) installe Bubblewrap et lève la restriction
-AppArmor ; ce job **n'a pas encore tourné** : sa réussite sur cette plateforme n'est pas établie.
+macOS : exécution refusée, non testés, non conformes. La validation est
+locale : aucune autre distribution Linux n'a été essayée.

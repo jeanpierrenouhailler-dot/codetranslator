@@ -34,7 +34,7 @@ Le fichier de résultats porte une **empreinte** (SHA-256 du moteur, des connect
 change sans que la suite soit relancée, la matrice affiche « Connecteur expérimental — résultats périmés » et toutes les
 constructions passent à `NOT_VERIFIED`. Le test `tests/test_phase41_conformance.py` échoue dans ce cas.
 
-Sans sandbox, la suite ne s'exécute pas : `SuiteRunTests` est **ignoré** avec la raison, et la CI l'écrit dans son résumé.
+Sans sandbox, la suite ne s'exécute pas : `SuiteRunTests` est **ignoré** avec la raison, et `npm run validate` rend alors `INCOMPLET`.
 Un test ignoré n'est pas compté comme réussi.
 
 ## Matrice issue des résultats

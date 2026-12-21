@@ -8,6 +8,7 @@
 - Règles d'équivalence : `LITERAL_PRECISION`, `SEQUENCE_OPERATOR`, `BOOLEAN_ARITHMETIC`, `MIXED_TYPE_EQUALITY`, `RESERVED_NAME` (refus) ; `MATH_DOMAIN`, `INTEGER_PRECISION`, `STRING_LENGTH_UNITS`, `LOOP_BOUND_INTEGER`, `ZERO_DIVISION_MESSAGE`, `TYPE_UNKNOWN_OPERATION` (avertissements).
 - Modulo de Python reproduit exactement en TypeScript (`__pyMod`).
 - Jeton d'accès (`CODETRANSLATOR_ACCESS_TOKEN`) pour une écoute hors de la machine ; `CODETRANSLATOR_REQUIRE_SANDBOX`.
+- `npm run validate` : tous les contrôles en local et en parallèle, avec un verdict `VALIDÉ`, `INCOMPLET` ou `ÉCHEC`.
 - `npm run test:server`, `python3 -m sandbox.report`, `scripts/benchmark_engine.py`, `package-lock.json`, `.nvmrc`.
 - Audit : `docs/audit/phase-4.1-*.md`.
 
@@ -18,7 +19,7 @@
 - Le parseur TypeScript exige une vraie fin d'instruction (`x = a as number;` n'est plus lu comme trois instructions).
 - Interface : « compilation : non vérifiée » quand rien n'a été vérifié, « (hors sandbox) » le cas échéant ; libellés « Phase 1 » retirés.
 - Le message d'une traduction ne dit plus « effectuée » quand le code généré ne compile pas ou n'a pas été vérifié ; l'interface en affiche la raison.
-- CI : tâches séparées, aucune erreur masquée, `npm ci`, versions fixées.
+- La validation est locale. Le workflow GitHub, réécrit sans erreur masquée, ne se lance plus que manuellement.
 - Référence FastAPI : les routes POST lisent leur corps JSON (elles répondaient toutes 422) ; contrôle des noms d'hôte.
 - Import, analyse et traduction d'un projet de 200 fichiers : durée totale réduite de 20 à 25 % (mesuré).
 

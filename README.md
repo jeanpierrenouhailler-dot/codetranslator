@@ -32,6 +32,9 @@ npm ci
 # Serveur de développement Web + API SQLite : http://localhost:3000, accessible depuis cette machine seulement
 npm run dev
 
+# Validation complète avant un commit : tous les contrôles ci-dessous, en parallèle (environ une minute)
+npm run validate
+
 # Vérification TypeScript
 npm run lint
 

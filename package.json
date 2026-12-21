@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "validate": "python3 scripts/validate.py",
     "test:python": "python3 -m unittest discover -s tests -p 'test_*.py' -v",
     "test:server": "node --test 'tests/server/*.test.ts'"
   },
