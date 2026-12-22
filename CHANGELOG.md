@@ -22,6 +22,10 @@
 - L'assistance IA refuse un projet vers C++, comme vers JavaScript et Java.
 - Moteur `0.8.0-phase5`.
 
+### Documentation
+- README réécrit : badges, icônes, sommaire, tableau des cinq sens avec leurs chiffres de conformité (cas `same`, `warned`, `blocked`), constructions traduites et bloquées, prérequis de développement (JDK 21, g++ 14), arborescence du monorepo, table de la documentation, feuille de route par phase.
+- CONTEXT.md complété : état chiffré, tout ce qui a été fait phase par phase (avec les commits), méthode suivie pour ajouter un couple de langages, règles de travail, et l'ensemble du reste à faire (release, réserves de la Phase 4.1, documentation à rattraper, prochains couples, constructions encore bloquées, limites connues de chaque sens, plateformes).
+
 ## 0.7.0 — Non publiée (Phase 5 : Python → Java)
 
 ### Ajouté

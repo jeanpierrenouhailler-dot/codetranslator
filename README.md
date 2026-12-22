@@ -1,20 +1,116 @@
-# CodeTranslator
+# 🔁 CodeTranslator
 
-Plateforme open source local-first destinée à traduire du code informatique d'un langage de programmation vers un autre.
+![Version](https://img.shields.io/badge/version-0.8.0-blue)
+![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.5.1-lightgrey)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-652%2F652%20cas-brightgreen)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
+![Plateforme](https://img.shields.io/badge/sandbox-Linux%20x86--64-FCC624?logo=linux&logoColor=black)
+![Licence](https://img.shields.io/badge/licence-MIT-green)
 
-> **Statut Phase 5** : CodeTranslator traduit un sous-ensemble de Python et de TypeScript, dans les deux sens, et de Python vers JavaScript, Java et C++, pour un fichier ou un projet complet. Ce sous-ensemble est défini par une [suite de conformité](docs/audit/phase-4.1-conformance.md) de 652 cas (cinq sens), exécutée en sandbox ; « État du moteur » montre l'état de chaque construction. Aucun langage n'est pris en charge dans son ensemble. Le JavaScript produit porte les types de la source en commentaires JSDoc, vérifiés par `tsc --checkJs --strict`. Le Java produit (Java 21, une classe de méthodes statiques par module) est compilé par `javac` ; ses types viennent des annotations Python, obligatoires sur les paramètres. Le C++ produit (C++20, un en-tête par module dans son espace de noms) est vérifié par `g++` ; il s'appuie sur `pyrt`, émise dans chaque en-tête, qui reproduit les règles de Python. JavaScript, Java et C++ ne sont pas encore des langages source. Ce qu'il ne sait pas traduire est bloqué et expliqué. **Un projet exporté n'est pas prouvé équivalent : testez-le.** Sous Linux x86-64, l'onglet **Validation** exécute la source et la cible dans une sandbox et signale leurs différences ; ailleurs, l'exécution est refusée.
+Plateforme open source **local-first** qui traduit du code d'un langage de programmation vers un autre, avec un moteur
+déterministe, sans IA obligatoire et sans service distant.
 
-Une **assistance IA** facultative, désactivée par défaut, peut proposer du code pour les éléments bloqués, avec un modèle local Ollama. Chaque proposition est vérifiée, puis vous l'acceptez ou la refusez. Voir [l'assistance IA](docs/architecture/ai.md).
+> [!IMPORTANT]
+> **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **652 cas** exécutés en sandbox. Aucun langage n'est
+> pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
+> jamais deviné.
+>
+> **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
+> sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-Pour migrer un projet, ouvrez l'espace **Projets**. Voir [la migration de projets](docs/architecture/projects.md).
+📍 **Version 0.8.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
+Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
-**Version 0.6.0** en cours (non publiée) ; la dernière préversion publiée est la 0.5.1 (2026-12-21), avec un paquet Debian. Ce qu'il reste à faire est listé dans
-[CONTEXT.md](CONTEXT.md).
+---
 
-## Installation sous Debian (paquet .deb)
+## 📑 Sommaire
 
-Le paquet `codetranslator_<version>_amd64.deb` est joint aux [releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases).
-Il demande Node.js >= 22.18, plus récent que celui de Debian 13 : installez-le d'abord, par exemple depuis NodeSource.
+- [✨ Fonctionnalités](#-fonctionnalités)
+- [🔀 Sens de traduction](#-sens-de-traduction)
+- [🧩 Ce qui est traduit, ce qui est bloqué](#-ce-qui-est-traduit-ce-qui-est-bloqué)
+- [🛡️ Sandbox et validation](#️-sandbox-et-validation)
+- [🤖 Assistance IA facultative](#-assistance-ia-facultative)
+- [📦 Installation sous Debian](#-installation-sous-debian-paquet-deb)
+- [🧑‍💻 Développement](#-développement)
+- [🗂️ Architecture du monorepo](#️-architecture-du-monorepo)
+- [🔐 Accès au serveur](#-accès-au-serveur)
+- [📚 Documentation](#-documentation)
+- [🗺️ Feuille de route](#️-feuille-de-route)
+- [📄 Licence](#-licence)
+
+---
+
+## ✨ Fonctionnalités
+
+| | Fonctionnalité | Détail |
+| --- | --- | --- |
+| 📝 | **Traduction d'un fichier** | Éditeurs Monaco source et cible, diagnostics, inspecteur de l'IR, vérification du code produit par le vrai compilateur. |
+| 📁 | **Migration d'un projet** | Import d'un dossier, d'une archive ZIP, d'un dépôt Git local ou d'un dépôt GitHub public ; graphe de dépendances, traduction annulable et reprenable, comparaison, export dans un nouveau dossier ou en ZIP. Voir [la migration de projets](docs/architecture/projects.md). |
+| 🧪 | **Validation en sandbox** | La source et la cible sont exécutées avec les mêmes entrées (fonctions, tests, programmes) ; les différences sont signalées. |
+| 📊 | **État du moteur** | Matrice des constructions fondée uniquement sur les résultats enregistrés de la suite de conformité. |
+| 🤖 | **Assistance IA** | Facultative, désactivée par défaut, locale (Ollama) ; chaque proposition est vérifiée puis acceptée ou refusée par vous. |
+| 💾 | **Local-first** | Projets, réglages et historiques dans SQLite, sur votre machine. |
+| 🌗 | **Interface** | React 19, Tailwind v4, modes clair et sombre. |
+
+## 🔀 Sens de traduction
+
+Cinq sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+(`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
+avertissement, `blocked` = refus attendu avec un diagnostic précis.
+
+| Sens | Code produit | Vérifié par | Cas | same / warned / blocked |
+| --- | --- | --- | ---: | --- |
+| 🐍 Python → 🟦 TypeScript | Modules ES, types tirés de Python | `tsc --noEmit --strict` | 130 | 41 / 19 / 70 |
+| 🟦 TypeScript → 🐍 Python | Modules Python annotés | `ast.parse`, `compile` | 115 | 32 / 20 / 63 |
+| 🐍 Python → 🟨 JavaScript | Modules ES2022, types en commentaires JSDoc | `tsc --checkJs --strict` | 130 | 41 / 19 / 70 |
+| 🐍 Python → ☕ Java | Java 21, une classe de méthodes statiques par module | `javac` | 135 | 63 / 5 / 67 |
+| 🐍 Python → ⚙️ C++ | C++20, un en-tête par module dans son espace de noms | `g++ -std=c++20` | 142 | 75 / 4 / 63 |
+
+- **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
+  utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
+  modulo, index négatifs, véracité, égalité, affichage des nombres, `int()`, `float()`, `round()` au pair, messages
+  des exceptions. C'est pourquoi ces deux sens ont moins d'avertissements que TypeScript.
+- **C++** : l'ordre d'évaluation de Python est respecté là où il se verrait ; `finally` est reproduit ; une
+  exception Python garde son nom et sa hiérarchie (`except ArithmeticError` intercepte `ZeroDivisionError`).
+- JavaScript, Java et C++ ne sont **pas encore des langages source**.
+
+## 🧩 Ce qui est traduit, ce qui est bloqué
+
+✅ **Traduit** (selon le sens, voir « État du moteur ») : fonctions typées et valeurs par défaut ; entiers, flottants,
+textes, booléens, listes ; `if` / `elif` / `else`, `while`, `for` sur `range()` ou sur une liste, `break`,
+`continue` ; `try` / `except` / `finally`, `raise`, `assert` ; imports entre modules du projet ; `print`, `len`,
+`str`, `int`, `float`, `round`, `abs`, `min`, `max`, `math.sqrt`, `math.floor`, `math.ceil` ; docstrings et commentaires.
+
+⛔ **Bloqué, avec un diagnostic** : classes et héritage, dictionnaires et ensembles, compréhensions, lambdas,
+générateurs, `async`, décorateurs, f-strings et méthodes de texte, tranches, plusieurs blocs `except`, `global`,
+affectations multiples, `match`, `with`, bibliothèques externes, noms réservés du langage cible, et toute construction
+dont le comportement changerait dans la cible.
+
+## 🛡️ Sandbox et validation
+
+- 🐧 **Linux x86-64 uniquement** : Bubblewrap, espaces de noms, filtre seccomp, limites cgroup relues dans le noyau,
+  auto-test d'isolation avant chaque usage. **Ailleurs, l'exécution est refusée.**
+- 🚫 Sans réseau, sans accès à vos fichiers ; chaque exécution part d'une copie.
+- 🔁 Chaque exécution est répétée pour repérer les résultats variables (horloge, hasard).
+- 📄 Rapport de conformité en JSON et Markdown, joint aux exports. Il ne conclut jamais à l'équivalence.
+
+Voir [la sandbox](docs/architecture/security.md) et [SECURITY.md](SECURITY.md).
+
+## 🤖 Assistance IA facultative
+
+Désactivée par défaut. Un modèle **local** Ollama peut proposer du code pour les éléments bloqués d'un projet
+(vers Python ou TypeScript uniquement pour l'instant). Chaque proposition est contrôlée (noms, dépendances, syntaxe,
+compilation, tests, comportement), puis vous l'acceptez ou la refusez. Aucun envoi distant sans confirmation
+explicite ; les secrets sont masqués. L'IA ne remplace jamais l'analyseur, l'IR, les générateurs, les validateurs ni
+les tests. Voir [l'assistance IA](docs/architecture/ai.md).
+
+## 📦 Installation sous Debian (paquet .deb)
+
+Le paquet `codetranslator_<version>_amd64.deb` est joint aux
+[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : 0.5.1).
+Il demande **Node.js >= 22.18**, plus récent que celui de Debian 13 : installez-le d'abord, par exemple depuis NodeSource.
 
 ```bash
 sudo apt install ./codetranslator_0.5.1_amd64.deb
@@ -24,42 +120,44 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 
 | Commande | Effet |
 | --- | --- |
-| `codetranslator` | Démarre le serveur local si besoin et ouvre `http://localhost:3210` dans le navigateur. |
-| `codetranslator stop` | Arrête le serveur. Fermer l'onglet ne l'arrête pas. |
-| `codetranslator status` | Dit s'il est en marche. |
-| `codetranslator serve` | Le lance dans le terminal, pour voir ses messages. |
+| ▶️ `codetranslator` | Démarre le serveur local si besoin et ouvre `http://localhost:3210` dans le navigateur. |
+| ⏹️ `codetranslator stop` | Arrête le serveur. Fermer l'onglet ne l'arrête pas. |
+| ℹ️ `codetranslator status` | Dit s'il est en marche. |
+| 🖥️ `codetranslator serve` | Le lance dans le terminal, pour voir ses messages. |
 
-- Réglages : `~/.config/codetranslator/env`, une ligne `NOM=valeur` par variable, par exemple `PORT=3300`.
-- Données : `~/.local/share/codetranslator`. `sudo apt remove codetranslator` ne les supprime pas.
-- Mise à jour : arrêtez le serveur avant d'installer la nouvelle version.
-- L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
+- ⚙️ Réglages : `~/.config/codetranslator/env`, une ligne `NOM=valeur` par variable, par exemple `PORT=3300`.
+- 💾 Données : `~/.local/share/codetranslator`. `sudo apt remove codetranslator` ne les supprime pas.
+- 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
+- 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
+- ⚠️ Le paquet 0.5.1 ne contient que Python ↔ TypeScript : les sens JavaScript, Java et C++ arriveront avec le
+  prochain paquet.
 
-## Architecture du monorepo
+## 🧑‍💻 Développement
 
-- `src/` (et `apps/web/README.md`) : Interface React + TypeScript + Tailwind v4 + Monaco Editor.
-- `apps/desktop/` : Squelette Tauri 2 avec permissions minimales, ni construit ni testé.
-- `server.ts` : Serveur Express + `node:sqlite` implémentant `/api/v1` en direct pour l'aperçu local.
-- `backend/` : Architecture Python FastAPI + SQLite (`api`, `application`, `projects`, `persistence`).
-- `engine/` : Cœur modulaire Python sans dépendance frontend ni IA (`core`, `ir`, `analysis`, `project`, `translation`, `validation`, `diagnostics`).
-- `languages/` : Contrat `LanguageAdapter`, registre, matrice de compatibilité et connecteur expérimental `demo-exp`.
-- `ai/` : Assistance IA facultative : fournisseurs, protection des données, contrôle des propositions.
-- `deb/` : Lanceur, service et entrée de menu du paquet Debian.
-- `sandbox/` : Exécution isolée (Bubblewrap, seccomp, cgroups) et politiques par langage. Voir [la sandbox](docs/architecture/security.md).
-- `shared/schemas/` : Schémas JSON Schema versionnés et exemple IR v0.1.0.
-- `examples/projects/` : Cinq projets de démonstration multi-fichiers.
-- `tests/` : Tests unitaires, sécurité, IR, connecteurs et persistance SQLite.
-- `docs/` : Documentation d'architecture, feuille de route et ADR.
+### Prérequis
 
-## Commandes principales
+| Outil | Rôle | Version essayée |
+| --- | --- | --- |
+| Node.js | Serveur, interface, `tsc` | 22.24 (>= 22.18 requis, voir `.nvmrc`) |
+| Python | Moteur (bibliothèque standard seule) | 3.13.5 |
+| Bubblewrap | Sandbox | 0.12.0 |
+| OpenJDK | Sens Python → Java | 21.0.13 |
+| g++ | Sens Python → C++ | 14.2 |
+| ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
+
+Sans JDK ou sans g++, le sens concerné ne peut pas être vérifié : le résultat le dit, il n'est jamais présenté comme
+vérifié.
+
+### Commandes
 
 ```bash
-# Dépendances, aux versions exactes de package-lock.json (Node >= 22.18, voir .nvmrc)
+# Dépendances, aux versions exactes de package-lock.json
 npm ci
 
 # Serveur de développement Web + API SQLite : http://localhost:3000, accessible depuis cette machine seulement
 npm run dev
 
-# Validation complète avant un commit : tous les contrôles ci-dessous, en parallèle (environ une minute).
+# ✅ Validation complète avant un commit : tous les contrôles en parallèle (environ une minute).
 # Il n'y a pas de CI distante. ruff et mypy en font partie s'ils sont installés :
 #   uv tool install ruff==0.8.6 && uv tool install mypy==2.5.0
 npm run validate
@@ -73,23 +171,55 @@ npm run lint
 # Build frontend
 npm run build
 
-# Tests automatisés Python (nécessitent les dépendances npm et Node.js >= 22.18)
+# Tests automatisés Python
 npm run test:python
 
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité, des projets d'une douzaine de cas en parallèle (sandbox requise, JDK 21 pour Java, g++ pour C++) ; --write enregistre les résultats de la matrice
+# Suite de conformité : cinq sens, projets d'une douzaine de cas en parallèle (environ 45 s, sandbox requise)
+# --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
+python3 -m engine.conformance.suite --write
 
 # Mesures de performance
 python3 scripts/benchmark_engine.py
 
-# API FastAPI (si FastAPI et Uvicorn sont installés)
+# API FastAPI de référence (si FastAPI et Uvicorn sont installés)
 uvicorn backend.api.main:app --reload --port 8000
 ```
 
-## Accès au serveur
+`npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 198 tests, aucun ignoré, conformité 652/652 (Debian 13).
+
+## 🗂️ Architecture du monorepo
+
+```text
+├── src/                 🖥️  Interface React + TypeScript + Tailwind v4 + Monaco
+├── server.ts            🚪 Serveur Express + node:sqlite (/api/v1), appelle le moteur Python
+├── engine/              ⚙️  Moteur Python sans dépendance frontend ni IA
+│   ├── ir/              │   IR versionnée v0.3.0
+│   ├── analysis/        │   analyse, graphe de dépendances
+│   ├── project/         │   import, traduction, export de projets
+│   ├── validation/      │   règles d'équivalence sémantique
+│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java, C++)
+├── languages/           🔤 Connecteurs : python, typescript, javascript, java, cpp, demo-exp
+├── sandbox/             🛡️  Bubblewrap, seccomp, cgroups, politiques par langage
+├── ai/                  🤖 Assistance IA facultative : fournisseurs, protection des données, contrôles
+├── backend/             🐍 Référence FastAPI + SQLite
+├── apps/desktop/        🪟 Squelette Tauri 2 (ni construit ni testé)
+├── deb/                 📦 Lanceur, service et entrée de menu du paquet Debian
+├── shared/schemas/      📐 Schémas JSON versionnés
+├── examples/projects/   🧪 Cinq projets de démonstration multi-fichiers
+├── tests/               ✅ Tests unitaires, sécurité, IR, connecteurs, sandbox, conformité
+├── scripts/             🔧 validate.py, build_deb.py, benchmark_engine.py
+└── docs/                📚 Architecture, audits, ADR, feuille de route
+```
+
+Chaque langage implémente `LanguageAdapter` (`languages/base.py`). Le moteur Python est la source de vérité unique :
+le serveur Express l'appelle (`python3 -m engine.cli`), comme la référence FastAPI.
+
+## 🔐 Accès au serveur
 
 Le serveur écoute sur `127.0.0.1` : il n'est accessible que depuis cette machine, et refuse les autres sites (en-têtes
 `Host` et `Origin`).
@@ -98,16 +228,44 @@ Le serveur écoute sur `127.0.0.1` : il n'est accessible que depuis cette machin
 | --- | --- |
 | `CODETRANSLATOR_HOST` | Adresse d'écoute. Une adresse non locale (`0.0.0.0`, adresse du réseau) exige un jeton. |
 | `CODETRANSLATOR_ACCESS_TOKEN` | Jeton d'accès (24 à 200 caractères `A-Z a-z 0-9 . _ ~ -`). Sans lui, un jeton aléatoire est affiché au démarrage. |
-| `CODETRANSLATOR_REQUIRE_SANDBOX=1` | Sans sandbox, ne lance pas `tsc` sur la machine : la compilation reste « non vérifiée ». |
+| `CODETRANSLATOR_REQUIRE_SANDBOX=1` | Sans sandbox, ne lance pas les compilateurs (`tsc`, `javac`, `g++`) sur la machine : la compilation reste « non vérifiée ». |
 
 Même avec le jeton, l'import d'un dossier local et l'exécution restent réservés à la machine elle-même. Voir
 [SECURITY.md](SECURITY.md) et [l'audit de sécurité](docs/audit/phase-4.1-security.md).
 
-## Audit de la Phase 4.1
+## 📚 Documentation
 
-[Audit](docs/audit/phase-4.1-audit.md) · [conformité](docs/audit/phase-4.1-conformance.md) ·
-[sécurité](docs/audit/phase-4.1-security.md) · [performances](docs/audit/phase-4.1-performance.md)
+| Sujet | Document |
+| --- | --- |
+| 🏗️ Vue d'ensemble | [docs/architecture/overview.md](docs/architecture/overview.md) |
+| 🔤 Connecteurs de langages | [docs/architecture/language-adapters.md](docs/architecture/language-adapters.md) |
+| 📐 IR | [docs/architecture/ir.md](docs/architecture/ir.md) |
+| 📁 Projets | [docs/architecture/projects.md](docs/architecture/projects.md) |
+| 🛡️ Sandbox | [docs/architecture/security.md](docs/architecture/security.md) |
+| 🤖 IA | [docs/architecture/ai.md](docs/architecture/ai.md) |
+| 🌐 API | [docs/architecture/api.md](docs/architecture/api.md) |
+| 🔎 Audit Phase 4.1 | [audit](docs/audit/phase-4.1-audit.md) · [conformité](docs/audit/phase-4.1-conformance.md) · [sécurité](docs/audit/phase-4.1-security.md) · [performances](docs/audit/phase-4.1-performance.md) |
+| 🧭 Décisions | [docs/decisions/](docs/decisions/) (ADR 001 à 005) |
+| 📌 État et reste à faire | [CONTEXT.md](CONTEXT.md) |
 
-## Licence
+## 🗺️ Feuille de route
 
-MIT — voir `LICENSE`.
+| Phase | État |
+| --- | --- |
+| 0 · Fondations (IR, contrats, SQLite, API, interface) | ✅ terminée |
+| 1 · Moteur réel Python ↔ TypeScript | ✅ terminée |
+| 2 · Projets multi-fichiers | ✅ terminée |
+| 3 · Sandbox et validation comportementale | ✅ terminée |
+| 4 · Assistance IA facultative | ✅ terminée |
+| 4.1 · Consolidation, conformité, paquet Debian, préversion 0.5.1 | ✅ terminée, validée sous réserve |
+| 5 · Tous les couples de langages que la machine permet, un à la fois | 🚧 en cours |
+
+**Phase 5** — ✅ Python → JavaScript (0.6.0) · ✅ Python → Java (0.7.0) · ✅ Python → C++ (0.8.0) ·
+⏭️ prochain proposé : **JavaScript → TypeScript** · puis C → Rust, C++ → Rust, Ruby → Python · après installation
+d'outils : Java → Kotlin, PHP → Python, R → Python, MATLAB → Python (Octave), C# → Java (.NET).
+
+Détails : [docs/roadmap.md](docs/roadmap.md) et [CONTEXT.md](CONTEXT.md).
+
+## 📄 Licence
+
+MIT — voir [LICENSE](LICENSE).
