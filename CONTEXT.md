@@ -8,18 +8,19 @@ Point d'étape au 2026-12-22, pour reprendre le travail. À tenir à jour en fin
   `codetranslator_0.5.1_amd64.deb` et son `SHA256SUMS`. Le dépôt est privé.
 - **Phases** : 1 à 4 terminées. Phase 4.1 (consolidation du moteur) terminée, **validée sous réserve** des points
   ouverts ci-dessous. **Phase 5 en cours** : traduire, un couple à la fois, tout ce que la machine permet.
-- **Moteur** : `0.6.0-phase5` (version 0.6.0 non publiée), IR v0.3.0. Sens disponibles, tous `experimental` :
-  Python → TypeScript, TypeScript → Python, Python → JavaScript. Seul le sous-ensemble défini par la suite de
-  conformité (375 cas sur les trois sens) est traduit, le reste est bloqué et expliqué.
-- **Dernière validation** (`npm run validate`, Debian 13, Python 3.13.5, Node 22.24.0) : `VALIDÉ`, 174 tests,
-  aucun ignoré, ruff et mypy sans signalement ; conformité 375/375.
+- **Moteur** : `0.7.0-phase5` (versions 0.6.0 et 0.7.0 non publiées), IR v0.3.0. Sens disponibles, tous
+  `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java. Seul le
+  sous-ensemble défini par la suite de conformité (510 cas sur les quatre sens) est traduit, le reste est bloqué et
+  expliqué.
+- **Dernière validation** (`npm run validate`, Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13) : `VALIDÉ`,
+  184 tests, aucun ignoré, ruff et mypy sans signalement ; conformité 510/510.
 
 ## Règles de travail en vigueur
 
 - **Pas de CI distante** : la facturation GitHub n'est pas activée, par choix. `npm run validate` avant chaque commit ;
   seul `VALIDÉ` compte (`INCOMPLET` = des tests ont été ignorés). Le workflow GitHub ne se lance qu'à la main.
 - Tout changement dans `engine/`, `languages/` ou le catalogue de conformité impose
-  `python3 -m engine.conformance.suite --write` (environ 55 s), sinon la matrice est « périmée » et un test échoue.
+  `python3 -m engine.conformance.suite --write` (environ 30 s), sinon la matrice est « périmée » et un test échoue.
 - `ruff` 0.8.6 et `mypy` 2.5.0 sont installés avec `uv tool` (hors du projet).
 - Pas de téléchargement ni d'appel à une IA distante sans accord explicite ; les modèles « cloud » d'Ollama sont
   distants. Modèles locaux autorisés : `qwen2.5:7b`, `qwen2.5:14b`.
@@ -35,7 +36,7 @@ Point d'étape au 2026-12-22, pour reprendre le travail. À tenir à jour en fin
    la réinstallation.
    Le lanceur laissait le navigateur écrire dans le terminal (et l'attendait s'il n'était pas ouvert) : corrigé dans
    les sources après la release. Le `.deb` joint à la release `v0.5.1` n'a pas cette correction : elle sera dans la
-   0.6.0 (`npm run build:deb`, puis `sudo apt install ./release/codetranslator_0.6.0_amd64.deb`).
+   prochaine version (`npm run build:deb`, puis `sudo apt install ./release/codetranslator_0.7.0_amd64.deb`).
 2. **Node.js** : le paquet demande Node.js >= 22.18, absent de Debian 13 (Node 20). Choisir entre embarquer Node
    dans le paquet et documenter NodeSource (situation actuelle).
 3. **Mise à jour** : un serveur déjà lancé garde l'ancien code après une mise à jour du paquet. Il faut l'arrêter à
@@ -60,12 +61,17 @@ Point d'étape au 2026-12-22, pour reprendre le travail. À tenir à jour en fin
 11. **Fenêtre de bureau** : `apps/desktop` (Tauri 2) n'est qu'un squelette, ni construit ni testé. Le construire
     demande de télécharger les crates Rust (à autoriser). L'application s'ouvre aujourd'hui dans le navigateur.
 12. **Sandbox** : uniquement Linux x86-64 (Bubblewrap). Backend Podman sans privilège, puis macOS et Windows.
-13. **Langages (Phase 5)** : fait, Python → JavaScript. Prochain proposé : **Python → Java** (javac/java 21
-    présents). Ensuite, possibles sur cette machine : JavaScript → TypeScript (demande un analyseur JavaScript),
-    Python → C++ (g++ 14), C → Rust et C++ → Rust (rustc 1.100), Ruby → Python (ruby 3.3). Demandent une
-    installation : Java → Kotlin (kotlinc), PHP → Python (php), R → Python (Rscript), MATLAB → Python (Octave),
-    C# → Java (.NET). Windows 11 et macOS sont disponibles si un couple l'exige. Restent aussi : classes,
-    dictionnaires et équivalents de bibliothèques démontrés.
+13. **Langages (Phase 5)** : faits, Python → JavaScript (0.6.0) et Python → Java (0.7.0). Prochain proposé :
+    **Python → C++** (g++ 14 présent ; même démarche que Java : types tirés des annotations, fonctions utilitaires
+    qui reproduisent Python, compilation en sandbox). Ensuite, possibles sur cette machine : JavaScript → TypeScript
+    (demande un analyseur JavaScript et l'inférence des types), C → Rust et C++ → Rust (rustc 1.100), Ruby → Python
+    (ruby 3.3). Demandent une installation : Java → Kotlin (kotlinc), PHP → Python (php), R → Python (Rscript),
+    MATLAB → Python (Octave), C# → Java (.NET). Windows 11 et macOS sont disponibles si un couple l'exige. Restent
+    aussi : classes, dictionnaires et équivalents de bibliothèques démontrés.
+14. **Java, limites connues** : un `int` Python devient un `long` (débordement au-delà de 2^63, signalé) ; une
+    fonction appelée avec un entier là où Python annonce `float` affiche `3.0` au lieu de `3` (la comparaison le
+    classe « identique après normalisation », règle des flottants entiers) ; les paramètres sans annotation sont refusés ; toutes les classes sont dans le paquet par
+    défaut.
 
 ## Repères
 

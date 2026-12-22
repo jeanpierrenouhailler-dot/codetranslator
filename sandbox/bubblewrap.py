@@ -60,6 +60,23 @@ json.dump(checks, sys.stdout)
 '''
 
 
+# A small, predictable JVM: one GC thread, client compiler only, no class-data archive to write.
+_JVM_OPTIONS = ("-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:CICompilerCount=1", "-Xss4m", "-Xshare:auto")
+
+
+def _system_jdk() -> tuple[str, str | None] | None:
+    """JDK home under /usr/lib/jvm, and the /etc folder its configuration links point to."""
+    javac = shutil.which("javac")
+    if not javac:
+        return None
+    home = Path(javac).resolve().parent.parent
+    if not home.is_relative_to("/usr/lib/jvm") or not (home / "bin" / "java").is_file():
+        return None
+    # Only the JDK's own folder (/etc/java-21-openjdk): certificates (/etc/ssl) serve the network, which is cut.
+    config = Path("/etc") / f"java-{home.name.split('-')[1]}-openjdk" if home.name.startswith("java-") else None
+    return str(home), str(config) if config and config.is_dir() else None
+
+
 def _system_python() -> tuple[str, dict[str, str]] | None:
     """Interpreter visible in the sandbox; a home-installed one is mounted alone."""
     for candidate in ("/usr/bin/python3", "/usr/local/bin/python3"):
@@ -87,6 +104,13 @@ class BubblewrapRunner(SandboxRunner):
         node = shutil.which("node")
         if node:
             found["node"] = (["/opt/tools/node"], {str(Path(node).resolve()): "/opt/tools/node"})
+        jdk = _system_jdk()
+        if jdk:
+            # The JDK is under /usr/lib (already visible); Debian links part of its configuration into /etc.
+            home, config = jdk
+            mounts = {config: config} if config else {}
+            found["java"] = ([f"{home}/bin/java", *_JVM_OPTIONS, "-Xmx256m"], mounts)
+            found["javac"] = ([f"{home}/bin/javac", *(f"-J{o}" for o in _JVM_OPTIONS), "-J-Xmx768m"], mounts)
         compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
         if compilers:
             found["tsc"] = (["/opt/tsc/tsc"], {str(compilers[0].resolve().parent): "/opt/tsc"})
@@ -94,11 +118,11 @@ class BubblewrapRunner(SandboxRunner):
 
     def tool_versions(self) -> dict[str, str]:
         versions = {}
-        for tool, flag in (("python", "-VV"), ("node", "--version"), ("tsc", "--version")):
+        for tool, flag in (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version")):
             if tool in self.tools:
                 with tempfile.TemporaryDirectory() as empty:
                     result = self._run(ExecutionRequest(tool, empty, flag, ExecutionPolicy(max_memory_mb=512, max_processes=64)))
-                versions[tool] = result.stdout.strip() if result.exit_code == 0 else "indisponible"
+                versions[tool] = (result.stdout.strip().splitlines() or [""])[0] if result.exit_code == 0 else "indisponible"
         return versions
 
     # -- availability -----------------------------------------------------------------

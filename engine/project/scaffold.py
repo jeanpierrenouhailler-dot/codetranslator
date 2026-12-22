@@ -30,6 +30,8 @@ def _test_functions(model: ProjectModel, path: str) -> list[str]:
 
 def scaffold(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:
     """Build generated files from the modules in `ready`; returns files and launch scripts."""
+    if model.target_language == "java":
+        return _java(model, ready, set(taken))
     if model.target_language in ("typescript", "javascript"):
         return _typescript(model, ready, set(taken), _slug(name), model.target_language == "javascript")
     return _python(model, ready, set(taken), _slug(name))
@@ -136,6 +138,83 @@ def _typescript(
         },
         indent=2,
     ) + "\n"
+    return files, launches
+
+
+def _java_class(path: str) -> str:
+    return posixpath.basename(path).removesuffix(".java")
+
+
+def _java(model: ProjectModel, ready: set[str], taken: set[str]) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Launchers are classes with a main method; the README says how to compile and run them."""
+    files: dict[str, str] = {}
+    launches: list[dict[str, Any]] = []
+    classes = {_java_class(p).lower() for p in model.layout.paths.values()}
+
+    def free_class(wanted: str) -> str:
+        candidate, n = wanted, 2
+        while candidate.lower() in classes or f"{candidate}.java".lower() in {t.lower() for t in taken | set(files)}:
+            candidate, n = f"{wanted}{n}", n + 1
+        classes.add(candidate.lower())
+        return candidate
+
+    started: list[tuple[str, str]] = []
+    for entry in model.graph.entry_points:
+        path = entry["path"]
+        if path not in ready:
+            launches.append(_launch_record({"name": path, "origin": path, "command": f"python {path}"}, None, "Point d'entrée non traduit."))
+            continue
+        module = model.linked[path].module
+        if not module.entry_statements and not executable(module.statements):
+            continue
+        command = f"java -cp out {_java_class(model.layout.paths[path])}"
+        started.append((path, command))
+        launches.append(_launch_record({"name": path, "origin": path, "command": f"python {path}"}, command))
+    for script in model.launch_scripts:
+        module_path, function = script["module"], script["function"]
+        target = None
+        if module_path in ready and function:
+            fn = next((f for f in model.linked[module_path].module.functions if f.name == function), None)
+            if fn and fn.exported and all(p.default_value for p in fn.parameters):
+                name = free_class(f"Launch{''.join(w.capitalize() for w in re.split(r'[^A-Za-z0-9]+', script['name']) if w)}")
+                files[f"{name}.java"] = "\n".join([
+                    f"// Lanceur généré : équivalent de la commande {script['name']}.",
+                    f"public final class {name} {{", f"    private {name}() {{", "    }", "",
+                    "    public static void main(String[] args) {",
+                    f"        {_java_class(model.layout.paths[module_path])}.{function}();", "    }", "}",
+                ]) + "\n"
+                target = f"java -cp out {name}"
+                started.append((script["name"], target))
+        launches.append(_launch_record(script, target))
+
+    tests = [p for p in model.modules if p in ready and is_test_file(p) and _test_functions(model, p)]
+    runner = None
+    if tests:
+        runner = free_class("RunTests")
+        calls = [
+            f'        failures += run("{test}::{fn}", {_java_class(model.layout.paths[test])}::{fn});'
+            for test in tests for fn in _test_functions(model, test)
+        ]
+        files[f"{runner}.java"] = "\n".join([
+            "// Exécute les fonctions de test traduites ; une exception signale un échec.",
+            f"public final class {runner} {{", f"    private {runner}() {{", "    }", "",
+            "    private static int run(String name, Runnable test) {", "        try {", "            test.run();",
+            '            System.out.println("ok - " + name);', "            return 0;",
+            "        } catch (RuntimeException | AssertionError error) {",
+            '            System.out.println("not ok - " + name + ": " + error);', "            return 1;", "        }", "    }", "",
+            "    public static void main(String[] args) {", "        int failures = 0;", *calls,
+            "        if (failures > 0) {", "            System.exit(1);", "        }", "    }", "}",
+        ]) + "\n"
+    lines = [
+        "# Projet Java généré par CodeTranslator", "",
+        "Java 21 ou plus récent. Toutes les classes sont dans le paquet par défaut : compilez-les ensemble.", "",
+        "```bash", "javac -encoding UTF-8 -d out $(find . -name '*.java')", "```", "",
+    ]
+    if started:
+        lines += ["Exécution :", "", "```bash", *(command for _, command in started), "```", ""]
+    if runner:
+        lines += ["Tests traduits :", "", "```bash", f"java -cp out {runner}", "```", ""]
+    files[model.layout.unique("BUILD-java.md", taken | set(files))] = "\n".join(lines)
     return files, launches
 
 

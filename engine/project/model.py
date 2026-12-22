@@ -6,7 +6,7 @@ import json
 import posixpath
 import re
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +25,7 @@ from .linker import LinkedModule, ProjectIndex, link_project
 from .naming import TargetLayout, plan_layout
 
 # Targets of each source language, the default first.
-TARGETS = {"python": ("typescript", "javascript"), "typescript": ("python",)}
+TARGETS = {"python": ("typescript", "javascript", "java"), "typescript": ("python",)}
 BLOCKING = (DiagnosticSeverity.ERROR, DiagnosticSeverity.FATAL)
 
 
@@ -69,11 +69,14 @@ class ProjectModel:
         if linked is None:
             return None, diagnostics
         diagnostics += [*linked.module.diagnostics, *linked.diagnostics]
+        module = linked.module
+        if self.target_language == "java" and path in self.layout.paths:  # the class takes the name of its file
+            module = replace(module, name=posixpath.basename(self.layout.paths[path]).removesuffix(".java"))
         if any(is_blocking(d) for d in diagnostics):
             # Still run the equivalence rules, so one pass reports every problem.
-            _, more = self.engine.generate_module(linked.module, self.target_language, self._provided(path))
+            _, more = self.engine.generate_module(module, self.target_language, self._provided(path))
             return None, diagnostics + more
-        code, more = self.engine.generate_module(linked.module, self.target_language, self._provided(path))
+        code, more = self.engine.generate_module(module, self.target_language, self._provided(path))
         supplement = self.supplements.get(path)
         if code is not None and supplement is not None and supplement.code:
             code = insert_supplement(self.target_language, code, supplement)

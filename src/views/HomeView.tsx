@@ -37,10 +37,10 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     <div className="mx-auto max-w-5xl space-y-10">
       <section className="space-y-5 pt-2">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Phase 5 · Python ↔ TypeScript, Python → JavaScript (sous-ensembles déterministes) · Licence MIT
+          Phase 5 · Python ↔ TypeScript, Python → JavaScript, Python → Java (sous-ensembles déterministes) · Licence MIT
         </p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
-          CodeTranslator traduit un sous-ensemble réel entre Python et TypeScript, et de Python vers JavaScript.
+          CodeTranslator traduit un sous-ensemble réel entre Python et TypeScript, et de Python vers JavaScript et Java.
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
           Les deux directions passent par une source de vérité Python unique (analyse AST, IR
@@ -116,6 +116,13 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
                   Mêmes constructions que vers TypeScript ; types en JSDoc, vérifiés par tsc --checkJs --strict.
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">Python → Java</td>
+                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Un module devient une classe de méthodes statiques (Java 21), compilée par javac ; types tirés des annotations Python.
                 </td>
               </tr>
               <tr>

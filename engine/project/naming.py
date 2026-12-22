@@ -38,6 +38,13 @@ def plan_layout(paths: list[str], source: str, occupied: set[str], target_langua
     """`occupied` holds non-module files that keep their path in the target."""
     layout = TargetLayout()
     taken = {p.lower(): p for p in occupied}
+    if source == "python" and target_language == "java":
+        from .java_layout import java_paths
+
+        targets, layout.renamed = java_paths(paths)
+        for path, target in targets.items():
+            _claim(layout, taken, path, target)
+        return layout
     if source == "python":
         extension = ".js" if target_language == "javascript" else ".ts"
         for path in sorted(paths):

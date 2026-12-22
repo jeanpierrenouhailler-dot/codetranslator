@@ -12,12 +12,15 @@ import re
 from typing import Any
 
 RULES = {
-    "INTEGRAL_FLOAT": "Python distingue 5.0 et 5 ; TypeScript n'a qu'un type number. Les deux valeurs sont numériquement égales.",
+    "INTEGRAL_FLOAT": (
+        "Python distingue 5.0 et 5, pas la cible : TypeScript n'a qu'un type number, Java convertit en double un entier "
+        "passé là où Python annonce un float. Les deux valeurs sont numériquement égales."
+    ),
     "NEGATIVE_ZERO": "JavaScript produit -0 là où un entier Python vaut 0 ; les deux sont égaux pour la comparaison numérique.",
     "UNDEFINED_VALUE": "JavaScript distingue undefined et null ; Python n'a que None, notamment quand une fonction ne retourne rien.",
     "BOOLEAN_TEXT": "print affiche True/False en Python, console.log affiche true/false.",
     "NULL_TEXT": "print affiche None en Python, console.log affiche null ou undefined.",
-    "INTEGRAL_FLOAT_TEXT": "print affiche 5.0 pour un float entier, console.log affiche 5.",
+    "INTEGRAL_FLOAT_TEXT": "Le même nombre entier s'écrit 5 d'un côté et 5.0 de l'autre (console.log écrit 5 ; Java écrit 5.0 pour un double).",
     "EXCEPTION_TYPE": "Les types d'exception n'ont pas de correspondance exacte ; seul le message est comparé.",
 }
 

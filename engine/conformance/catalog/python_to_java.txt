@@ -1,0 +1,60 @@
+# Python -> Java : complète le catalogue python_to_typescript.txt, exécuté en entier vers Java.
+# Un en-tête sans code redéfinit l'attendu d'un cas de ce catalogue ; un en-tête suivi de code ajoute un cas.
+#
+# Pourquoi l'attendu change vers Java (chaque fois vérifié par les exécutions comparées de la suite) :
+# - Le code Java généré reproduit Python avec des fonctions utilitaires : messages de division par zéro
+#   (__pyDiv, __pyMod), longueur et index en points de code (__pyLen, __pyItem), texte des valeurs
+#   (__pyStr, __pyPrint, __pyRepr), conversions (__pyInt, __pyFloat), arrondi au pair (__pyRound),
+#   domaine de sqrt, floor et ceil (__pySqrt, __pyFloor, __pyCeil), véracité des listes (__pyBool),
+#   égalité des listes et des valeurs de types différents (__pyEq). Les avertissements TypeScript
+#   correspondants n'ont pas lieu d'être.
+# - Un long Java tient jusqu'à 2^63 - 1 : un littéral au-delà de 2^53 reste exact (la limite Java a son cas).
+# - typeof n'est pas réservé en Java.
+# - Chaque exception Python connue a son équivalent Java (ValueError -> IllegalArgumentException, …) :
+#   un except typé n'intercepte que ce qu'il intercepte en Python.
+# - a ** 2 avec un float ne déborde pas comme un long, mais Python lève OverflowError au-delà de la plage
+#   des flottants là où Java rend Infinity : MATH_DOMAIN remplace INTEGER_PRECISION.
+# - Une fonction qui rend None implicitement rend null (type objet Long, Double, …) : traduite sans écart.
+
+#### float_modulo | primitifs | same | |
+#### square | primitifs | warned | MATH_DOMAIN |
+#### literal_beyond_2_53 | primitifs | same | |
+#### number_equals_string | primitifs | same | |
+#### infinity_parse | primitifs | same | |
+#### string_length | chaines | same | | [["f", ["a😀b"]], ["f", ["abc"]]]
+#### str_of_float | conversions | same | |
+#### str_of_bool | conversions | same | |
+#### str_of_int | conversions | same | |
+#### int_of_text | conversions | same | |
+#### float_of_text | conversions | same | |
+#### round_half | conversions | same | | [["f", [0.5]], ["f", [1.5]], ["f", [2.5]], ["f", [-0.5]]]
+#### print_values | conversions | same | |
+#### print_list | conversions | same | |
+#### math_functions | modules | same | |
+#### reserved_function_name | fonctions | same | |
+#### truthy_list | conditions | same | |
+#### or_on_lists | conditions | same | |
+#### list_equality | listes | same | |
+#### try_except_finally | exceptions | same | |
+#### except_specific_type | exceptions | same | |
+#### raise_message | exceptions | same | |
+
+#### java_literal_beyond_2_63 | primitifs | blocked | LITERAL_PRECISION |
+def f(n: int) -> int:
+    return n + 9223372036854775808
+#### java_long_overflow | primitifs | warned | INTEGER_PRECISION | [["f", [3037000500]], ["f", [12]]]
+def f(n: int) -> int:
+    return n * n
+#### java_keyword_name | variables | blocked | RESERVED_NAME |
+def f(static: int) -> int:
+    return static + 1
+#### java_class_name | variables | blocked | RESERVED_NAME |
+def f(a: int) -> int:
+    String = a + 1
+    return String
+#### java_implicit_none_float | fonctions | same | | [["f", [1]], ["f", [-1]], ["f", [-9]]]
+def f(a: int) -> float:
+    if a > 0:
+        return 1
+    elif a < -5:
+        return 2.5

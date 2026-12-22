@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.0 — Non publiée (Phase 5 : Python → Java)
+
+### Ajouté
+- Python → Java 21, pour un fichier ou un projet : chaque module devient une classe finale de méthodes statiques (paquet par défaut) ; `int` → `long`, `float` → `double`, `str` → `String`, `bool` → `boolean`, `list[T]` → `List<T>` ; valeurs par défaut en surcharges ; bloc `__main__` en `main(String[])` ; exceptions Python connues traduites vers leurs équivalents Java.
+- Fonctions utilitaires `__py*` qui reproduisent Python dans le code Java : division, division entière et modulo (avec les messages de ZeroDivisionError), index négatifs, longueur et index en points de code, véracité, égalité, texte des valeurs (`str`, `print`, `repr` des flottants vérifié sur 69 254 valeurs), `int()`, `float()`, `round()` au pair, `sqrt`, `floor`, `ceil`.
+- Vérification par `javac` dans la sandbox (politiques `java-check` et `java-run`), repli hors sandbox signalé comme pour `tsc`.
+- Comparaison des comportements en sandbox : `Harness.java` compile les classes en mémoire puis appelle les fonctions, les tests et les points d'entrée, avec le même protocole que pour Python et Node.
+- Projets vers Java : noms de classes uniques (`pkg/utils.py` → `pkg/PkgUtils.java` si `Utils` est pris), lanceurs `java -cp out Classe`, `RunTests.java`, `BUILD-java.md`.
+- Règles d'équivalence propres à Java : noms réservés Java, littéral au-delà de 2^63 - 1 (refus) ; débordement d'un `long`, puissance d'un flottant (avertissements). Une fonction qui rend `None` implicitement rend `null` (type `Long`, `Double`…).
+- Suite de conformité : sens `python->java` (135 cas : le catalogue Python, avec les attentes et 5 cas propres à Java de `python_to_java.txt`). 510 cas en tout, 30 s.
+- Interface : cible « Java (depuis Python) » dans Traduction et Projets, exemple Python → Java.
+
+### Modifié
+- La suite de conformité découpe chaque sens en projets d'une douzaine de cas exécutés en parallèle : quatre sens en 30 s (trois en 24 s auparavant).
+- Le message d'information de la division entière `//` ne cite plus seulement TypeScript.
+- L'assistance IA refuse un projet vers Java, comme vers JavaScript.
+- Moteur `0.7.0-phase5`.
+
 ## 0.6.0 — Non publiée (Phase 5 : Python → JavaScript)
 
 ### Ajouté

@@ -92,6 +92,14 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
         name="typescript-run", timeout_seconds=10, max_cpu_seconds=8, max_memory_mb=384, max_processes=48,
         allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
     ),
+    ("java", "check"): ExecutionPolicy(  # javac is a Java program: a JVM and its threads
+        name="java-check", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1024, max_processes=64,
+        cpu_quota_percent=200, max_stdout_bytes=MB,
+    ),
+    ("java", "run"): ExecutionPolicy(  # the harness compiles the classes in memory, then runs them
+        name="java-run", timeout_seconds=20, max_cpu_seconds=20, max_memory_mb=512, max_processes=64,
+        cpu_quota_percent=200, allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+    ),
 }
 
 

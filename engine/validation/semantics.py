@@ -402,16 +402,23 @@ class _Checker:
                 elif exc.message_expr:
                     self.expr(exc.message_expr, env)
             else:
-                if exc.error_type is not None and exc.error_type.name not in ("Exception", "BaseException"):
-                    self.warn(
-                        "EXCEPTION_TYPE_LOST",
-                        f"'except {exc.error_type.name}' devient un catch général : les autres exceptions seraient aussi interceptées.",
-                        stmt,
-                    )
+                self._except_type(exc.error_type, stmt)
                 self.bind(exc.binding_name, stmt)
                 self._nested(exc.try_body, env, in_function, own)
                 self._nested(exc.catch_body, env, in_function, own, **{exc.binding_name or "err": "error"})
                 self._nested(exc.finally_body, env, in_function, own)
+
+    def _except_type(self, error_type: IRType | None, stmt: IRStatement) -> None:
+        if error_type is not None and error_type.name not in ("Exception", "BaseException"):
+            self.warn(
+                "EXCEPTION_TYPE_LOST",
+                f"'except {error_type.name}' devient un catch général : les autres exceptions seraient aussi interceptées.",
+                stmt,
+            )
+
+    def _call_globals(self) -> dict[str, str]:
+        """Source builtins and the target names their translation uses."""
+        return _PY_CALL_TO_TS if self.source == "python" else {"String": "str", "Number": "float"}
 
     def _loop(self, stmt: IRStatement, env: dict[str, str | None], in_function: bool, own: set[str]) -> None:
         loop = stmt.loop_stmt
@@ -525,13 +532,7 @@ class _Checker:
     def expr(self, expr: IRExpression, env: dict[str, str | None], statement: bool = False) -> str | None:
         kind = expr.kind
         if kind == "literal":
-            if re.fullmatch(r"\d+", expr.raw or "") and int(expr.raw) > _EXACT_INTEGER:
-                self.error(
-                    "LITERAL_PRECISION",
-                    f"Le nombre {expr.raw} dépasse 2^53 : TypeScript ne le représente pas exactement, les deux versions "
-                    "calculeraient des valeurs différentes.",
-                    expr,
-                )
+            self._literal_range(expr)
             return _PRIMITIVES.get(expr.literal_type or "")
 
         if kind == "identifier":
@@ -575,6 +576,15 @@ class _Checker:
         if kind == "call" and expr.operands:
             return self._call(expr, env, statement)
         return None
+
+    def _literal_range(self, expr: IRExpression) -> None:
+        if re.fullmatch(r"\d+", expr.raw or "") and int(expr.raw) > _EXACT_INTEGER:
+            self.error(
+                "LITERAL_PRECISION",
+                f"Le nombre {expr.raw} dépasse 2^53 : TypeScript ne le représente pas exactement, les deux versions "
+                "calculeraient des valeurs différentes.",
+                expr,
+            )
 
     def _index(self, expr: IRExpression, env: dict[str, str | None], access: str) -> str | None:
         """Check `values[i]`; the generators emit an accessor that reproduces the source semantics.
@@ -748,7 +758,7 @@ class _Checker:
             self.error("UNSUPPORTED_CONSTRUCT", "Appel d'une expression calculée non pris en charge.", expr)
             return None
 
-        mapped = _PY_CALL_TO_TS if self.source == "python" else {"String": "str", "Number": "float"}
+        mapped = self._call_globals()
         is_math_symbol = name in PROVEN_MATH_FUNCTIONS and name in env and name not in self.bound
         if name in mapped and name in env and not is_math_symbol or name == "len" and name in env:
             self.error(
@@ -810,11 +820,174 @@ class _Checker:
             )
 
 
+class _JavaChecker(_Checker):
+    """Python -> Java. The generated Java reproduces Python where helpers can (division, modulo,
+    indexing, truthiness, equality, text of values, conversions): those rules do not apply.
+    What remains are the differences Java cannot hide: fixed-size integers, names, exceptions,
+    and the shared Python rules (scopes, loops, default values, unsupported operators).
+    """
+
+    _HELPERS = {
+        "print": "__pyPrint", "str": "__pyStr", "int": "__pyInt", "float": "__pyFloat", "abs": "Math", "min": "Math",
+        "max": "Math", "round": "__pyRound", "sqrt": "__pySqrt", "floor": "__pyFloor", "ceil": "__pyCeil",
+    }
+
+    def bind(self, name: str | None, node: Any) -> None:
+        from languages.java.naming import JAVA_CLASSES, JAVA_KEYWORDS
+
+        if name and (name in JAVA_KEYWORDS or name in JAVA_CLASSES):
+            what = "un mot réservé" if name in JAVA_KEYWORDS else "le nom d'une classe Java utilisée par le code généré"
+            self.error("RESERVED_NAME", f"'{name}' est {what} en Java : le code généré ne serait pas valide.", node,
+                       hint="Renommez ce symbole dans la source.")
+
+    _float_names: frozenset[str] = frozenset()
+
+    def _call_globals(self) -> dict[str, str]:
+        return self._HELPERS
+
+    def _function(self, fn: IRFunction) -> None:
+        self._float_names = frozenset(p.name for p in fn.parameters if p.type_ref is not None and p.type_ref.name == "float")
+        try:
+            super()._function(fn)
+        finally:
+            self._float_names = frozenset()
+
+    def _surely_float(self, expr: IRExpression | None) -> bool:
+        """A double in the generated Java: a product with it cannot overflow like a long."""
+        if expr is None:
+            return False
+        if expr.kind == "literal":
+            return expr.literal_type == "float"
+        if expr.kind == "identifier":
+            return expr.raw in self._float_names
+        if expr.kind == "call":
+            return expr.callee in ("float", "sqrt")
+        if expr.kind == "binary":
+            return expr.operator == "/" or expr.operator in ("+", "-", "*") and any(self._surely_float(o) for o in expr.operands)
+        if expr.kind == "unary":
+            return self._surely_float(expr.operands[0] if expr.operands else None)
+        return False
+
+    def _except_type(self, error_type: IRType | None, stmt: IRStatement) -> None:
+        """The generator maps each known Python exception to a Java one, and warns for the others."""
+
+    def _truthy(self, expr: IRExpression, env: dict[str, str | None]) -> None:
+        self.expr(expr, env)  # __pyBool reproduces Python truthiness, empty lists included
+
+    def _divisor(self, op: str, divisor: IRExpression) -> None:
+        """__pyDiv, __pyFloorDiv and __pyMod raise ZeroDivisionError's messages, for int and float alike."""
+
+    def _literal_range(self, expr: IRExpression) -> None:
+        if re.fullmatch(r"\d+", expr.raw or "") and int(expr.raw) > 2**63 - 1:
+            self.error(
+                "LITERAL_PRECISION",
+                f"Le nombre {expr.raw} dépasse 2^63 - 1 : un long Java ne peut pas le contenir.",
+                expr,
+            )
+
+    def _index(self, expr: IRExpression, env: dict[str, str | None], access: str) -> str | None:
+        base, index = expr.operands
+        base_type = self.expr(base, env) or ""
+        index_type = self.expr(index, env)
+        self.used_target_names.update({"read": ("__pyItem", "__pyIndex"), "write": ("__pyStoreItem", "__pyIndex")}.get(access, ("__pyIndex",)))
+        if index_type == "string":
+            self.error("UNSUPPORTED_CONSTRUCT", "L'accès par clé textuelle n'a pas d'équivalence établie : seuls les index numériques sont traduits.", expr)
+        if access == "update" and has_call(base):
+            self.error(
+                "UNSUPPORTED_CONSTRUCT",
+                "Affectation composée sur un élément dont la liste vient d'un appel : le code généré évaluerait cet appel deux fois.",
+                expr,
+                hint="Rangez d'abord la liste dans une variable.",
+            )
+        if base_type.startswith("array:"):
+            return base_type.partition(":")[2] or None
+        return "string" if base_type == "string" else None
+
+    def _operator(self, op: str, left: str | None, right: str | None, node: Any) -> str | None:
+        types = {left, right}
+        sequence = any(t and t.startswith("array") for t in types) or op == "*" and "string" in types
+        if op in ("+", "*") and sequence:
+            self.error("SEQUENCE_OPERATOR", f"'{op}' sur une liste ou une chaîne (concaténation, répétition) n'a pas d'équivalent établi en Java.", node)
+            return None
+        if "bool" in types and op in ("+", "-", "*", "/", "//", "%", "**"):
+            self.error("BOOLEAN_ARITHMETIC", "Python calcule avec True et False ; Java refuse un booléen dans un calcul.", node)
+            return "number"
+        operands = node.operands if isinstance(node, IRExpression) else ()
+        if op in ("*", "**") and not any(self._surely_float(o) for o in operands):
+            self.warn(
+                "INTEGER_PRECISION",
+                "Les entiers Python n'ont pas de limite ; un long Java déborde sans erreur au-delà de 2^63.",
+                node,
+            )
+        if op == "**" and len(operands) == 2 and self._surely_float(operands[0]):
+            self.warn(
+                "MATH_DOMAIN",
+                "Puissance d'un nombre décimal : Python lève OverflowError quand le résultat dépasse la plage des flottants, "
+                "Java (Math.pow) rend Infinity.",
+                node,
+            )
+        elif op == "**" and not _integral(operands[1] if len(operands) == 2 else None, positive=True):
+            self.warn(
+                "MATH_DOMAIN",
+                "Puissance d'exposant non littéral ou négatif : Java calcule en décimal (Math.pow). 0 ** -1 ou une base négative "
+                "avec un exposant décimal lèvent une exception en Python, alors que Java rend Infinity ou NaN ; "
+                "et un résultat entier s'écrit 8.0 au lieu de 8.",
+                node,
+            )
+        if op == "+":
+            pair = {left, right}
+            if "string" in pair and pair & {"number", "bool"}:
+                self.error("IMPLICIT_CONVERSION", "Concaténer une chaîne et un nombre échoue en Python, Java l'accepterait.", node,
+                           hint="Convertissez explicitement le nombre en chaîne.")
+            return left if left == right else None
+        if op in ("%", "/", "//"):
+            self.used_target_names.add({"%": "__pyMod", "/": "__pyDiv", "//": "__pyFloorDiv"}[op])
+        return "number" if op in ("-", "*", "/", "//", "%", "**") else None
+
+    def _binary(self, expr: IRExpression, env: dict[str, str | None]) -> str | None:
+        op = expr.operator or ""
+        if op in ("==", "!="):
+            types = [self.expr(side, env) for side in expr.operands]
+            if None not in types and len(set(types)) == 2 and "bool" in types:
+                self.error(
+                    "MIXED_TYPE_EQUALITY",
+                    f"Comparaison entre {types[0]} et {types[1]} : Python l'accepte (True == 1 est vrai), Java la refuse.",
+                    expr,
+                )
+            self.used_target_names.add("__pyEq")
+            return "bool"
+        return super()._binary(expr, env)
+
+    def _math_domain(self, name: str, expr: IRExpression) -> None:
+        """__pySqrt, __pyFloor and __pyCeil raise Python's exceptions."""
+
+    def _string_length(self, expr: IRExpression) -> None:
+        """__pyLen counts code points, as Python does."""
+
+    def _rounding(self, name: str, expr: IRExpression) -> None:
+        """__pyRound rounds halves to even, as Python does."""
+
+    def _representation(self, arg_types: list[str | None], expr: IRExpression) -> None:
+        """__pyStr and __pyPrint write values as Python does."""
+
+    def _call(self, expr: IRExpression, env: dict[str, str | None], statement: bool) -> str | None:
+        found = len(self.diags)
+        result = super()._call(expr, env, statement)
+        # int() and float() of a text: __pyInt and __pyFloat accept and refuse what Python does.
+        self.diags[found:] = [d for d in self.diags[found:] if d.code != "NUMBER_PARSING"]
+        return result
+
+
 def check_module_semantics(module: IRModule, target_language: str, provided: frozenset[str] = frozenset()) -> list[Diagnostic]:
-    """Run the equivalence rules between Python and TypeScript or JavaScript (same runtime).
+    """Run the equivalence rules between Python and TypeScript, JavaScript (same runtime) or Java.
 
     `provided` names exist in the target module without being in the IR.
     """
+    if target_language == "java":
+        if module.provenance.source_language != "python":
+            return []
+        # Shared rules are worded for TypeScript; here they concern Java.
+        return [replace(d, message=d.message.replace("TypeScript", "Java")) for d in _JavaChecker(module, "java", provided).run()]
     named = target_language
     target_language = runtime(target_language)
     if {module.provenance.source_language, target_language} != {"python", "typescript"}:

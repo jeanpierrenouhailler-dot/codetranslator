@@ -14,7 +14,7 @@ import hashlib
 import json
 import platform
 import re
-import shutil
+import os
 import sys
 import tempfile
 import time
@@ -36,6 +36,8 @@ DIRECTIONS = {
     "python->typescript": ("python", "typescript", "python_to_typescript.txt"),
     "typescript->python": ("typescript", "python", "typescript_to_python.txt"),
     "python->javascript": ("python", "javascript", "python_to_typescript.txt"),
+    # Java: the Python catalogue, with the expectations and cases of python_to_java.txt on top.
+    "python->java": ("python", "java", "python_to_typescript.txt+python_to_java.txt"),
 }
 _EXTENSION = {"python": ".py", "typescript": ".ts"}
 CONSTRUCTS = {
@@ -81,8 +83,27 @@ class Case:
 
 
 def load_catalog(direction: str) -> list[Case]:
-    source, _, name = DIRECTIONS[direction]
-    extension = _EXTENSION[source]
+    source, _, names = DIRECTIONS[direction]
+    base, *layers = names.split("+")
+    cases = _parse_catalog(base, _EXTENSION[source])
+    for layer in layers:
+        known = {c.id: n for n, c in enumerate(cases)}
+        for case in _parse_catalog(layer, _EXTENSION[source], allow_empty=True):
+            if case.id in known:  # a header alone: the same code, another expectation for this target
+                old = cases[known[case.id]]
+                if case.construct != old.construct or any(code.strip() for code in case.files.values()):
+                    raise ValueError(f"{layer} : {case.id} redéfini avec du code ou sous une autre construction.")
+                cases[known[case.id]] = Case(old.id, old.direction, old.construct, case.expect, case.codes, old.files, case.calls or old.calls)
+            elif not any(code.strip() for code in case.files.values()):
+                raise ValueError(f"{layer} : {case.id} n'existe pas dans {base}.")
+            else:
+                cases.append(case)
+    if len({c.id for c in cases}) != len(cases):
+        raise ValueError("Identifiants de cas en double.")
+    return cases
+
+
+def _parse_catalog(name: str, extension: str, allow_empty: bool = False) -> list[Case]:
     cases = []
     text = (CATALOG / name).read_text(encoding="utf-8")
     for block in re.split(r"^#### ", text, flags=re.M)[1:]:
@@ -101,9 +122,12 @@ def load_catalog(direction: str) -> list[Case]:
                 files[path.strip()] = code.strip("\n") + "\n"
         else:
             files = {f"{case_id}{extension}": body.strip("\n") + "\n"}
-        cases.append(Case(case_id, source, construct, expect, tuple(c for c in codes.split(",") if c), files, tuple((f, a) for f, a in calls)))
+        if not body.strip() and not allow_empty:
+            raise ValueError(f"{case_id} : cas sans code.")
+        language = "python" if extension == ".py" else "typescript"
+        cases.append(Case(case_id, language, construct, expect, tuple(c for c in codes.split(",") if c), files, tuple((f, a) for f, a in calls)))
     if len({c.id for c in cases}) != len(cases):
-        raise ValueError("Identifiants de cas en double.")
+        raise ValueError(f"{name} : identifiants de cas en double.")
     return cases
 
 
@@ -176,20 +200,30 @@ def judge(case: Case, seen: dict[str, Any]) -> tuple[bool, str]:
     return True, ""
 
 
-def _run_direction(direction: str, folder: Path, log: Any) -> dict[str, Any]:
+_CHUNK = 12  # single-file cases per project: projects run side by side, one process each
+
+
+def _units(direction: str) -> list[list[str]]:
+    """Split a direction into projects: single-file cases together by chunks, each multi-file case alone."""
+    cases = load_catalog(direction)
+    single = [c.id for c in cases if len(c.files) == 1]
+    return [single[i : i + _CHUNK] for i in range(0, len(single), _CHUNK)] + [[c.id] for c in cases if len(c.files) > 1]
+
+
+def _run_unit(direction: str, ids: list[str], folder: Path) -> dict[str, dict[str, Any]]:
     from engine.project.service import ProjectService
 
-    source, target, _ = DIRECTIONS[direction]
-    folder.mkdir()
+    _, target, _ = DIRECTIONS[direction]
+    folder.mkdir(parents=True)
     service = ProjectService(folder / "workspaces", [folder])
-    cases = load_catalog(direction)
-    single = [c for c in cases if len(c.files) == 1]
-    observed = _run_project(single, target, service, folder) if single else {}
-    for case in cases:
-        if len(case.files) > 1:
-            observed.update(_run_project([case], target, service, folder))
+    wanted = set(ids)
+    return _run_project([c for c in load_catalog(direction) if c.id in wanted], target, service, folder)
+
+
+def _judged(direction: str, observed: dict[str, dict[str, Any]], log: Any) -> dict[str, Any]:
+    source, target, _ = DIRECTIONS[direction]
     results = []
-    for case in cases:
+    for case in load_catalog(direction):
         passed, reason = judge(case, observed[case.id])
         results.append({
             "id": case.id, "construct": case.construct, "expect": case.expect, "expected_codes": list(case.codes),
@@ -200,21 +234,28 @@ def _run_direction(direction: str, folder: Path, log: Any) -> dict[str, Any]:
     return {"source": source, "target": target, "cases": results}
 
 
-def run(log: Any = None) -> dict[str, Any]:
-    """Run the whole catalogue in every direction, the directions side by side. Requires the sandbox."""
+def run(log: Any = None, directions: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Run the catalogue in every direction (or those named). Requires the sandbox.
+
+    Each project runs in its own process: they share nothing but the machine. The outcome of a
+    case does not depend on the cases translated with it, so the split only changes the duration.
+    """
     from sandbox import select_runner
 
     runner = select_runner()
     if not runner.is_isolation_available:
         raise RuntimeError(f"Suite non exécutable : aucune sandbox ({runner.status().reason}).")
     started = time.monotonic()
+    chosen = directions or tuple(DIRECTIONS)
+    units = [(d, ids) for d in chosen for ids in _units(d)]
+    observed: dict[str, dict[str, dict[str, Any]]] = {d: {} for d in chosen}
     with tempfile.TemporaryDirectory(prefix="ct-suite-") as tmp:
         folder = Path(tmp)
-        # One process per direction, each with its own projects: they share nothing but the machine.
-        with ProcessPoolExecutor(len(DIRECTIONS)) as pool:
-            found = {key: pool.submit(_run_direction, key, folder / key.replace(">", ""), log) for key in DIRECTIONS}
-            directions = {key: future.result() for key, future in found.items()}
-    shutil.rmtree(folder, ignore_errors=True)
+        with ProcessPoolExecutor(max(1, min(len(units), (os.cpu_count() or 2) - 1))) as pool:
+            futures = [(d, pool.submit(_run_unit, d, ids, folder / f"{d.replace('>', '')}-{n}")) for n, (d, ids) in enumerate(units)]
+            for d, future in futures:
+                observed[d].update(future.result())
+        results = {d: _judged(d, observed[d], log) for d in chosen}
     return {
         "format": FORMAT,
         "fingerprint": fingerprint(),
@@ -225,7 +266,7 @@ def run(log: Any = None) -> dict[str, Any]:
             "platform": platform.platform(), "machine": platform.machine(), "python": platform.python_version(),
             "sandbox": runner.status().name, "tools": runner.tool_versions(),
         },
-        "directions": directions,
+        "directions": results,
     }
 
 

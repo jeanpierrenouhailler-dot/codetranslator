@@ -45,7 +45,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'validation', label: 'Validation' },
   { id: 'export', label: 'Export' },
 ];
-const LANGUAGE: Record<string, string> = { python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript' };
+const LANGUAGE: Record<string, string> = { python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript', java: 'Java' };
 const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'muted' }> = {
   translatable: { label: 'Traduisible', tone: 'ok' },
   translated: { label: 'Traduit', tone: 'ok' },
@@ -557,7 +557,7 @@ function ExportTab({ id, overview, onExported }: { id: string; overview: Project
   return (
     <div className="space-y-6">
       <NoticeBanner tone="unavailable" title="Un projet exporté n’est pas un projet prouvé équivalent">
-        La traduction vérifie la syntaxe, les imports et, vers TypeScript ou JavaScript (types JSDoc), les types. L’onglet Validation compare en plus les comportements sur des cas exécutés ; son rapport est joint à l’export.
+        La traduction vérifie la syntaxe, les imports et, vers TypeScript, JavaScript (types JSDoc) ou Java (javac), les types. L’onglet Validation compare en plus les comportements sur des cas exécutés ; son rapport est joint à l’export.
       </NoticeBanner>
       <div className={`space-y-4 p-5 ${CARD}`}>
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-400">

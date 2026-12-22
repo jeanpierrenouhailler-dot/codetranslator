@@ -26,7 +26,10 @@ REPEAT = 2  # each side runs twice: a result that varies on its own cannot be co
 _HARNESS = Path(__file__).with_name("harness")
 _LOG_LIMIT = 20_000
 _SIDE = {"source": "source", "target": "cible"}
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java"}
+_JAVAC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:]+\.java):(?P<line>\d+): error: (?P<message>.*)$")
+# The JVM is started without the source launcher's own compilation of the files of /work: Harness.java compiles them itself.
+_JAVA_HARNESS = "/opt/ct/Harness.java"
 _TSC_LINE = re.compile(r"^(?P<path>[^()]+)\((?P<line>\d+),\d+\): error TS(?P<code>\d+): (?P<message>.*)$")
 DISCLAIMER = (
     "Ce rapport décrit ce qui a été observé sur les cas exécutés. Il ne garantit pas l'équivalence des deux programmes : "
@@ -99,6 +102,8 @@ def _harness_command(session: _Session, language: str, is_source: bool) -> tuple
     """Return (tool, entry, leading args, support files)."""
     if language == "python":
         return "python", "/opt/ct/harness.py", (), {"harness.py": (_HARNESS / "harness.py").read_text(encoding="utf-8")}
+    if language == "java":
+        return "java", _JAVA_HARNESS, (), {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8")}
     support = {"harness.mjs": (_HARNESS / "harness.mjs").read_text(encoding="utf-8")}
     if is_source:
         support["resolve.mjs"] = (_HARNESS / "resolve.mjs").read_text(encoding="utf-8")
@@ -129,6 +134,19 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
             elif event.get("compile"):
                 build.append({"path": event["path"], "message": event["compile"]})
         messages = ("ast.parse", "Compilation en bytecode (compile). Python ne vérifie pas les types.")
+    elif language == "java":
+        from languages.java.validator import _SYNTAX
+
+        result = session.run(
+            label, side, language, "check", folder, "javac", "-J-Duser.language=en",
+            ("-proc:none", "-implicit:none", "-encoding", "UTF-8", "-Xmaxerrs", "500", "-d", "/tmp/classes", *files),
+        )
+        for line in (result.stdout + "\n" + result.stderr).splitlines():
+            if match := _JAVAC_LINE.match(line):
+                item = {"path": match["path"], "message": f"Ligne {match['line']} : {match['message']}"}
+                (syntax if any(m in match["message"] for m in _SYNTAX) else build).append(item)
+        complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
+        messages = ("Erreurs de syntaxe signalées par javac", "Types vérifiés par javac (compilation complète)")
     else:
         strict = side == "target"
         javascript = language == "javascript"  # checked through its JSDoc types
@@ -286,6 +304,8 @@ def _entry_commands(model: ProjectModel, translation: dict[str, Any], path: str)
         if path.endswith("/__main__.py"):
             source = ("-m", path.removesuffix("/__main__.py").replace("/", "."))
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
+        if command and model.target_language == "java":  # java -cp out Class: the harness compiles, then runs Class.main
+            return source, (_JAVA_HARNESS, "program", command.split()[-1])
         return source, (command.removeprefix("node "),) if command else None
     key = path.removesuffix(".ts")
     for script in translation["launch_scripts"]:
@@ -299,7 +319,7 @@ def _compare_programs(
     session: _Session, model: ProjectModel, folders: dict[str, Path], translation: dict[str, Any], targets: dict[str, str], unverified: list[dict[str, str]]
 ) -> list[dict[str, Any]]:
     results = []
-    tool = {"python": "python", "typescript": "node", "javascript": "node"}
+    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java"}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in targets:
@@ -312,6 +332,8 @@ def _compare_programs(
         runs: dict[str, list[dict[str, Any]]] = {"source": [], "target": []}
         for side, language, command in (("source", model.source_language, source), ("target", model.target_language, target)):
             support = {"resolve.mjs": (_HARNESS / "resolve.mjs").read_text(encoding="utf-8")} if "--import" in command else {}
+            if command[0] == _JAVA_HARNESS:
+                support = {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8"), "plan.json": "{}"}
             for attempt in range(REPEAT):
                 result = session.run(
                     f"Exécution de {path} ({_SIDE[side]}, passage {attempt + 1})", side, language, "run", folders[side], tool[language],

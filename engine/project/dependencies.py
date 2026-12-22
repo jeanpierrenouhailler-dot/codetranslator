@@ -28,6 +28,11 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
         "__future__": {"annotations": "(sans effet à l'exécution)"},
     },
     ("typescript", "python"): {},
+    ("python", "java"): {  # the helpers raise Python's exceptions where Math would return NaN
+        "math": {"sqrt": "__pySqrt", "floor": "__pyFloor", "ceil": "__pyCeil"},
+        "typing": {"List": "List<T>"},  # annotations only: nothing runs
+        "__future__": {"annotations": "(sans effet à l'exécution)"},
+    },
 }
 CANDIDATES: dict[tuple[str, str], dict[str, str]] = {
     ("python", "typescript"): {

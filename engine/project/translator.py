@@ -269,6 +269,20 @@ def _empty(language: str) -> str:
 def _validate(
     model: ProjectModel, files: dict[str, str], incomplete: set[str]
 ) -> ProjectCheck:
+    if model.target_language == "java":
+        from languages.java.validator import validate_java_project
+
+        check = validate_java_project(files)
+        found = dict(check.diagnostics)
+        expected = 0
+        for target in incomplete & set(found):  # classes of blocked modules are missing: already reported
+            missing = [d for d in found[target] if d.metadata.get("symbol")]
+            expected += len(missing)
+            found[target] = [d for d in found[target] if d not in missing]
+        found = {k: v for k, v in found.items() if v}
+        if check.status == "failed" and not found and expected:
+            return ProjectCheck("passed", f"Code valide, hormis {expected} référence(s) vers des modules bloqués.", {}, check.isolation)
+        return replace(check, diagnostics=found)
     if model.target_language in ECMASCRIPT:
         check = validate_typescript_project(files, model.target_language)
         found = dict(check.diagnostics)
