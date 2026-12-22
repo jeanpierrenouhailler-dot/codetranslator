@@ -11,11 +11,12 @@ from __future__ import annotations
 import keyword
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import fields, is_dataclass
+from dataclasses import fields, is_dataclass, replace
 from functools import cached_property
 from typing import Any
 
 from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
+from engine.families import runtime
 from engine.ir.schema import IRConstant, IRExpression, IRFunction, IRModule, IRStatement, IRType, IRVariable
 
 # Source-language globals the generators know how to translate.
@@ -810,10 +811,15 @@ class _Checker:
 
 
 def check_module_semantics(module: IRModule, target_language: str, provided: frozenset[str] = frozenset()) -> list[Diagnostic]:
-    """Run the equivalence rules for the Python <-> TypeScript pair.
+    """Run the equivalence rules between Python and TypeScript or JavaScript (same runtime).
 
     `provided` names exist in the target module without being in the IR.
     """
+    named = target_language
+    target_language = runtime(target_language)
     if {module.provenance.source_language, target_language} != {"python", "typescript"}:
         return []
-    return _Checker(module, target_language, provided).run()
+    found = _Checker(module, target_language, provided).run()
+    if named == "javascript":  # same rules, named after the language the user chose
+        found = [replace(d, message=d.message.replace("TypeScript", "JavaScript")) for d in found]
+    return found

@@ -1,6 +1,6 @@
-"""Compatibility of the Python <-> TypeScript pair, read from the recorded suite results.
+"""Compatibility of each translation direction, read from the recorded suite results.
 
-Nothing here is declared: every status comes from `results/python-typescript.json`, and only
+Nothing here is declared: every status comes from `results/conformance.json`, and only
 while those results match the current code (same fingerprint). Otherwise the pair is
 experimental and every construction is NOT_VERIFIED.
 """
@@ -60,17 +60,18 @@ def _construct(identifier: str, cases: list[dict[str, Any]]) -> dict[str, Any]:
 
 def verification(source: str, target: str) -> dict[str, Any] | None:
     """What the suite established for one direction; None for a pair it does not cover."""
-    if DIRECTIONS.get(source, (None,))[0] != target:
+    key = f"{source}->{target}"
+    if key not in DIRECTIONS:
         return None
     data, problem = _load()
-    recorded = data["directions"].get(f"{source}->{target}") if data else None
+    recorded = data["directions"].get(key) if data else None
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     if recorded:
         for case in recorded["cases"]:
             grouped[case["construct"]].append(case)
     else:
         problem = problem or "Aucun résultat pour ce sens de traduction."
-        for case in load_catalog(source):
+        for case in load_catalog(key):
             grouped[case.construct]  # listed, without results
     constructs = [_construct(key, grouped.get(key, [])) if recorded else {**_construct(key, []), "cases": 0} for key in CONSTRUCTS]
     cases = recorded["cases"] if recorded else []

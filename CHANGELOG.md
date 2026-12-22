@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.0 — Non publiée (Phase 5 : Python → JavaScript)
+
+### Ajouté
+- Python → JavaScript, pour un fichier ou un projet : modules ES2022, types de la source en commentaires JSDoc. Le code est celui du générateur TypeScript sans la syntaxe des types, avec les mêmes règles d'équivalence.
+- Vérification du JavaScript produit par `tsc --checkJs --strict` (dans la sandbox) et comparaison des comportements en sandbox, comme pour TypeScript.
+- Projets vers JavaScript : fichiers `.js`, lanceurs `launch/*.js`, `run_tests.js`, `tsconfig.json` en `checkJs`, script `npm run typecheck`.
+- Suite de conformité : sens `python->javascript` (130 cas, le catalogue Python). 375 cas en tout ; les trois sens tournent en parallèle (24 s au lieu de 52 s).
+- Interface : cible « JavaScript (depuis Python) » dans Traduction et Projets, exemple Python → JavaScript.
+
+### Modifié
+- Seuls les sens réellement testés sont proposés : TypeScript → JavaScript et JavaScript comme source restent indisponibles.
+- Résultats de conformité : `engine/conformance/results/conformance.json` (anciennement `python-typescript.json`).
+- L'assistance IA refuse clairement un projet vers JavaScript : son contrat et ses contrôles ne couvrent que Python et TypeScript.
+- Le lanceur du paquet n'attend plus le navigateur et ne le laisse plus écrire dans le terminal.
+- Moteur `0.6.0-phase5`.
+
+### Corrigé
+- `scripts/benchmark_engine.py` remplace le validateur avec la même signature que l'original.
+
 ## 0.5.1 — 2026-12-20 (Phase 4.1 : Consolidation du moteur Python ↔ TypeScript)
 
 Publiée le 2026-12-21 en préversion (`v0.5.1`), avec le paquet `codetranslator_0.5.1_amd64.deb`.

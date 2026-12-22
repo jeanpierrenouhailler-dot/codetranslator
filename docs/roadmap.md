@@ -6,5 +6,5 @@
 - **Phase 3 (terminée)** : Sandbox isolée sous Linux x86-64, validation source et cible, rapport de conformité. Voir `docs/architecture/security.md`.
 - **Phase 4 (terminée)** : Assistance IA facultative, locale par défaut, aux propositions vérifiées. Voir `docs/architecture/ai.md`.
 - **Phase 4.1 (terminée, validée sous réserve)** : Consolidation du moteur : suite de conformité et matrice fondée sur ses résultats, API locale fermée par défaut, `tsc` en sandbox, validation locale en une commande, mesures, paquet Debian et préversion 0.5.1. Voir `docs/audit/` et `CONTEXT.md`.
-- **Phase 5** : spécification à venir.
+- **Phase 5** (en cours) : traduire tous les couples que la machine de développement permet, un à la fois, chacun avec sa suite de conformité. Fait : Python → JavaScript (0.6.0). Prochain proposé : Python → Java. Ensuite : JavaScript → TypeScript, Python → C++, C → Rust, C++ → Rust, Ruby → Python. Demandent une installation : Java → Kotlin (kotlinc), PHP → Python (php), R → Python (Rscript), MATLAB → Python (Octave), C# → Java (.NET).
 - **À planifier** : Fenêtre de bureau (Tauri). Ressources de l'interface (Monaco, polices) servies localement. Backend Podman sans privilège, puis macOS et Windows. Classes, dictionnaires et équivalents de bibliothèques démontrés.

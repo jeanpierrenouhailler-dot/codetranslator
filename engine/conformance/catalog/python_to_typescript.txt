@@ -1,4 +1,4 @@
-# Catalogue des constructions Python -> TypeScript.
+# Catalogue des constructions Python -> TypeScript, exécuté aussi vers JavaScript (même moteur d'exécution).
 # En-tête : #### identifiant | construction | attendu | codes | appels (JSON, facultatif)
 # attendu : same (traduit, aucune différence observée), warned (traduit, codes annoncés obligatoires,
 # différences possibles), blocked (non traduit, l'un des codes obligatoire).

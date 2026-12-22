@@ -29,6 +29,7 @@ from .targets import Isolation, isolate
 from .verify import REQUIRED, check_in_project, check_static, level_of, new_checks, recommended_cases, weak_points
 
 KINDS = ("translate", "fix", "explain")
+AI_TARGETS = ("python", "typescript")
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _OPEN = ("prepared", "proposed")
 
@@ -88,6 +89,10 @@ class AIService:
                 (workspace.path / "ai" / f"{record['id']}.json").unlink(missing_ok=True)
 
     # -- reading -------------------------------------------------------------------------
+    @staticmethod
+    def _applicable(project: dict[str, Any]) -> bool:
+        return project["target_language"] in AI_TARGETS
+
     def overview(self, project_id: str, _payload: dict[str, Any]) -> dict[str, Any]:
         workspace, project = self.projects.open(project_id)
         translation = workspace.read("translation") or {"files": []}
@@ -110,7 +115,8 @@ class AIService:
             if s["target_language"] == project["target_language"]
         ]
         return {
-            "targets": targets, "accepted": accepted, "records": [_public(r) for r in self._records(workspace)],
+            "targets": targets if self._applicable(project) else [], "accepted": accepted,
+            "available": self._applicable(project), "records": [_public(r) for r in self._records(workspace)],
             "journal": list(reversed((workspace.read("ai_journal") or {"items": []})["items"]))[:200],
         }
 
@@ -122,6 +128,12 @@ class AIService:
             raise ProjectError("Demande IA invalide.", code="AI_INVALID_REQUEST")
         remote, host = self.orchestrator.destination()
         workspace, project = self.projects.open(project_id)
+        if project["target_language"] not in AI_TARGETS:
+            # The contract, the safety checks and the prompts are written for Python and TypeScript only.
+            raise ProjectError(
+                f"L'assistance IA n'existe pas encore vers {project['target_language']} : seuls Python et TypeScript sont pris en charge.",
+                code="AI_NOT_APPLICABLE",
+            )
         translation = workspace.read("translation")
         item = next((f for f in (translation or {"files": []})["files"] if f["path"] == path), None)
         if item is None:

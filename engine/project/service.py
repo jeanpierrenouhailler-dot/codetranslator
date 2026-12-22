@@ -13,7 +13,7 @@ from typing import Any
 
 from engine.core import TranslationEngine
 from engine.diagnostics.errors import ProjectError
-from languages.registry import create_default_registry
+from languages.registry import TRANSLATION_PAIRS, create_default_registry
 from sandbox import SandboxRunner, evaluate_backends, all_policies, select_runner
 
 from .compare import compare_project, file_diff
@@ -321,7 +321,7 @@ def sandbox_status() -> dict[str, Any]:
 def validate_snippet(payload: dict[str, Any]) -> dict[str, Any]:
     """Translate and validate one file through a temporary project, removed afterwards."""
     source, target = payload.get("source_language"), payload.get("target_language")
-    if {source, target} != {"python", "typescript"}:
+    if (source, target) not in TRANSLATION_PAIRS:
         raise ProjectError("Langages non pris en charge.", code="PROJECT_ERROR")
     with tempfile.TemporaryDirectory(prefix="ct-snippet-") as folder:
         root = Path(folder).resolve()

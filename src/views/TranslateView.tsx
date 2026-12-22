@@ -98,7 +98,11 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
       });
   }, []);
 
+  // JavaScript is a target only: there is no direction to swap to.
+  const canSwap = targetLang !== 'javascript';
+
   const handleSwapDirection = () => {
+    if (!canSwap) return;
     const nextSrc = targetLang === 'demo-exp' ? 'python' : targetLang;
     const nextDst = sourceLang === 'demo-exp' ? 'typescript' : sourceLang;
     if (nextSrc === nextDst) return;
@@ -117,7 +121,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
   const handleSourceLangChange = (val: string) => {
     setSourceLang(val);
     if (val === 'python' && targetLang === 'python') setTargetLang('typescript');
-    if (val === 'typescript' && targetLang === 'typescript') setTargetLang('python');
+    if (val === 'typescript' && (targetLang === 'typescript' || targetLang === 'javascript')) setTargetLang('python');
     setFilePath(val === 'python' ? 'examples/math_utils.py' : val === 'typescript' ? 'examples/math_utils.ts' : 'examples/sample.ctdemo');
     setOutcome(null);
   };
@@ -200,7 +204,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
   };
 
   const monacoSourceLang = sourceLang === 'typescript' ? 'typescript' : 'python';
-  const monacoTargetLang = targetLang === 'typescript' ? 'typescript' : 'python';
+  const monacoTargetLang = targetLang === 'typescript' || targetLang === 'javascript' ? targetLang : 'python';
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -210,7 +214,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript (sans IA) avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, et Python → JavaScript (sans IA), avec validation cible réelle.
           </p>
         </div>
         <div
@@ -229,7 +233,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            Traducteur Python ↔ TS
+            Traducteur
           </button>
           <button
             type="button"
@@ -266,9 +270,10 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             <button
               type="button"
               onClick={handleSwapDirection}
-              title="Inverser la direction"
+              disabled={!canSwap}
+              title={canSwap ? 'Inverser la direction' : 'JavaScript n’est pas encore un langage source'}
               aria-label="Inverser la direction de traduction"
-              className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -284,6 +289,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 <option value="typescript">TypeScript (sous-ensemble)</option>
+                <option value="javascript" disabled={sourceLang !== 'python'}>JavaScript (depuis Python)</option>
                 <option value="python">Python (sous-ensemble)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
@@ -349,6 +355,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
               className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
             >
               TypeScript → Python
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('python');
+                setTargetLang('javascript');
+                setFilePath('examples/math_utils.py');
+                setSourceCode(PYTHON_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              Python → JavaScript
             </button>
             <span aria-hidden="true">·</span>
             <button
@@ -447,7 +467,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                   <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                     {outcome?.blocked
                       ? 'Des constructions hors du sous-ensemble pris en charge, ou des erreurs de syntaxe, ont été détectées. Aucune approximation n’a été générée. Le détail est dans les diagnostics.'
-                      : 'Cliquez sur « Traduire » pour exécuter le pipeline Python ↔ IR ↔ TypeScript.'}
+                      : 'Cliquez sur « Traduire » pour exécuter le pipeline source → IR → cible.'}
                   </p>
                 </div>
               )}

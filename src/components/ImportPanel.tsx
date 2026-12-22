@@ -139,6 +139,7 @@ export function ImportPanel({ onImported }: { onImported: (id: string) => void }
           <select value={target} onChange={(e) => setTarget(e.target.value as TargetLanguage | '')} className={INPUT}>
             <option value="">Selon le langage dominant du projet</option>
             <option value="typescript">TypeScript (depuis Python)</option>
+            <option value="javascript">JavaScript (depuis Python)</option>
             <option value="python">Python (depuis TypeScript)</option>
           </select>
         </label>

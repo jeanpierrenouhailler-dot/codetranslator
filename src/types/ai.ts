@@ -68,6 +68,8 @@ export interface AiRecord extends AiSummary {
 
 export interface AiOverview {
   targets: Array<{ path: string; kind: AiKind; messages: string[] }>;
+  /** False when the project's target language has no AI assistance yet (JavaScript). */
+  available: boolean;
   accepted: Array<{ path: string; elements: string[]; provider: string; model: string; level: AiLevel; accepted_at: string; failed: string[] }>;
   records: AiSummary[];
   journal: Array<{ at: string; event: string; request_id: string; path: string; provider: string; model: string; remote: boolean; host: string; input_tokens: number | null; output_tokens: number | null }>;

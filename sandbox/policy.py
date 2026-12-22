@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Any
 
+from engine.families import runtime
 from engine.diagnostics.errors import SandboxPolicyError
 
 MB = 1024 * 1024
@@ -97,7 +98,7 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
 def policy_for(language: str, stage: str) -> ExecutionPolicy:
     """Return the policy of a language for `check` (nothing executed) or `run`."""
     try:
-        return _POLICIES[language, stage]
+        return _POLICIES[runtime(language), stage]
     except KeyError:
         raise SandboxPolicyError(f"No sandbox policy for {language}/{stage}.") from None
 

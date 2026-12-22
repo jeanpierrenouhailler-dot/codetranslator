@@ -13,6 +13,8 @@ from engine.ir.project import IRModuleRelation, symbol_id
 from engine.ir.schema import IRExpression, IRImport, IRImportBinding, IRModule, generate_stable_id
 from engine.validation.semantics import executable, has_call, identifiers, walk
 
+from engine.families import runtime
+
 from .dependencies import DEMONSTRATED
 from .graph import ModuleResolver, strongly_connected
 
@@ -147,7 +149,7 @@ class ModuleLinker:
         namespaces: dict[tuple[str, ...], tuple[str, str]] = {}  # dotted name -> (alias, module path)
         math_names: dict[str, str] = {}  # local name -> math member
         math_aliases: set[str] = set()
-        proven = DEMONSTRATED.get((self.source, self.target), {})
+        proven = DEMONSTRATED.get((self.source, runtime(self.target)), {})  # JavaScript: same runtime as TypeScript
         taken = {n for n in _local_names(module)} | set(symbol_refs) | {
             b.local_name for i in module.imports for b in i.bindings
         }

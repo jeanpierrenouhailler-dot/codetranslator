@@ -34,6 +34,11 @@ class CompatibilityEntry:
         return data
 
 
+# Directions with a translator. Any other pair is unavailable, even when both adapters exist:
+# a generator is only trusted for the sources its conformance catalogue covers.
+TRANSLATION_PAIRS = frozenset({("python", "typescript"), ("typescript", "python"), ("python", "javascript")})
+
+
 class CompatibilityMatrix:
     """Directed compatibility matrix between registered source and target adapters."""
 
@@ -102,7 +107,7 @@ class LanguageRegistry:
                     status = "conformant"
                     notes = "Paire validée par la suite de conformité."
                     passed = True
-                elif src.capabilities.to_ir and dst.capabilities.from_ir:
+                elif src.capabilities.to_ir and dst.capabilities.from_ir and (src_id, dst_id) in TRANSLATION_PAIRS:
                     status = "experimental"
                     notes = (
                         "Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état "
@@ -136,13 +141,15 @@ class LanguageRegistry:
 
 
 def create_default_registry() -> LanguageRegistry:
-    """Create the default registry with Phase 1 Python & TypeScript adapters plus demo-exp."""
+    """Create the default registry: Python, TypeScript, JavaScript (target only) and demo-exp."""
     from languages.experimental_demo.adapter import ExperimentalDemoAdapter
+    from languages.javascript.adapter import JavaScriptAdapter
     from languages.python.adapter import PythonAdapter
     from languages.typescript.adapter import TypeScriptAdapter
 
     registry = LanguageRegistry()
     registry.register(PythonAdapter())
     registry.register(TypeScriptAdapter())
+    registry.register(JavaScriptAdapter())
     registry.register(ExperimentalDemoAdapter())
     return registry

@@ -34,14 +34,15 @@ def _python_identifier(segment: str) -> str:
     return f"{name}_" if keyword.iskeyword(name) else name
 
 
-def plan_layout(paths: list[str], source: str, occupied: set[str]) -> TargetLayout:
+def plan_layout(paths: list[str], source: str, occupied: set[str], target_language: str = "") -> TargetLayout:
     """`occupied` holds non-module files that keep their path in the target."""
     layout = TargetLayout()
     taken = {p.lower(): p for p in occupied}
     if source == "python":
+        extension = ".js" if target_language == "javascript" else ".ts"
         for path in sorted(paths):
             stem = path.removesuffix(".py")
-            target = (posixpath.join(posixpath.dirname(stem), "index") if stem.endswith("__init__") else stem) + ".ts"
+            target = (posixpath.join(posixpath.dirname(stem), "index") if stem.endswith("__init__") else stem) + extension
             _claim(layout, taken, path, target)
         return layout
 

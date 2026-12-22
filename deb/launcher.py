@@ -97,8 +97,19 @@ def start(url: str) -> int:
                 return fail(f"Le serveur ne répond pas sur {url}. Détails : journalctl --user -u {UNIT} -n 20")
             time.sleep(0.2)
     print(f"CodeTranslator : {url}  (arrêt : codetranslator stop)")
-    subprocess.run(["xdg-open", url], check=False)
+    open_browser(url)
     return 0
+
+
+def open_browser(url: str) -> None:
+    """Without waiting: a browser started here would keep the terminal. Its messages are not ours to show."""
+    try:
+        subprocess.Popen(
+            ["xdg-open", url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError:
+        print(f"Ouvrez {url} dans votre navigateur.")
 
 
 def main(arguments: list[str]) -> int:

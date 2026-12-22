@@ -24,7 +24,8 @@ from .importer import decode_source
 from .linker import LinkedModule, ProjectIndex, link_project
 from .naming import TargetLayout, plan_layout
 
-SUPPORTED_PAIRS = {"python": "typescript", "typescript": "python"}
+# Targets of each source language, the default first.
+TARGETS = {"python": ("typescript", "javascript"), "typescript": ("python",)}
 BLOCKING = (DiagnosticSeverity.ERROR, DiagnosticSeverity.FATAL)
 
 
@@ -100,15 +101,14 @@ class ProjectModel:
 
 
 def choose_languages(files: list[dict[str, Any]], target: str | None) -> tuple[str, str]:
-    counts = {
-        lang: sum(1 for f in files if f["category"] == "source" and f["language"] == lang) for lang in SUPPORTED_PAIRS
-    }
+    counts = {lang: sum(1 for f in files if f["category"] == "source" and f["language"] == lang) for lang in TARGETS}
     if target:
-        if target not in SUPPORTED_PAIRS:
+        sources = [lang for lang, targets in TARGETS.items() if target in targets]
+        if not sources:
             raise ProjectError(f"Langage cible non pris en charge : {target}", code="TARGET_UNSUPPORTED")
-        return SUPPORTED_PAIRS[target], target
+        return max(sources, key=lambda lang: counts[lang]), target
     source = max(counts, key=lambda lang: (counts[lang], lang == "python"))
-    return source, SUPPORTED_PAIRS[source]
+    return source, TARGETS[source][0]
 
 
 def build_model(
@@ -146,7 +146,7 @@ def build_model(
     entries = _launch_scripts(model, resolver)
     model.graph = build_graph(model.outlines, resolver, entries)
     occupied = {f["path"] for f in files if f["sha256"] and (f["category"] == "asset" or f["language"] == target_language)}
-    model.layout = plan_layout(model.modules, source_language, occupied)
+    model.layout = plan_layout(model.modules, source_language, occupied, target_language)
     for path, other in model.layout.collisions.items():
         model.report(path, "TARGET_PATH_COLLISION", f"Le fichier cible entrerait en conflit avec celui de '{other}'.",
                      DiagnosticSeverity.ERROR, "Renommez l'un des deux fichiers source.")

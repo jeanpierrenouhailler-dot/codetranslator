@@ -90,9 +90,9 @@ def run_scenario(name: str) -> dict:
     checked: dict[str, Any] = {"seconds": 0.0, "isolation": None}
     original = validator.validate_typescript_project
 
-    def timed(content):  # type: ignore[no-untyped-def]
+    def timed(files: dict[str, str], language: str = "typescript") -> validator.ProjectCheck:
         start = time.perf_counter()
-        result = original(content)
+        result = original(files, language)
         checked["seconds"] += time.perf_counter() - start
         checked["isolation"] = result.isolation
         return result

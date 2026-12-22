@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.server
 import os
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -45,6 +46,15 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(environment["CODETRANSLATOR_DB_PATH"], str(data / "codetranslator.sqlite"))
         self.assertEqual(data.stat().st_mode & 0o777, 0o700)
         self.assertFalse({"NODE_OPTIONS", "PYTHONPATH"} & set(environment))
+
+    def test_the_browser_neither_waits_nor_writes_in_the_terminal(self) -> None:
+        with mock.patch("subprocess.Popen") as popen:
+            launcher.open_browser("http://localhost:3210")
+        options = popen.call_args.kwargs
+        self.assertEqual(popen.call_args.args[0], ["xdg-open", "http://localhost:3210"])
+        self.assertTrue(options["start_new_session"])
+        self.assertEqual({options[k] for k in ("stdin", "stdout", "stderr")}, {subprocess.DEVNULL})
+        popen.return_value.wait.assert_not_called()
 
     def test_another_program_on_the_port_is_not_mistaken_for_codetranslator(self) -> None:
         class Other(http.server.BaseHTTPRequestHandler):

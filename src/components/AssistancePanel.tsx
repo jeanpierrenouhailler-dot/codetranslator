@@ -303,7 +303,9 @@ export function AssistancePanel({ id, onChanged, onSettings }: { id: string; onC
       <Section title="Fichiers que l’IA peut aider à traiter">
         <DataTable
           head={['Fichier', 'Raison', 'Demander']}
-          empty="Aucun : le moteur a tout traduit, et aucune différence n’a été relevée par la validation."
+          empty={data.available
+            ? 'Aucun : le moteur a tout traduit, et aucune différence n’a été relevée par la validation.'
+            : 'L’assistance IA n’existe pas encore pour ce langage cible : seuls Python et TypeScript sont pris en charge.'}
           rows={data.targets.map((t) => [
             <Mono>{t.path}</Mono>,
             <span className="text-xs">{t.messages.slice(0, 2).join(' ')}{t.messages.length > 2 ? ` (+${t.messages.length - 2})` : ''}</span>,

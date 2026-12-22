@@ -36,6 +36,14 @@ _SINGLE_FILE_CONFIG = {
     "compilerOptions": {"strict": True, "noEmit": True, "target": "ES2022", "module": "ESNext", "skipLibCheck": True},
     "files": ["generated.ts"],
 }
+# JavaScript: tsc reads the types from the JSDoc comments and checks them as strictly.
+_JAVASCRIPT_CONFIG = {
+    "compilerOptions": {
+        "allowJs": True, "checkJs": True, "strict": True, "noEmit": True, "target": "ES2022", "module": "ESNext", "skipLibCheck": True,
+    },
+    "files": ["generated.js"],
+}
+_CHECKER = {"typescript": "tsc --strict", "javascript": "tsc --checkJs --strict"}
 _MISSING = "Compilateur TypeScript introuvable : le code cible n'a pas été vérifié."
 _UNISOLATED = " Vérification faite hors sandbox : aucune n'est disponible sur cette machine."
 
@@ -157,8 +165,9 @@ def _imports_one_of(path: str, problem: Diagnostic, removed: set[str]) -> bool:
     return bool({target, f"{target}.ts", re.sub(r"\.js$", ".ts", target), f"{target}/index.ts"} & removed)
 
 
-def validate_typescript_project(files: dict[str, str]) -> ProjectCheck:
-    """Type-check a whole generated project with its own tsconfig."""
+def validate_typescript_project(files: dict[str, str], language: str = "typescript") -> ProjectCheck:
+    """Type-check a whole generated project with its own tsconfig (JavaScript through checkJs)."""
+    checker = _CHECKER[language]
     if not _runner().is_isolation_available and _host_compiler() is None:
         return ProjectCheck("skipped", _MISSING, {})
     with tempfile.TemporaryDirectory(prefix="ct-tsc-") as folder:
@@ -179,7 +188,7 @@ def validate_typescript_project(files: dict[str, str]) -> ProjectCheck:
             # look valid. Check again without the files already known to be broken.
             for path in removed:
                 (root / path).unlink(missing_ok=True)
-            if any(path.endswith(".ts") for path in files if path not in removed):
+            if any(path.endswith((".ts", ".js")) for path in files if path not in removed):
                 _, again, output = _run(root)
                 if again is None:
                     return ProjectCheck("failed", output, found, isolation)
@@ -190,24 +199,29 @@ def validate_typescript_project(files: dict[str, str]) -> ProjectCheck:
                         found.setdefault(path, []).extend(kept)
     note = _UNISOLATED if isolation == "none" else ""
     if code == 0:
-        return ProjectCheck("passed", f"Projet cible accepté par tsc --strict (aucune exécution).{note}", {}, isolation)
+        return ProjectCheck("passed", f"Projet cible accepté par {checker} (aucune exécution).{note}", {}, isolation)
     count = sum(len(v) for v in found.values()) + len(other)
     detail = " ".join(other) if count else f"tsc s'est arrêté avec le code {code}."
-    return ProjectCheck("failed", f"tsc --strict signale {count} erreur(s). {detail}".strip() + note, found, isolation)
+    return ProjectCheck("failed", f"{checker} signale {count} erreur(s). {detail}".strip() + note, found, isolation)
 
 
-def validate_typescript_code(file_path: str, content: str) -> ValidationReport:
-    """Validate one generated file."""
-    check = validate_typescript_project({"tsconfig.json": json.dumps(_SINGLE_FILE_CONFIG), "generated.ts": content})
-    metadata: dict[str, Any] = {"validator": "none" if check.isolation is None else "tsc --noEmit --strict", "isolation": check.isolation}
+def validate_typescript_code(file_path: str, content: str, language: str = "typescript") -> ValidationReport:
+    """Validate one generated file; JavaScript is checked through its JSDoc types."""
+    if language == "javascript":
+        files = {"tsconfig.json": json.dumps(_JAVASCRIPT_CONFIG), "generated.js": content}
+    else:
+        files = {"tsconfig.json": json.dumps(_SINGLE_FILE_CONFIG), "generated.ts": content}
+    check = validate_typescript_project(files, language)
+    command = f"{_CHECKER[language].replace('tsc', 'tsc --noEmit', 1)}"
+    metadata: dict[str, Any] = {"validator": "none" if check.isolation is None else command, "isolation": check.isolation}
     if check.status == "passed":
-        message = "Syntaxe et types stricts validés par tsc --noEmit --strict."
+        message = f"Syntaxe et types stricts validés par {command}."
         return ValidationReport(
-            "passed", "typescript", message + (_UNISOLATED if check.isolation == "none" else ""), syntax_valid=True, metadata=metadata
+            "passed", language, message + (_UNISOLATED if check.isolation == "none" else ""), syntax_valid=True, metadata=metadata
         )
     if check.status == "skipped":
-        return ValidationReport("skipped", "typescript", check.message, metadata=metadata)
+        return ValidationReport("skipped", language, check.message, metadata=metadata)
     diagnostics = tuple(d for items in check.diagnostics.values() for d in items)[:10]
     if not diagnostics:
         diagnostics = (Diagnostic("TARGET_VALIDATION_ERROR", check.message, DiagnosticSeverity.ERROR, "tsc"),)
-    return ValidationReport("failed", "typescript", check.message, syntax_valid=False, diagnostics=diagnostics, metadata=metadata)
+    return ValidationReport("failed", language, check.message, syntax_valid=False, diagnostics=diagnostics, metadata=metadata)

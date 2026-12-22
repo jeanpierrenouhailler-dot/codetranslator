@@ -23,7 +23,7 @@ l'autre : leur statut reste `experimental` et `conformance_tests_passed` reste f
 
 ```bash
 python3 -m engine.conformance.suite           # vérifie, n'écrit rien
-python3 -m engine.conformance.suite --write   # enregistre engine/conformance/results/python-typescript.json
+python3 -m engine.conformance.suite --write   # enregistre engine/conformance/results/conformance.json (python-typescript.json jusqu'à la 0.5.1)
 ```
 
 Dernière exécution enregistrée : 245/245 cas conformes à l'attendu, 57,1 s, 742 comparaisons d'exécution

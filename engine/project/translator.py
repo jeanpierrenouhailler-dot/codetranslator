@@ -13,6 +13,7 @@ from engine.analysis.outline import ModuleOutline
 from engine.core import ENGINE_VERSION
 from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
 from languages.python.outline import outline_python
+from engine.families import ECMASCRIPT
 from languages.typescript.validator import ProjectCheck, validate_typescript_project
 
 from .graph import ModuleResolver, is_test_file
@@ -262,14 +263,14 @@ def translate_project(
 
 
 def _empty(language: str) -> str:
-    return "export {};\n" if language == "typescript" else ""
+    return "export {};\n" if language in ECMASCRIPT else ""
 
 
 def _validate(
     model: ProjectModel, files: dict[str, str], incomplete: set[str]
 ) -> ProjectCheck:
-    if model.target_language == "typescript":
-        check = validate_typescript_project(files)
+    if model.target_language in ECMASCRIPT:
+        check = validate_typescript_project(files, model.target_language)
         found = dict(check.diagnostics)
         expected = 0
         for target in incomplete & set(found):

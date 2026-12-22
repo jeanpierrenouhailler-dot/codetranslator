@@ -30,8 +30,8 @@ def _test_functions(model: ProjectModel, path: str) -> list[str]:
 
 def scaffold(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:
     """Build generated files from the modules in `ready`; returns files and launch scripts."""
-    if model.target_language == "typescript":
-        return _typescript(model, ready, set(taken), _slug(name))
+    if model.target_language in ("typescript", "javascript"):
+        return _typescript(model, ready, set(taken), _slug(name), model.target_language == "javascript")
     return _python(model, ready, set(taken), _slug(name))
 
 
@@ -43,13 +43,17 @@ def _launch_record(script: dict[str, Any], target: str | None, note: str = "") -
     }
 
 
-def _typescript(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:
+def _typescript(
+    model: ProjectModel, ready: set[str], taken: set[str], name: str, javascript: bool = False
+) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """TypeScript, or JavaScript: the same files without type syntax, type-checked through JSDoc."""
     files: dict[str, str] = {}
-    scripts: dict[str, str] = {"typecheck": "tsc --noEmit", "build": "tsc"}
+    extension = ".js" if javascript else ".ts"
+    scripts: dict[str, str] = {"typecheck": "tsc --noEmit"} if javascript else {"typecheck": "tsc --noEmit", "build": "tsc"}
     launches: list[dict[str, Any]] = []
 
     def launcher(label: str, module: str, function: str) -> str:
-        path = model.layout.unique(f"launch/{_slug(label)}.ts", taken | set(files))
+        path = model.layout.unique(f"launch/{_slug(label)}{extension}", taken | set(files))
         files[path] = (
             f"// Lanceur généré : équivalent de l'exécution directe de {module}.\n"
             f'import {{ {function} }} from "{_relative(path, model.layout.paths[module])}";\n\n{function}();\n'
@@ -85,14 +89,15 @@ def _typescript(model: ProjectModel, ready: set[str], taken: set[str], name: str
 
     tests = [p for p in model.modules if p in ready and is_test_file(p) and _test_functions(model, p)]
     if tests:
-        path = model.layout.unique("run_tests.ts", taken | set(files))
+        path = model.layout.unique(f"run_tests{extension}", taken | set(files))
         lines = ["// Exécute les fonctions de test traduites ; une exception signale un échec."]
         calls: list[str] = []
         for number, test in enumerate(tests):
             lines.append(f'import * as t{number} from "{_relative(path, model.layout.paths[test])}";')
             calls += [f'  ["{test}::{fn}", t{number}.{fn}],' for fn in _test_functions(model, test)]
         lines += [
-            "", "const tests: Array<[string, () => unknown]> = [", *calls, "];", "",
+            "", *(["/** @type {Array<[string, () => unknown]>} */", "const tests = ["] if javascript else
+                  ["const tests: Array<[string, () => unknown]> = ["]), *calls, "];", "",
             "let failures = 0;", "for (const [name, run] of tests) {", "  try {", "    run();", "    console.log(`ok - ${name}`);",
             "  } catch (error) {", "    failures += 1;", "    console.log(`not ok - ${name}: ${String(error)}`);", "  }", "}",
             "if (failures > 0) {", "  throw new Error(`${failures} test(s) en échec`);", "}",
@@ -107,6 +112,18 @@ def _typescript(model: ProjectModel, ready: set[str], taken: set[str], name: str
         },
         indent=2,
     ) + "\n"
+    if javascript:
+        files["tsconfig.json"] = json.dumps(
+            {
+                "compilerOptions": {
+                    "allowJs": True, "checkJs": True, "noEmit": True, "strict": True, "target": "ES2022", "module": "NodeNext",
+                    "lib": ["ES2022", "DOM"], "types": [], "moduleDetection": "force", "skipLibCheck": True,
+                },
+                "include": ["**/*.js"], "exclude": ["node_modules"],
+            },
+            indent=2,
+        ) + "\n"
+        return files, launches
     files["tsconfig.json"] = json.dumps(
         {
             "compilerOptions": {

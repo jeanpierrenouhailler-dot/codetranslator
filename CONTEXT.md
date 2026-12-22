@@ -1,17 +1,18 @@
 # Contexte du projet et reste à faire
 
-Point d'étape au 2026-12-21, pour reprendre le travail. À tenir à jour en fin de session.
+Point d'étape au 2026-12-22, pour reprendre le travail. À tenir à jour en fin de session.
 
 ## Où en est le projet
 
 - **Version** : 0.5.1, publiée le 2026-12-21 en préversion GitHub (`v0.5.1`), avec le paquet
   `codetranslator_0.5.1_amd64.deb` et son `SHA256SUMS`. Le dépôt est privé.
 - **Phases** : 1 à 4 terminées. Phase 4.1 (consolidation du moteur) terminée, **validée sous réserve** des points
-  ouverts ci-dessous. Aucune spécification de Phase 5 pour l'instant.
-- **Moteur** : `0.5.1-phase4.1`, IR v0.3.0. Le couple Python ↔ TypeScript reste `experimental` : seul le
-  sous-ensemble défini par la suite de conformité (245 cas) est traduit, le reste est bloqué et expliqué.
-- **Dernière validation** (`npm run validate`, Debian 13, Python 3.13.5, Node 22.24.0) : `VALIDÉ`, 166 tests,
-  aucun ignoré, ruff et mypy sans signalement ; conformité 245/245.
+  ouverts ci-dessous. **Phase 5 en cours** : traduire, un couple à la fois, tout ce que la machine permet.
+- **Moteur** : `0.6.0-phase5` (version 0.6.0 non publiée), IR v0.3.0. Sens disponibles, tous `experimental` :
+  Python → TypeScript, TypeScript → Python, Python → JavaScript. Seul le sous-ensemble défini par la suite de
+  conformité (375 cas sur les trois sens) est traduit, le reste est bloqué et expliqué.
+- **Dernière validation** (`npm run validate`, Debian 13, Python 3.13.5, Node 22.24.0) : `VALIDÉ`, 174 tests,
+  aucun ignoré, ruff et mypy sans signalement ; conformité 375/375.
 
 ## Règles de travail en vigueur
 
@@ -29,9 +30,12 @@ Point d'étape au 2026-12-21, pour reprendre le travail. À tenir à jour en fin
 
 ### Paquet et release (priorité pour la prochaine session)
 
-1. **Installer réellement le paquet** : `sudo apt install ./release/codetranslator_0.5.1_amd64.deb`, puis vérifier
-   l'entrée de menu, `codetranslator`, `stop`, `status`, la désinstallation et la réinstallation. Seule une
-   installation simulée (`apt-get -s`) et un test du paquet déballé ont été faits.
+1. **Finir l'essai du paquet installé** : installé le 2026-12-22 avec `sudo apt install` ; `codetranslator`,
+   `status`, le service et le dossier de données fonctionnent. Restent l'entrée de menu, `stop`, la désinstallation et
+   la réinstallation.
+   Le lanceur laissait le navigateur écrire dans le terminal (et l'attendait s'il n'était pas ouvert) : corrigé dans
+   les sources après la release. Le `.deb` joint à la release `v0.5.1` n'a pas cette correction : elle sera dans la
+   0.6.0 (`npm run build:deb`, puis `sudo apt install ./release/codetranslator_0.6.0_amd64.deb`).
 2. **Node.js** : le paquet demande Node.js >= 22.18, absent de Debian 13 (Node 20). Choisir entre embarquer Node
    dans le paquet et documenter NodeSource (situation actuelle).
 3. **Mise à jour** : un serveur déjà lancé garde l'ancien code après une mise à jour du paquet. Il faut l'arrêter à
@@ -56,7 +60,12 @@ Point d'étape au 2026-12-21, pour reprendre le travail. À tenir à jour en fin
 11. **Fenêtre de bureau** : `apps/desktop` (Tauri 2) n'est qu'un squelette, ni construit ni testé. Le construire
     demande de télécharger les crates Rust (à autoriser). L'application s'ouvre aujourd'hui dans le navigateur.
 12. **Sandbox** : uniquement Linux x86-64 (Bubblewrap). Backend Podman sans privilège, puis macOS et Windows.
-13. **Langages** : classes, dictionnaires et équivalents de bibliothèques démontrés ; à cadrer dans la Phase 5.
+13. **Langages (Phase 5)** : fait, Python → JavaScript. Prochain proposé : **Python → Java** (javac/java 21
+    présents). Ensuite, possibles sur cette machine : JavaScript → TypeScript (demande un analyseur JavaScript),
+    Python → C++ (g++ 14), C → Rust et C++ → Rust (rustc 1.100), Ruby → Python (ruby 3.3). Demandent une
+    installation : Java → Kotlin (kotlinc), PHP → Python (php), R → Python (Rscript), MATLAB → Python (Octave),
+    C# → Java (.NET). Windows 11 et macOS sont disponibles si un couple l'exige. Restent aussi : classes,
+    dictionnaires et équivalents de bibliothèques démontrés.
 
 ## Repères
 

@@ -26,7 +26,7 @@ REPEAT = 2  # each side runs twice: a result that varies on its own cannot be co
 _HARNESS = Path(__file__).with_name("harness")
 _LOG_LIMIT = 20_000
 _SIDE = {"source": "source", "target": "cible"}
-_EXTENSION = {"python": ".py", "typescript": ".ts"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js"}
 _TSC_LINE = re.compile(r"^(?P<path>[^()]+)\((?P<line>\d+),\d+\): error TS(?P<code>\d+): (?P<message>.*)$")
 DISCLAIMER = (
     "Ce rapport décrit ce qui a été observé sur les cas exécutés. Il ne garantit pas l'équivalence des deux programmes : "
@@ -131,12 +131,14 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
         messages = ("ast.parse", "Compilation en bytecode (compile). Python ne vérifie pas les types.")
     else:
         strict = side == "target"
+        javascript = language == "javascript"  # checked through its JSDoc types
         config = {
             "compilerOptions": {
                 "target": "ES2022", "lib": ["ES2022", "DOM"], "types": [], "strict": strict, "noEmit": True, "skipLibCheck": True,
                 "moduleDetection": "force", "module": "preserve", "moduleResolution": "bundler", "allowImportingTsExtensions": True,
+                **({"allowJs": True, "checkJs": True} if javascript else {}),
             },
-            "include": ["/work/**/*.ts"], "exclude": ["/work/node_modules"],
+            "include": [f"/work/**/*{_EXTENSION[language]}"], "exclude": ["/work/node_modules"],
         }
         result = session.run(
             label, side, language, "check", folder, "tsc", "-p", ("/opt/ct/tsconfig.json", "--pretty", "false"), {"tsconfig.json": json.dumps(config)}
@@ -146,7 +148,8 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
                 item = {"path": match["path"], "message": f"Ligne {match['line']} : TS{match['code']} {match['message']}"}
                 (syntax if len(match["code"]) == 4 and match["code"].startswith("1") else build).append(item)
         complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
-        messages = ("Erreurs de syntaxe signalées par tsc", f"Types vérifiés par tsc{' --strict' if strict else ' (mode non strict)'}")
+        checker = "tsc --checkJs" if javascript else "tsc"
+        messages = ("Erreurs de syntaxe signalées par tsc", f"Types vérifiés par {checker}{' --strict' if strict else ' (mode non strict)'}")
 
     def section(errors: list[dict[str, str]], message: str) -> dict[str, Any]:
         status = "failed" if errors else "passed" if complete else "not_run"
@@ -296,7 +299,7 @@ def _compare_programs(
     session: _Session, model: ProjectModel, folders: dict[str, Path], translation: dict[str, Any], targets: dict[str, str], unverified: list[dict[str, str]]
 ) -> list[dict[str, Any]]:
     results = []
-    tool = {"python": "python", "typescript": "node"}
+    tool = {"python": "python", "typescript": "node", "javascript": "node"}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in targets:

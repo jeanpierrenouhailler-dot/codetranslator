@@ -91,7 +91,14 @@ def emit_ts_import(imp: IRImport) -> str:
 
 
 class TypeScriptGenerator:
-    """Deterministic structured generator from IRModule to strict TypeScript."""
+    """Deterministic structured generator from IRModule to strict TypeScript.
+
+    With `typed = False` (JavaScriptGenerator), the same code is written without type syntax:
+    the types move to JSDoc comments, which `tsc --checkJs --strict` checks the same way.
+    """
+
+    typed = True
+    helpers = _HELPERS
 
     def __init__(self) -> None:
         self.diagnostics: list[Diagnostic] = []
@@ -132,14 +139,12 @@ class TypeScriptGenerator:
 
         for const in module.constants:
             export_kw = "export " if const.exported else ""
-            t_ann = f": {self._emit_type(const.type_ref)}" if const.type_ref else ""
-            lines.append(f"{export_kw}const {const.name}{t_ann} = {self._emit_expr(const.value)};")
+            lines.extend(self._declare(f"{export_kw}const", const.name, const.type_ref, self._emit_expr(const.value), ""))
 
         for var in module.variables:
-            t_ann = f": {self._emit_type(var.type_ref)}" if var.type_ref else ""
             init = self._emit_expr(var.initializer) if var.initializer is not None else "undefined"
             export_kw = "export " if var.exported else ""
-            lines.append(f"{export_kw}let {var.name}{t_ann} = {init};")
+            lines.extend(self._declare(f"{export_kw}let", var.name, var.type_ref, init, ""))
 
         if (module.constants or module.variables) and module.functions:
             lines.append("")
@@ -162,7 +167,7 @@ class TypeScriptGenerator:
             # The guarded block becomes an exported function: importing the module
             # still has no side effect, exactly as with `if __name__ == "__main__"`.
             self._declared = set() if python_source else None
-            lines.extend(["", f"export function {ENTRY_FUNCTION_NAME}(): void {{"])
+            lines.extend(["", f"export function {ENTRY_FUNCTION_NAME}(){': void' if self.typed else ''} {{"])
             for stmt in module.entry_statements:
                 lines.extend(self._emit_stmt(stmt, indent=1))
             lines.append("}")
@@ -179,7 +184,7 @@ class TypeScriptGenerator:
             )
 
         # Function declarations are hoisted: at the end they stay out of the reader's way.
-        for name, code in _HELPERS.items():
+        for name, code in self.helpers.items():
             if name in self._helpers:
                 lines.extend(["", *code.splitlines()])
 
@@ -217,25 +222,38 @@ class TypeScriptGenerator:
             return "unknown[]"
         return ir_type.name
 
+    def _annotation(self, ir_type: IRType | None) -> str:
+        """`: T` after a name in TypeScript; nothing in JavaScript, where JSDoc carries the type."""
+        return f": {self._emit_type(ir_type)}" if self.typed and ir_type is not None else ""
+
+    def _declare(self, keyword: str, name: str, ir_type: IRType | None, value: str, pad: str) -> list[str]:
+        if self.typed or ir_type is None:
+            return [f"{pad}{keyword} {name}{self._annotation(ir_type)} = {value};"]
+        return [f"{pad}/** @type {{{self._emit_type(ir_type)}}} */", f"{pad}{keyword} {name} = {value};"]
+
     def _emit_function(self, fn: IRFunction) -> list[str]:
         lines: list[str] = []
         if self._declared is not None:
             self._declared = {p.name for p in fn.parameters}
-        if fn.docstring:
-            doc = fn.docstring.replace("*/", "*\\/").splitlines()
-            if len(doc) == 1:
-                lines.append(f"/** {doc[0]} */")
-            else:
-                lines.extend(["/**", *(f" * {part}".rstrip() for part in doc), " */"])
+        doc = fn.docstring.replace("*/", "*\\/").splitlines() if fn.docstring else []
+        returns = None
+        if fn.return_type is not None:
+            returns = "void" if fn.return_type.name in ("null", "void") else self._emit_type(fn.return_type)
+        if not self.typed:
+            tags = [
+                f"@param {{{self._emit_type(p.type_ref)}}} {f'[{p.name}]' if p.default_value is not None else p.name}"
+                for p in fn.parameters if p.type_ref is not None
+            ]
+            doc = [*doc, *tags, *([f"@returns {{{returns}}}"] if returns else [])]
+        if len(doc) == 1:
+            lines.append(f"/** {doc[0]} */")
+        elif doc:
+            lines.extend(["/**", *(f" * {part}".rstrip() for part in doc), " */"])
         params: list[str] = []
         for p in fn.parameters:
-            t_ann = f": {self._emit_type(p.type_ref)}" if p.type_ref else ""
             default = f" = {self._emit_expr(p.default_value)}" if p.default_value is not None else ""
-            params.append(f"{p.name}{t_ann}{default}")
-        ret_type = ""
-        if fn.return_type is not None:
-            mapped_ret = "void" if fn.return_type.name in ("null", "void") else self._emit_type(fn.return_type)
-            ret_type = f": {mapped_ret}"
+            params.append(f"{p.name}{self._annotation(p.type_ref)}{default}")
+        ret_type = f": {returns}" if returns and self.typed else ""
         export_kw = "export " if fn.exported else ""
         lines.append(f"{export_kw}function {fn.name}({', '.join(params)}){ret_type} {{")
         for stmt in fn.body:
@@ -278,7 +296,6 @@ class TypeScriptGenerator:
         if stmt.kind == "declaration" and stmt.variable_decl is not None:
             v = stmt.variable_decl
             kw = "let" if v.mutable else "const"
-            t_ann = f": {self._emit_type(v.type_ref)}" if v.type_ref else ""
             init = self._emit_expr(v.initializer) if v.initializer is not None else "undefined"
             if self._declared is not None:
                 if v.name in self._declared:
@@ -286,7 +303,7 @@ class TypeScriptGenerator:
                     # whereas `let` in a nested block would silently shadow.
                     return [f"{pad}{v.name} = {init};"]
                 self._declared.add(v.name)
-            return [f"{pad}{kw} {v.name}{t_ann} = {init};"]
+            return self._declare(kw, v.name, v.type_ref, init, pad)
 
         if stmt.kind == "assignment" and stmt.target is not None and stmt.expression is not None:
             op = stmt.operator or "="
@@ -356,7 +373,7 @@ class TypeScriptGenerator:
                 and lp.update_stmt.expression is not None
             ):
                 v = lp.init_stmt.variable_decl
-                t_ann = f": {self._emit_type(v.type_ref)}" if v.type_ref else ""
+                t_ann = self._annotation(v.type_ref)
                 init_val = self._emit_expr(v.initializer) if v.initializer else "0"
                 upd_target = self._emit_expr(lp.update_stmt.target)
                 upd_op = lp.update_stmt.operator or "+="

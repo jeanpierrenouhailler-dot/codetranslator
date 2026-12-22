@@ -1,4 +1,4 @@
-"""Conformance suite of the Python <-> TypeScript pair: the catalogue, run for real.
+"""Conformance suite of every translation direction: the catalogue, run for real.
 
 Each case of `catalog/` is translated by the engine, then its source and its translation are
 run in the sandbox with the same inputs. The recorded results are the only basis of the
@@ -20,6 +20,7 @@ import tempfile
 import time
 import uuid
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,8 +29,15 @@ from typing import Any
 FORMAT = "codetranslator-conformance-suite/1"
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = Path(__file__).with_name("catalog")
-RESULTS = Path(__file__).with_name("results") / "python-typescript.json"
-DIRECTIONS = {"python": ("typescript", ".py", "python_to_typescript.txt"), "typescript": ("python", ".ts", "typescript_to_python.txt")}
+RESULTS = Path(__file__).with_name("results") / "conformance.json"
+# "source->target": (source, target, catalogue). A catalogue belongs to a source language: the Python one
+# serves TypeScript and JavaScript, which share their runtime, and each direction is run and recorded apart.
+DIRECTIONS = {
+    "python->typescript": ("python", "typescript", "python_to_typescript.txt"),
+    "typescript->python": ("typescript", "python", "typescript_to_python.txt"),
+    "python->javascript": ("python", "javascript", "python_to_typescript.txt"),
+}
+_EXTENSION = {"python": ".py", "typescript": ".ts"}
 CONSTRUCTS = {
     "variables": "Variables et constantes",
     "primitifs": "Types primitifs et opérateurs",
@@ -72,8 +80,9 @@ class Case:
     calls: tuple[tuple[str, list[Any]], ...] = field(default=())
 
 
-def load_catalog(source: str) -> list[Case]:
-    _, extension, name = DIRECTIONS[source]
+def load_catalog(direction: str) -> list[Case]:
+    source, _, name = DIRECTIONS[direction]
+    extension = _EXTENSION[source]
     cases = []
     text = (CATALOG / name).read_text(encoding="utf-8")
     for block in re.split(r"^#### ", text, flags=re.M)[1:]:
@@ -109,9 +118,8 @@ def fingerprint() -> str:
     return digest.hexdigest()
 
 
-def _run_project(cases: list[Case], service: Any, folder: Path) -> dict[str, dict[str, Any]]:
+def _run_project(cases: list[Case], target: str, service: Any, folder: Path) -> dict[str, dict[str, Any]]:
     """Import, translate and validate a folder holding the files of `cases`."""
-    target = DIRECTIONS[cases[0].direction][0]
     project = folder / uuid.uuid4().hex[:8]
     for case in cases:
         for path, code in case.files.items():
@@ -168,36 +176,44 @@ def judge(case: Case, seen: dict[str, Any]) -> tuple[bool, str]:
     return True, ""
 
 
-def run(log: Any = None) -> dict[str, Any]:
-    """Run the whole catalogue in both directions. Requires the sandbox."""
+def _run_direction(direction: str, folder: Path, log: Any) -> dict[str, Any]:
     from engine.project.service import ProjectService
+
+    source, target, _ = DIRECTIONS[direction]
+    folder.mkdir()
+    service = ProjectService(folder / "workspaces", [folder])
+    cases = load_catalog(direction)
+    single = [c for c in cases if len(c.files) == 1]
+    observed = _run_project(single, target, service, folder) if single else {}
+    for case in cases:
+        if len(case.files) > 1:
+            observed.update(_run_project([case], target, service, folder))
+    results = []
+    for case in cases:
+        passed, reason = judge(case, observed[case.id])
+        results.append({
+            "id": case.id, "construct": case.construct, "expect": case.expect, "expected_codes": list(case.codes),
+            "passed": passed, "reason": reason, **observed[case.id],
+        })
+        if log:
+            log(f"{'ok ' if passed else 'ÉCHEC'} {direction} {case.id} {reason}")
+    return {"source": source, "target": target, "cases": results}
+
+
+def run(log: Any = None) -> dict[str, Any]:
+    """Run the whole catalogue in every direction, the directions side by side. Requires the sandbox."""
     from sandbox import select_runner
 
     runner = select_runner()
     if not runner.is_isolation_available:
         raise RuntimeError(f"Suite non exécutable : aucune sandbox ({runner.status().reason}).")
     started = time.monotonic()
-    directions = {}
     with tempfile.TemporaryDirectory(prefix="ct-suite-") as tmp:
         folder = Path(tmp)
-        service = ProjectService(folder / "workspaces", [folder])
-        for source, (target, _, _) in DIRECTIONS.items():
-            cases = load_catalog(source)
-            single = [c for c in cases if len(c.files) == 1]
-            observed = _run_project(single, service, folder) if single else {}
-            for case in cases:
-                if len(case.files) > 1:
-                    observed.update(_run_project([case], service, folder))
-            results = []
-            for case in cases:
-                passed, reason = judge(case, observed[case.id])
-                results.append({
-                    "id": case.id, "construct": case.construct, "expect": case.expect, "expected_codes": list(case.codes),
-                    "passed": passed, "reason": reason, **observed[case.id],
-                })
-                if log:
-                    log(f"{'ok ' if passed else 'ÉCHEC'} {source}->{target} {case.id} {reason}")
-            directions[f"{source}->{target}"] = {"source": source, "target": target, "cases": results}
+        # One process per direction, each with its own projects: they share nothing but the machine.
+        with ProcessPoolExecutor(len(DIRECTIONS)) as pool:
+            found = {key: pool.submit(_run_direction, key, folder / key.replace(">", ""), log) for key in DIRECTIONS}
+            directions = {key: future.result() for key, future in found.items()}
     shutil.rmtree(folder, ignore_errors=True)
     return {
         "format": FORMAT,

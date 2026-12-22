@@ -2,13 +2,13 @@
 
 Plateforme open source local-first destinée à traduire du code informatique d'un langage de programmation vers un autre.
 
-> **Statut Phase 4.1** : CodeTranslator traduit un sous-ensemble de Python et de TypeScript, dans les deux sens, pour un fichier ou un projet complet. Ce sous-ensemble est défini par une [suite de conformité](docs/audit/phase-4.1-conformance.md) de 245 cas, exécutée en sandbox ; « État du moteur » montre l'état de chaque construction. Aucun des deux langages n'est pris en charge dans son ensemble. Ce qu'il ne sait pas traduire est bloqué et expliqué. **Un projet exporté n'est pas prouvé équivalent : testez-le.** Sous Linux x86-64, l'onglet **Validation** exécute la source et la cible dans une sandbox et signale leurs différences ; ailleurs, l'exécution est refusée.
+> **Statut Phase 5** : CodeTranslator traduit un sous-ensemble de Python et de TypeScript, dans les deux sens, et de Python vers JavaScript, pour un fichier ou un projet complet. Ce sous-ensemble est défini par une [suite de conformité](docs/audit/phase-4.1-conformance.md) de 375 cas (trois sens), exécutée en sandbox ; « État du moteur » montre l'état de chaque construction. Aucun langage n'est pris en charge dans son ensemble. Le JavaScript produit porte les types de la source en commentaires JSDoc, vérifiés par `tsc --checkJs --strict` ; JavaScript n'est pas encore un langage source. Ce qu'il ne sait pas traduire est bloqué et expliqué. **Un projet exporté n'est pas prouvé équivalent : testez-le.** Sous Linux x86-64, l'onglet **Validation** exécute la source et la cible dans une sandbox et signale leurs différences ; ailleurs, l'exécution est refusée.
 
 Une **assistance IA** facultative, désactivée par défaut, peut proposer du code pour les éléments bloqués, avec un modèle local Ollama. Chaque proposition est vérifiée, puis vous l'acceptez ou la refusez. Voir [l'assistance IA](docs/architecture/ai.md).
 
 Pour migrer un projet, ouvrez l'espace **Projets**. Voir [la migration de projets](docs/architecture/projects.md).
 
-**Version 0.5.1**, publiée le 2026-12-21 en préversion avec un paquet Debian. Ce qu'il reste à faire est listé dans
+**Version 0.6.0** en cours (non publiée) ; la dernière préversion publiée est la 0.5.1 (2026-12-21), avec un paquet Debian. Ce qu'il reste à faire est listé dans
 [CONTEXT.md](CONTEXT.md).
 
 ## Installation sous Debian (paquet .deb)
@@ -79,7 +79,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité Python <-> TypeScript (sandbox requise) ; --write enregistre les résultats de la matrice
+# Suite de conformité, un processus par sens de traduction (sandbox requise) ; --write enregistre les résultats de la matrice
 python3 -m engine.conformance.suite
 
 # Mesures de performance

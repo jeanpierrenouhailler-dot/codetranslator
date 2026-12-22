@@ -37,10 +37,10 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     <div className="mx-auto max-w-5xl space-y-10">
       <section className="space-y-5 pt-2">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Phase 4 · Projets Python ↔ TypeScript (sous-ensemble déterministe) · Licence MIT
+          Phase 5 · Python ↔ TypeScript, Python → JavaScript (sous-ensembles déterministes) · Licence MIT
         </p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
-          CodeTranslator traduit désormais un sous-ensemble réel entre Python et TypeScript.
+          CodeTranslator traduit un sous-ensemble réel entre Python et TypeScript, et de Python vers JavaScript.
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
           Les deux directions passent par une source de vérité Python unique (analyse AST, IR
@@ -92,7 +92,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
 
       <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
         <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-          Périmètre réel de la Phase 4
+          Périmètre réel de la Phase 5
         </h2>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -109,6 +109,13 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
                   34 scénarios de référence validés (fonctions, primitifs, boucles, tableaux, exceptions simples).
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">Python → JavaScript</td>
+                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Mêmes constructions que vers TypeScript ; types en JSDoc, vérifiés par tsc --checkJs --strict.
                 </td>
               </tr>
               <tr>

@@ -15,18 +15,18 @@ from sandbox import select_runner
 
 class CatalogueTests(unittest.TestCase):
     def test_both_directions_cover_every_construction_of_the_specification(self) -> None:
-        for source in suite.DIRECTIONS:
-            cases = suite.load_catalog(source)
-            self.assertEqual({c.construct for c in cases}, set(suite.CONSTRUCTS), source)
+        for direction in suite.DIRECTIONS:
+            cases = suite.load_catalog(direction)
+            self.assertEqual({c.construct for c in cases}, set(suite.CONSTRUCTS), direction)
             self.assertTrue(all(c.expect == "same" or c.codes for c in cases))
 
     def test_recorded_results_match_the_current_code(self) -> None:
         # Fails when the engine or the catalogue changed without running the suite again.
         data = json.loads(suite.RESULTS.read_text(encoding="utf-8"))
         self.assertEqual(data["fingerprint"], suite.fingerprint(), "Relancez : python3 -m engine.conformance.suite --write")
+        self.assertEqual(list(data["directions"]), list(suite.DIRECTIONS))
         for direction, recorded in data["directions"].items():
-            source = recorded["source"]
-            self.assertEqual([c["id"] for c in recorded["cases"]], [c.id for c in suite.load_catalog(source)], direction)
+            self.assertEqual([c["id"] for c in recorded["cases"]], [c.id for c in suite.load_catalog(direction)], direction)
             self.assertEqual([c["id"] for c in recorded["cases"] if not c["passed"]], [], direction)
 
 
@@ -37,7 +37,7 @@ class MatrixTests(unittest.TestCase):
     def test_the_pair_is_never_declared_conformant_as_a_whole(self) -> None:
         for (source, target), entry in self.matrix().items():
             self.assertNotEqual(entry["status"], "conformant")
-            if {source, target} == {"python", "typescript"}:
+            if f"{source}->{target}" in suite.DIRECTIONS:
                 verification = entry["verification"]
                 self.assertEqual(verification["level"], "verified_subset")
                 self.assertIn("seules les constructions du catalogue", verification["scope"])

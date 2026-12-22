@@ -13,6 +13,8 @@ import tomllib
 from dataclasses import dataclass, field
 from typing import Any
 
+from engine.families import runtime
+
 _NODE_BUILTINS = {
     "assert", "buffer", "child_process", "cluster", "console", "crypto", "dgram", "dns", "events", "fs", "http",
     "http2", "https", "module", "net", "os", "path", "perf_hooks", "process", "querystring", "readline", "stream",
@@ -69,6 +71,7 @@ class ExternalDependency:
     declared: bool = False
 
     def evaluate(self, source: str, target: str) -> dict[str, Any]:
+        target = runtime(target)  # JavaScript has the replacements of TypeScript
         proven = DEMONSTRATED.get((source, target), {}).get(self.specifier)
         unproven = sorted(self.members - set(proven or {}))
         if proven is None:
