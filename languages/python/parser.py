@@ -288,7 +288,7 @@ class _PythonIRBuilder:
                 self.diag(
                     "SEMANTIC_DIFFERENCE",
                     "Division entière Python '//' : arrondie vers le bas, ce que le code cible reproduit "
-                    "(Math.floor en TypeScript et JavaScript, Math.floorDiv en Java).",
+                    "(Math.floor en TypeScript et JavaScript, Math.floorDiv en Java, pyrt::floordiv en C++).",
                     DiagnosticSeverity.INFO,
                     node,
                 )

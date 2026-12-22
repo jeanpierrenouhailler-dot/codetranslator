@@ -2,7 +2,7 @@
 
 Plateforme open source local-first destinée à traduire du code informatique d'un langage de programmation vers un autre.
 
-> **Statut Phase 5** : CodeTranslator traduit un sous-ensemble de Python et de TypeScript, dans les deux sens, et de Python vers JavaScript et vers Java, pour un fichier ou un projet complet. Ce sous-ensemble est défini par une [suite de conformité](docs/audit/phase-4.1-conformance.md) de 510 cas (quatre sens), exécutée en sandbox ; « État du moteur » montre l'état de chaque construction. Aucun langage n'est pris en charge dans son ensemble. Le JavaScript produit porte les types de la source en commentaires JSDoc, vérifiés par `tsc --checkJs --strict`. Le Java produit (Java 21, une classe de méthodes statiques par module) est compilé par `javac` ; ses types viennent des annotations Python, obligatoires sur les paramètres. JavaScript et Java ne sont pas encore des langages source. Ce qu'il ne sait pas traduire est bloqué et expliqué. **Un projet exporté n'est pas prouvé équivalent : testez-le.** Sous Linux x86-64, l'onglet **Validation** exécute la source et la cible dans une sandbox et signale leurs différences ; ailleurs, l'exécution est refusée.
+> **Statut Phase 5** : CodeTranslator traduit un sous-ensemble de Python et de TypeScript, dans les deux sens, et de Python vers JavaScript, Java et C++, pour un fichier ou un projet complet. Ce sous-ensemble est défini par une [suite de conformité](docs/audit/phase-4.1-conformance.md) de 652 cas (cinq sens), exécutée en sandbox ; « État du moteur » montre l'état de chaque construction. Aucun langage n'est pris en charge dans son ensemble. Le JavaScript produit porte les types de la source en commentaires JSDoc, vérifiés par `tsc --checkJs --strict`. Le Java produit (Java 21, une classe de méthodes statiques par module) est compilé par `javac` ; ses types viennent des annotations Python, obligatoires sur les paramètres. Le C++ produit (C++20, un en-tête par module dans son espace de noms) est vérifié par `g++` ; il s'appuie sur `pyrt`, émise dans chaque en-tête, qui reproduit les règles de Python. JavaScript, Java et C++ ne sont pas encore des langages source. Ce qu'il ne sait pas traduire est bloqué et expliqué. **Un projet exporté n'est pas prouvé équivalent : testez-le.** Sous Linux x86-64, l'onglet **Validation** exécute la source et la cible dans une sandbox et signale leurs différences ; ailleurs, l'exécution est refusée.
 
 Une **assistance IA** facultative, désactivée par défaut, peut proposer du code pour les éléments bloqués, avec un modèle local Ollama. Chaque proposition est vérifiée, puis vous l'acceptez ou la refusez. Voir [l'assistance IA](docs/architecture/ai.md).
 
@@ -79,7 +79,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité, des projets d'une douzaine de cas en parallèle (sandbox requise, JDK 21 pour Java) ; --write enregistre les résultats de la matrice
+# Suite de conformité, des projets d'une douzaine de cas en parallèle (sandbox requise, JDK 21 pour Java, g++ pour C++) ; --write enregistre les résultats de la matrice
 python3 -m engine.conformance.suite
 
 # Mesures de performance

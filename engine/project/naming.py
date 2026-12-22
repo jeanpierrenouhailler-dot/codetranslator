@@ -45,6 +45,10 @@ def plan_layout(paths: list[str], source: str, occupied: set[str], target_langua
         for path, target in targets.items():
             _claim(layout, taken, path, target)
         return layout
+    if source == "python" and target_language == "cpp":
+        for path in sorted(paths):  # same folders; the namespace comes from the path
+            _claim(layout, taken, path, path.removesuffix(".py") + ".hpp")
+        return layout
     if source == "python":
         extension = ".js" if target_language == "javascript" else ".ts"
         for path in sorted(paths):

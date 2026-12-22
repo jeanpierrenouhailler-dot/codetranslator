@@ -45,7 +45,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'validation', label: 'Validation' },
   { id: 'export', label: 'Export' },
 ];
-const LANGUAGE: Record<string, string> = { python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript', java: 'Java' };
+const LANGUAGE: Record<string, string> = { python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript', java: 'Java', cpp: 'C++' };
 const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'muted' }> = {
   translatable: { label: 'Traduisible', tone: 'ok' },
   translated: { label: 'Traduit', tone: 'ok' },

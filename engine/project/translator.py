@@ -283,6 +283,16 @@ def _validate(
         if check.status == "failed" and not found and expected:
             return ProjectCheck("passed", f"Code valide, hormis {expected} référence(s) vers des modules bloqués.", {}, check.isolation)
         return replace(check, diagnostics=found)
+    if model.target_language == "cpp":
+        from languages.cpp.validator import validate_cpp_project
+
+        check = validate_cpp_project(files)
+        found = {k: v for k, v in check.diagnostics.items() if k not in incomplete}
+        expected = sum(len(v) for k, v in check.diagnostics.items() if k in incomplete)
+        if check.status == "failed" and not found and expected:
+            # A header that includes a blocked module's header cannot compile: already reported.
+            return ProjectCheck("passed", f"Code valide, hormis {expected} erreur(s) dues à des modules bloqués.", {}, check.isolation)
+        return replace(check, diagnostics=found)
     if model.target_language in ECMASCRIPT:
         check = validate_typescript_project(files, model.target_language)
         found = dict(check.diagnostics)

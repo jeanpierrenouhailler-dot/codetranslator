@@ -25,7 +25,7 @@ from .linker import LinkedModule, ProjectIndex, link_project
 from .naming import TargetLayout, plan_layout
 
 # Targets of each source language, the default first.
-TARGETS = {"python": ("typescript", "javascript", "java"), "typescript": ("python",)}
+TARGETS = {"python": ("typescript", "javascript", "java", "cpp"), "typescript": ("python",)}
 BLOCKING = (DiagnosticSeverity.ERROR, DiagnosticSeverity.FATAL)
 
 
@@ -77,6 +77,11 @@ class ProjectModel:
             _, more = self.engine.generate_module(module, self.target_language, self._provided(path))
             return None, diagnostics + more
         code, more = self.engine.generate_module(module, self.target_language, self._provided(path))
+        if code is not None and self.target_language == "cpp":
+            # In a project, main() belongs to the launchers: the header is generated again without it.
+            from languages.cpp.generator import CppGenerator
+
+            code = CppGenerator(program=False).generate(module)[0]
         supplement = self.supplements.get(path)
         if code is not None and supplement is not None and supplement.code:
             code = insert_supplement(self.target_language, code, supplement)

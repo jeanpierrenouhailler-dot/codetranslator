@@ -32,6 +32,8 @@ def scaffold(model: ProjectModel, ready: set[str], taken: set[str], name: str) -
     """Build generated files from the modules in `ready`; returns files and launch scripts."""
     if model.target_language == "java":
         return _java(model, ready, set(taken))
+    if model.target_language == "cpp":
+        return _cpp(model, ready, set(taken))
     if model.target_language in ("typescript", "javascript"):
         return _typescript(model, ready, set(taken), _slug(name), model.target_language == "javascript")
     return _python(model, ready, set(taken), _slug(name))
@@ -215,6 +217,98 @@ def _java(model: ProjectModel, ready: set[str], taken: set[str]) -> tuple[dict[s
     if runner:
         lines += ["Tests traduits :", "", "```bash", f"java -cp out {runner}", "```", ""]
     files[model.layout.unique("BUILD-java.md", taken | set(files))] = "\n".join(lines)
+    return files, launches
+
+
+def _cpp(model: ProjectModel, ready: set[str], taken: set[str]) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """One launcher per program in launch/, each with its main(); BUILD-cpp.md says how to compile them."""
+    from languages.cpp.generator import WRAP_FLAG
+    from languages.cpp.naming import namespace
+
+    files: dict[str, str] = {}
+    launches: list[dict[str, Any]] = []
+    used = {t.lower() for t in taken}
+
+    def free(stem: str) -> str:
+        candidate, n = f"launch/{stem}.cpp", 2
+        while candidate.lower() in used | {f.lower() for f in files}:
+            candidate, n = f"launch/{stem}_{n}.cpp", n + 1
+        return candidate
+
+    def launcher(path: str, comment: str, includes: list[str], body: str) -> str:
+        files[path] = "\n".join([
+            f"// {comment}", *(f'#include "{posixpath.relpath(i, "launch")}"' for i in includes), "",
+            "int main() {", f"    {body}", "}",
+        ]) + "\n"
+        return command(path)
+
+    def command(path: str) -> str:
+        program = "build/" + posixpath.basename(path).removesuffix(".cpp")
+        return f"g++ -std=c++20 -O2 {WRAP_FLAG} -I . -o {program} {path} && ./{program}"
+
+    started: list[str] = []
+    for entry in model.graph.entry_points:
+        path = entry["path"]
+        if path not in ready:
+            launches.append(_launch_record({"name": path, "origin": path, "command": f"python {path}"}, None, "Point d'entrée non traduit."))
+            continue
+        module = model.linked[path].module
+        if not module.entry_statements and not executable(module.statements):
+            continue
+        header = model.layout.paths[path]
+        stem = re.sub(r"\W", "_", path.removesuffix(".py").removesuffix("/__main__")) or "main"
+        body = (
+            f"return pyrt::run_program({namespace(header)}::run_main);" if module.entry_statements
+            else "return 0;  // le code de niveau module s'exécute avant main()"
+        )
+        program = launcher(free(stem), f"Lanceur généré : exécute {path} comme python {path}.", [header], body)
+        started.append(program)
+        launches.append(_launch_record({"name": path, "origin": path, "command": f"python {path}"}, program))
+    for script in model.launch_scripts:
+        module_path, function = script["module"], script["function"]
+        target: str | None = None
+        if module_path in ready and function:
+            fn = next((f for f in model.linked[module_path].module.functions if f.name == function), None)
+            if fn and fn.exported and all(p.default_value for p in fn.parameters):
+                header = model.layout.paths[module_path]
+                stem = "launch_" + re.sub(r"\W", "_", script["name"])
+                target = launcher(
+                    free(stem), f"Lanceur généré : équivalent de la commande {script['name']}.", [header],
+                    f"return pyrt::run_program([] {{ {namespace(header)}::{function}(); }});",
+                )
+                started.append(target)
+        launches.append(_launch_record(script, target))
+
+    tests = [p for p in model.modules if p in ready and is_test_file(p) and _test_functions(model, p)]
+    runner = None
+    if tests:
+        runner = free("run_tests")
+        calls = [
+            f'    failures += run("{test}::{fn}", [] {{ {namespace(model.layout.paths[test])}::{fn}(); }});'
+            for test in tests for fn in _test_functions(model, test)
+        ]
+        files[runner] = "\n".join([
+            "// Exécute les fonctions de test traduites ; une exception signale un échec.",
+            *(f'#include "{posixpath.relpath(model.layout.paths[t], "launch")}"' for t in tests), "",
+            "template <class F>", "int run(const char* name, F test) {", "    try {", "        test();",
+            '        std::cout << "ok - " << name << "\\n";', "        return 0;",
+            "    } catch (const pyrt::BaseException& error) {",
+            '        std::cout << "not ok - " << name << ": " << error.name() << ": " << error.what() << "\\n";',
+            "        return 1;", "    }", "}", "",
+            "int main() {", "    int failures = 0;", *calls, "    return failures > 0 ? 1 : 0;", "}",
+        ]) + "\n"
+    lines = [
+        "# Projet C++ généré par CodeTranslator", "",
+        "C++20 (g++ 11 ou plus récent, ou clang 14). Chaque module Python est un en-tête (.hpp) ; chaque programme a son "
+        f"lanceur dans launch/. L'option {WRAP_FLAG} est nécessaire : avec elle, un entier qui dépasse 2^63 reboucle "
+        "au lieu d'avoir un comportement indéfini.", "",
+        "```bash", "mkdir -p build", "```", "",
+    ]
+    if started:
+        lines += ["Exécution :", "", "```bash", *started, "```", ""]
+    if runner:
+        lines += ["Tests traduits :", "", "```bash", command(runner), "```", ""]
+    files[model.layout.unique("BUILD-cpp.md", taken | set(files))] = "\n".join(lines)
     return files, launches
 
 

@@ -38,6 +38,8 @@ DIRECTIONS = {
     "python->javascript": ("python", "javascript", "python_to_typescript.txt"),
     # Java: the Python catalogue, with the expectations and cases of python_to_java.txt on top.
     "python->java": ("python", "java", "python_to_typescript.txt+python_to_java.txt"),
+    # C++: the Python catalogue, with the expectations and cases of python_to_cpp.txt on top.
+    "python->cpp": ("python", "cpp", "python_to_typescript.txt+python_to_cpp.txt"),
 }
 _EXTENSION = {"python": ".py", "typescript": ".ts"}
 CONSTRUCTS = {

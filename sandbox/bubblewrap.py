@@ -77,6 +77,25 @@ def _system_jdk() -> tuple[str, str | None] | None:
     return str(home), str(config) if config and config.is_dir() else None
 
 
+def _system_gxx() -> tuple[str, dict[str, str]] | None:
+    """g++ and what it starts: cc1plus and collect2 (libexec), the assembler and the linker, the C++ headers.
+
+    The driver keeps its own path, from which it finds its programs; `as` and `ld` are found through PATH.
+    """
+    driver = shutil.which("g++")
+    if not driver:
+        return None
+    real = Path(driver).resolve()
+    assembler, linker = shutil.which("as"), shutil.which("ld")
+    if not real.is_relative_to("/usr/bin") or not assembler or not linker:
+        return None
+    mounts = {str(real): str(real), str(Path(assembler).resolve()): "/opt/tools/as", str(Path(linker).resolve()): "/opt/tools/ld"}
+    for folder in ("/usr/include", "/usr/libexec/gcc"):
+        if os.path.isdir(folder):
+            mounts[folder] = folder
+    return str(real), mounts
+
+
 def _system_python() -> tuple[str, dict[str, str]] | None:
     """Interpreter visible in the sandbox; a home-installed one is mounted alone."""
     for candidate in ("/usr/bin/python3", "/usr/local/bin/python3"):
@@ -111,6 +130,12 @@ class BubblewrapRunner(SandboxRunner):
             mounts = {config: config} if config else {}
             found["java"] = ([f"{home}/bin/java", *_JVM_OPTIONS, "-Xmx256m"], mounts)
             found["javac"] = ([f"{home}/bin/javac", *(f"-J{o}" for o in _JVM_OPTIONS), "-J-Xmx768m"], mounts)
+        gxx = _system_gxx()
+        if gxx:
+            found["g++"] = ([gxx[0]], gxx[1])
+            if python:
+                # Compile, then run the program, in the same sandbox: /opt/ct/cxx.py drives both.
+                found["c++"] = (["/opt/tools/python3", "-E", "-s", "-B", "/opt/ct/cxx.py"], {python[0]: "/opt/tools/python3", **gxx[1]})
         compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
         if compilers:
             found["tsc"] = (["/opt/tsc/tsc"], {str(compilers[0].resolve().parent): "/opt/tsc"})
@@ -118,7 +143,7 @@ class BubblewrapRunner(SandboxRunner):
 
     def tool_versions(self) -> dict[str, str]:
         versions = {}
-        for tool, flag in (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version")):
+        for tool, flag in (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version"), ("g++", "--version")):
             if tool in self.tools:
                 with tempfile.TemporaryDirectory() as empty:
                     result = self._run(ExecutionRequest(tool, empty, flag, ExecutionPolicy(max_memory_mb=512, max_processes=64)))

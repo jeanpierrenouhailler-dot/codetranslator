@@ -26,7 +26,7 @@ REPEAT = 2  # each side runs twice: a result that varies on its own cannot be co
 _HARNESS = Path(__file__).with_name("harness")
 _LOG_LIMIT = 20_000
 _SIDE = {"source": "source", "target": "cible"}
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp"}
 _JAVAC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:]+\.java):(?P<line>\d+): error: (?P<message>.*)$")
 # The JVM is started without the source launcher's own compilation of the files of /work: Harness.java compiles them itself.
 _JAVA_HARNESS = "/opt/ct/Harness.java"
@@ -88,7 +88,8 @@ _LIMIT_TEXT = {
 
 def _events(result: ExecutionResult) -> list[dict[str, Any]]:
     events = []
-    for line in result.output_file.splitlines():
+    # One event per "\n": splitlines() would also cut at U+2028, which JSON.stringify leaves as it is in a string.
+    for line in result.output_file.split("\n"):
         try:
             event = json.loads(line)
         except ValueError:
@@ -104,6 +105,8 @@ def _harness_command(session: _Session, language: str, is_source: bool) -> tuple
         return "python", "/opt/ct/harness.py", (), {"harness.py": (_HARNESS / "harness.py").read_text(encoding="utf-8")}
     if language == "java":
         return "java", _JAVA_HARNESS, (), {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8")}
+    if language == "cpp":  # cxx.py compiles /opt/ct/driver.cpp, written for each plan by _observe
+        return "c++", "", (), _cpp_support()
     support = {"harness.mjs": (_HARNESS / "harness.mjs").read_text(encoding="utf-8")}
     if is_source:
         support["resolve.mjs"] = (_HARNESS / "resolve.mjs").read_text(encoding="utf-8")
@@ -111,10 +114,15 @@ def _harness_command(session: _Session, language: str, is_source: bool) -> tuple
     return "node", "/opt/ct/harness.mjs", (), support
 
 
+def _cpp_support() -> dict[str, str]:
+    return {name: (_HARNESS / name).read_text(encoding="utf-8") for name in ("cxx.py", "harness.hpp")}
+
+
 # -- syntax and compilation ------------------------------------------------------------
 def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    extensions = (".hpp", ".cpp") if language == "cpp" else (_EXTENSION[language],)
     files = sorted(
-        p.relative_to(folder).as_posix() for p in folder.rglob(f"*{_EXTENSION[language]}") if p.is_file() and "node_modules" not in p.parts
+        p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.suffix in extensions and p.is_file() and "node_modules" not in p.parts
     )
     if not files:
         empty = {"status": "not_run", "files": 0, "errors": [], "message": "Aucun fichier à vérifier."}
@@ -147,6 +155,16 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
                 (syntax if any(m in match["message"] for m in _SYNTAX) else build).append(item)
         complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
         messages = ("Erreurs de syntaxe signalées par javac", "Types vérifiés par javac (compilation complète)")
+    elif language == "cpp":
+        from languages.cpp.validator import OPTIONS, parse
+
+        result = session.run(label, side, language, "check", folder, "g++", OPTIONS[0], (*OPTIONS[1:], *files))
+        for path, problems in parse(result.stdout + "\n" + result.stderr).items():
+            for problem in problems:
+                item = {"path": path, "message": f"Ligne {problem.location.start.line if problem.location else '?'} : {problem.message.removeprefix('g++ : ')}"}
+                (syntax if problem.metadata.get("syntax") else build).append(item)
+        complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
+        messages = ("Erreurs de syntaxe signalées par g++", "Types vérifiés par g++ -fsyntax-only (C++20)")
     else:
         strict = side == "target"
         javascript = language == "javascript"  # checked through its JSDoc types
@@ -182,6 +200,12 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
 def _observe(session: _Session, side: str, language: str, folder: Path, mode: str, plan: dict[str, Any], label: str) -> tuple[list[dict[str, Any]], str]:
     tool, entry, lead, support = _harness_command(session, language, side == "source")
     support["plan.json"] = json.dumps(plan)
+    if language == "cpp":
+        from .cpp_driver import driver
+
+        support["driver.cpp"] = driver(mode, plan, folder)
+        result = session.run(label, side, language, "run", folder, tool, mode, (), support)
+        return _events(result), result.status
     result = session.run(label, side, language, "run", folder, tool, entry, (*lead, mode), support)
     return _events(result), result.status
 
@@ -225,15 +249,21 @@ def _compare_functions(
         case["id"] = str(number)
 
     results = []
-    for path in dict.fromkeys(c["path"] for c in cases):
-        group = [c for c in cases if c["path"] == path]
+    paths = list(dict.fromkeys(c["path"] for c in cases))
+    # One run per module isolates a module that hangs. C++ compiles a program for each run: one run for all modules.
+    groups = [paths] if model.target_language == "cpp" and paths else [[p] for p in paths]
+    for members in groups:
+        group = [c for c in cases if c["path"] in members]
         ids = [c["id"] for c in group]
+        named = members[0] if len(members) == 1 else f"{len(members)} modules"
         observed: dict[str, list[dict[str, dict[str, Any]]]] = {"source": [], "target": []}
         for side, language in (("source", model.source_language), ("target", model.target_language)):
-            module = path if side == "source" else targets[path]
-            plan = {"cases": [{"id": c["id"], "module": module, "function": c["function"], "args": c["args"]} for c in group]}
+            plan = {"cases": [
+                {"id": c["id"], "module": c["path"] if side == "source" else targets[c["path"]], "function": c["function"], "args": c["args"]}
+                for c in group
+            ]}
             for attempt in range(REPEAT):
-                events, status = _observe(session, side, language, folders[side], "calls", plan, f"Appels de {path} ({_SIDE[side]}, passage {attempt + 1})")
+                events, status = _observe(session, side, language, folders[side], "calls", plan, f"Appels de {named} ({_SIDE[side]}, passage {attempt + 1})")
                 observed[side].append(_call_results(events, status, ids))
         for case in group:
             first = {side: runs[0][case["id"]] for side, runs in observed.items()}
@@ -306,6 +336,9 @@ def _entry_commands(model: ProjectModel, translation: dict[str, Any], path: str)
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         if command and model.target_language == "java":  # java -cp out Class: the harness compiles, then runs Class.main
             return source, (_JAVA_HARNESS, "program", command.split()[-1])
+        if command and model.target_language == "cpp":  # g++ ... launch/x.cpp && ./build/x: cxx.py compiles, then runs
+            launcher = next((part for part in command.split() if part.startswith("launch/") and part.endswith(".cpp")), None)
+            return source, ("program", launcher) if launcher else None
         return source, (command.removeprefix("node "),) if command else None
     key = path.removesuffix(".ts")
     for script in translation["launch_scripts"]:
@@ -319,7 +352,7 @@ def _compare_programs(
     session: _Session, model: ProjectModel, folders: dict[str, Path], translation: dict[str, Any], targets: dict[str, str], unverified: list[dict[str, str]]
 ) -> list[dict[str, Any]]:
     results = []
-    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java"}
+    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++"}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in targets:
@@ -334,6 +367,8 @@ def _compare_programs(
             support = {"resolve.mjs": (_HARNESS / "resolve.mjs").read_text(encoding="utf-8")} if "--import" in command else {}
             if command[0] == _JAVA_HARNESS:
                 support = {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8"), "plan.json": "{}"}
+            if language == "cpp":
+                support = _cpp_support()
             for attempt in range(REPEAT):
                 result = session.run(
                     f"Exécution de {path} ({_SIDE[side]}, passage {attempt + 1})", side, language, "run", folders[side], tool[language],

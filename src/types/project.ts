@@ -1,6 +1,6 @@
 import type { DiagnosticItem } from './api';
 
-export type TargetLanguage = 'python' | 'typescript' | 'javascript' | 'java';
+export type TargetLanguage = 'python' | 'typescript' | 'javascript' | 'java' | 'cpp';
 
 export interface DemoInfo {
   id: string;

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.8.0 — Non publiée (Phase 5 : Python → C++)
+
+### Ajouté
+- Python → C++20, pour un fichier ou un projet : chaque module devient un en-tête (`.hpp`) dont le contenu est dans un espace de noms tiré de son chemin (`pkg/utils.py` → `pkg::utils`) ; `int` → `std::int64_t`, `float` → `double`, `str` → `std::string`, `bool` → `bool`, `list[T]` → `pyrt::list<T>` (référence partagée, comme en Python) ; valeurs par défaut sur les déclarations ; `None` implicite → `std::optional` ; bloc `__main__` en fonction `run_main()`.
+- Bibliothèque `pyrt`, émise dans chaque en-tête par blocs (seulement ceux qui servent) : exceptions Python avec leurs noms, leurs messages et leur hiérarchie (`except ArithmeticError` intercepte `ZeroDivisionError`), division, division entière, modulo et puissance (messages de CPython 3.13, `OverflowError` d'une puissance qui dépasse la plage des flottants), index négatifs, longueur et index en points de code, véracité, égalité exacte entre entiers et flottants, `str`, `repr` et `print` (chiffres les plus courts, tables Unicode de Python pour `repr`), `int()` et `float()` (espaces et chiffres Unicode, `_` entre chiffres), `round()` au pair, `sqrt`, `floor`, `ceil`, `abs`, `min`, `max`. Comparée à Python sur 128 060 valeurs (affichage des flottants, lecture des textes, divisions), la plupart tirées au hasard : aucune différence.
+- Ordre d'évaluation : C++ ne fixe pas l'ordre des opérandes ni des arguments ; quand cet ordre pourrait se voir (deux appels, un appel et une lecture de liste, deux exceptions différentes), le code évalue les valeurs une à une, dans l'ordre de Python.
+- `finally` reproduit par un objet qui exécute le bloc à la sortie (fin, `return` ou exception) ; `range()` évalue ses bornes une fois.
+- Vérification par `g++ -fsyntax-only` dans la sandbox (politiques `cpp-check` et `cpp-run`), repli hors sandbox signalé comme pour `tsc` et `javac`.
+- Comparaison des comportements en sandbox : le validateur écrit un programme C++ pour chaque plan d'appels ou de tests ; `cxx.py` le compile puis l'exécute dans la même exécution de la sandbox, avec le même protocole que pour Python, Node et Java.
+- Projets vers C++ : en-têtes aux mêmes chemins, lanceurs `launch/*.cpp` (avec `main()`), `launch/run_tests.cpp`, `BUILD-cpp.md` (`g++ -std=c++20 -O2 -fwrapv`).
+- Règles d'équivalence propres à C++ : mots réservés, macros de la bibliothèque C (`errno`, `EOF`, `INT64_MAX`…), noms des variables temporaires, littéral au-delà de 2^63 - 1 (refus) ; débordement d'un `std::int64_t`, puissance d'exposant non entier (avertissements). La lecture de `str(err)` d'une exception interceptée et la modification des bornes d'un `range()` sont traduites, car reproduites exactement.
+- Suite de conformité : sens `python->cpp` (142 cas : le catalogue Python, avec les attentes et 12 cas propres à C++ de `python_to_cpp.txt`). 652 cas en tout, environ 45 s.
+- Interface : cible « C++ (depuis Python) » dans Traduction et Projets, exemple Python → C++.
+
+### Corrigé
+- Le validateur lisait les événements des harnais avec `splitlines()`, qui coupe aussi au caractère U+2028 : une valeur rendue par `JSON.stringify` (TypeScript, JavaScript) qui contenait ce caractère faisait perdre son résultat. Les événements sont maintenant séparés aux seuls sauts de ligne.
+
+### Modifié
+- Vers C++, les appels de tous les modules d'un projet sont regroupés dans une seule exécution : chaque exécution compile un programme.
+- L'assistance IA refuse un projet vers C++, comme vers JavaScript et Java.
+- Moteur `0.8.0-phase5`.
+
 ## 0.7.0 — Non publiée (Phase 5 : Python → Java)
 
 ### Ajouté

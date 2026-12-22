@@ -36,7 +36,7 @@ class CompatibilityEntry:
 
 # Directions with a translator. Any other pair is unavailable, even when both adapters exist:
 # a generator is only trusted for the sources its conformance catalogue covers.
-TRANSLATION_PAIRS = frozenset({("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java")})
+TRANSLATION_PAIRS = frozenset({("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java"), ("python", "cpp")})
 
 
 class CompatibilityMatrix:
@@ -141,7 +141,8 @@ class LanguageRegistry:
 
 
 def create_default_registry() -> LanguageRegistry:
-    """Create the default registry: Python, TypeScript, JavaScript and Java (targets only) and demo-exp."""
+    """Create the default registry: Python, TypeScript, JavaScript, Java and C++ (targets only) and demo-exp."""
+    from languages.cpp.adapter import CppAdapter
     from languages.experimental_demo.adapter import ExperimentalDemoAdapter
     from languages.java.adapter import JavaAdapter
     from languages.javascript.adapter import JavaScriptAdapter
@@ -153,5 +154,6 @@ def create_default_registry() -> LanguageRegistry:
     registry.register(TypeScriptAdapter())
     registry.register(JavaScriptAdapter())
     registry.register(JavaAdapter())
+    registry.register(CppAdapter())
     registry.register(ExperimentalDemoAdapter())
     return registry

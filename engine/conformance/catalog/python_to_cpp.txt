@@ -1,0 +1,131 @@
+# Python -> C++ : complète le catalogue python_to_typescript.txt, exécuté en entier vers C++.
+# Un en-tête sans code redéfinit l'attendu d'un cas de ce catalogue ; un en-tête suivi de code ajoute un cas.
+#
+# Pourquoi l'attendu change vers C++ (chaque fois vérifié par les exécutions comparées de la suite) :
+# - Le code C++ généré reproduit Python avec les fonctions de pyrt : messages de division par zéro
+#   (pyrt::div, floordiv, mod), longueur et index en points de code (pyrt::len, item), texte des valeurs
+#   (pyrt::str, repr, print, avec les tables Unicode de Python), conversions (pyrt::to_int, to_float,
+#   chiffres Unicode compris), arrondi au pair (pyrt::round), domaine de sqrt, floor et ceil, véracité
+#   (pyrt::truthy, listes comprises) et égalité (pyrt::eq : True == 1, 1 == 1.0, listes par contenu,
+#   valeurs de types différents). Les avertissements TypeScript correspondants n'ont pas lieu d'être.
+# - Un std::int64_t tient jusqu'à 2^63 - 1 : un littéral au-delà de 2^53 reste exact (la limite C++ a son cas).
+# - typeof n'est pas réservé en C++.
+# - Les exceptions Python existent dans pyrt avec leur nom et leur hiérarchie : un except typé
+#   n'intercepte que ce qu'il intercepte en Python, et le nom rapporté est celui de Python.
+# - a ** 2 avec un float : pyrt::fpow lève OverflowError comme Python au-delà de la plage des flottants.
+# - Une variable affectée dans un bloc et lue après : la règle commune (portée de bloc) la bloque encore.
+# - range() : la boucle C++ générée évalue ses bornes une fois et donne à chaque tour sa copie de la variable,
+#   comme Python ; modifier la borne ou la variable dans le corps ne change pas les tours.
+# - str(err) d'une exception interceptée : pyrt lève les messages de Python (KeyError('b') s'écrit 'b').
+
+#### first_assignment_in_block | variables | blocked | UNDEFINED_SYMBOL |
+#### float_modulo | primitifs | same | |
+#### square | primitifs | same | | [["f", [1e200]], ["f", [1.5]], ["f", [-2.0]]]
+#### literal_beyond_2_53 | primitifs | same | |
+#### bool_equals_number | primitifs | same | |
+#### number_equals_string | primitifs | same | |
+#### infinity_parse | primitifs | same | |
+#### string_length | chaines | same | | [["f", ["a😀b"]], ["f", ["abc"]], ["f", ["é\u0301"]]]
+#### str_of_float | conversions | same | |
+#### str_of_bool | conversions | same | |
+#### str_of_int | conversions | same | |
+#### int_of_text | conversions | same | | [["f", ["١٢"]], ["f", [" \u3000 7\u2028"]], ["f", ["1_000"]], ["f", ["²"]], ["f", ["_1"]], ["f", ["abc"]]]
+#### float_of_text | conversions | same | | [["f", ["١٢.٥"]], ["f", [" -InFiNiTy "]], ["f", ["1e400"]], ["f", ["0x10"]], ["f", ["1_0.5e1_0"]], ["f", [".5"]]]
+#### round_half | conversions | same | | [["f", [0.5]], ["f", [1.5]], ["f", [2.5]], ["f", [-0.5]]]
+#### print_values | conversions | same | |
+#### print_list | conversions | same | |
+#### math_functions | modules | same | | [["f", [-1.0]], ["f", [2.0]], ["g", [2.5]], ["g", [-2.5]]]
+#### reserved_function_name | fonctions | same | |
+#### truthy_list | conditions | same | |
+#### or_on_lists | conditions | same | |
+#### list_equality | listes | same | |
+#### try_except_finally | exceptions | same | |
+#### except_specific_type | exceptions | same | |
+#### raise_message | exceptions | same | |
+#### range_bound_mutated | boucles | same | | [["f", [4]], ["f", [0]]]
+#### loop_variable_mutated | boucles | same | | [["f", [4]], ["f", [0]]]
+#### exception_text | exceptions | same | |
+
+#### cpp_literal_beyond_2_63 | primitifs | blocked | LITERAL_PRECISION |
+def f(n: int) -> int:
+    return n + 9223372036854775808
+#### cpp_long_overflow | primitifs | warned | INTEGER_PRECISION | [["f", [3037000500]], ["f", [12]]]
+def f(n: int) -> int:
+    return n * n
+#### cpp_keyword_name | variables | blocked | RESERVED_NAME |
+def f(new: int) -> int:
+    return new + 1
+#### cpp_macro_name | variables | blocked | RESERVED_NAME |
+def f(a: int) -> int:
+    EOF = a + 1
+    return EOF
+#### cpp_implicit_none_float | fonctions | same | | [["f", [1]], ["f", [-1]], ["f", [-9]]]
+def f(a: int) -> float:
+    if a > 0:
+        return 1
+    elif a < -5:
+        return 2.5
+#### cpp_argument_order | fonctions | same | | [["f", [1]]]
+def show(label: str, value: int) -> int:
+    print(label, value)
+    return value
+
+
+def f(a: int) -> int:
+    return show("premier", a) * 10 + show("second", a + 1)
+#### cpp_finally_return | exceptions | same | | [["f", [4]], ["f", [0]]]
+def f(a: int) -> int:
+    try:
+        print("essai", a)
+        return 10 // a
+    except ZeroDivisionError as err:
+        print("erreur", str(err))
+        return -1
+    finally:
+        print("fin", a)
+#### cpp_exception_hierarchy | exceptions | same | | [["f", [0]], ["f", [5]], ["f", [1]]]
+def f(i: int) -> str:
+    values = [1, 2]
+    try:
+        try:
+            if i == 1:
+                return str(10 // (i - 1))
+            return str(values[i])
+        except LookupError as missing:
+            return "index : " + str(missing)
+    except ArithmeticError as wrong:
+        return "calcul : " + str(wrong)
+#### cpp_shared_list | listes | same | | [["f", [[1, 2]]], ["f", [[]]]]
+def grow(values: list[int]) -> None:
+    values.append(len(values))
+
+
+def f(values: list[int]) -> int:
+    grow(values)
+    grow(values)
+    return len(values)
+#### cpp_range_bounds | boucles | same | | [["f", [[1, 2, 3]]], ["f", [[]]]]
+def f(values: list[int]) -> int:
+    count = 0
+    for i in range(len(values)):
+        values.append(i)
+        i = i + 10
+        count += i
+    return count
+#### cpp_caught_exception_text | exceptions | same | | [["f", [0]], ["f", [1]], ["f", [2]], ["f", [3]]]
+def f(i: int) -> str:
+    try:
+        if i == 0:
+            raise KeyError("clé")
+        if i == 1:
+            raise ValueError("valeur")
+        if i == 2:
+            return str(1 // (i - 2))
+        return str([1][i])
+    except Exception as err:
+        return "intercepté : " + str(err)
+#### cpp_raise_key_error | exceptions | same | | [["f", [0]], ["f", [1]]]
+def f(i: int) -> int:
+    if i == 0:
+        raise KeyError("absente")
+    return i

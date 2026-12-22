@@ -978,11 +978,100 @@ class _JavaChecker(_Checker):
         return result
 
 
+class _CppChecker(_JavaChecker):
+    """Python -> C++. The pyrt functions reproduce Python where Java's helpers do, and more:
+    exceptions keep their Python names and hierarchy, 0 ** -1 and the overflow of a float power
+    raise as in Python, and == compares numbers of any kind exactly. What remains: fixed-size
+    integers, names the generated code cannot use, and the shared Python rules.
+    """
+
+    _HELPERS = {name: "pyrt" for name in _JavaChecker._HELPERS}
+
+    def bind(self, name: str | None, node: Any) -> None:
+        from languages.cpp.naming import reserved_reason
+
+        reason = reserved_reason(name or "")
+        if reason:
+            self.error("RESERVED_NAME", f"'{name}' est {reason} : le code C++ généré ne serait pas valide.", node,
+                       hint="Renommez ce symbole dans la source.")
+
+    def _literal_range(self, expr: IRExpression) -> None:
+        if re.fullmatch(r"\d+", expr.raw or "") and int(expr.raw) > 2**63 - 1:
+            self.error(
+                "LITERAL_PRECISION",
+                f"Le nombre {expr.raw} dépasse 2^63 - 1 : un std::int64_t ne peut pas le contenir.",
+                expr,
+            )
+
+    def _operator(self, op: str, left: str | None, right: str | None, node: Any) -> str | None:
+        types = {left, right}
+        sequence = any(t and t.startswith("array") for t in types) or op == "*" and "string" in types
+        if op in ("+", "*") and sequence:
+            self.error("SEQUENCE_OPERATOR", f"'{op}' sur une liste ou une chaîne (concaténation, répétition) n'a pas d'équivalent établi en C++.", node)
+            return None
+        if "bool" in types and op in ("+", "-", "*", "/", "//", "%", "**"):
+            self.error("BOOLEAN_ARITHMETIC", "Calcul avec True ou False : le résultat n'a pas de type établi dans le code C++ généré.", node)
+            return "number"
+        operands = node.operands if isinstance(node, IRExpression) else ()
+        if op in ("*", "**") and not any(self._surely_float(o) for o in operands):
+            self.warn(
+                "INTEGER_PRECISION",
+                "Les entiers Python n'ont pas de limite ; un std::int64_t C++ déborde sans erreur au-delà de 2^63 (compilé avec -fwrapv).",
+                node,
+            )
+        if op == "**" and len(operands) == 2:
+            base, exponent = operands
+            if not _integral(exponent):
+                self.warn(
+                    "MATH_DOMAIN",
+                    "Puissance d'exposant non entier ou non littéral : une base négative avec un exposant décimal donne un "
+                    "nombre complexe en Python et NaN en C++.",
+                    node,
+                )
+            if not self._surely_float(base) and not _integral(exponent, positive=True) and not (
+                _integral(exponent) and exponent.kind == "unary"
+            ):
+                self.warn(
+                    "MATH_DOMAIN",
+                    "Puissance d'un entier par un exposant non littéral : C++ calcule en décimal, un résultat entier s'écrit 8.0 au lieu de 8.",
+                    node,
+                )
+        if op == "+":
+            pair = {left, right}
+            if "string" in pair and pair & {"number", "bool"}:
+                self.error("IMPLICIT_CONVERSION", "Concaténer une chaîne et un nombre échoue en Python.", node,
+                           hint="Convertissez explicitement le nombre en chaîne.")
+            return left if left == right else None
+        return "number" if op in ("-", "*", "/", "//", "%", "**") else None
+
+    def error(self, code: str, message: str, node: Any = None, hint: str | None = None) -> None:
+        # range(): the generated loop evaluates its bounds once and gives each turn its own copy of the variable.
+        if code != "LOOP_BOUND_MUTATED":
+            super().error(code, message, node, hint)
+
+    def expr(self, expr: IRExpression, env: dict[str, str | None], statement: bool = False) -> str | None:
+        if expr.kind == "identifier" and env.get(expr.raw) == "error":
+            return "error"  # str(err) is the message Python shows: pyrt raises Python's messages
+        return super().expr(expr, env, statement)
+
+    def _binary(self, expr: IRExpression, env: dict[str, str | None]) -> str | None:
+        op = expr.operator or ""
+        if op in ("==", "!="):  # pyrt::eq compares as Python does, True == 1 and 1 == 1.0 included
+            for side in expr.operands:
+                self.expr(side, env)
+            return "bool"
+        return _Checker._binary(self, expr, env)
+
+
 def check_module_semantics(module: IRModule, target_language: str, provided: frozenset[str] = frozenset()) -> list[Diagnostic]:
     """Run the equivalence rules between Python and TypeScript, JavaScript (same runtime) or Java.
 
     `provided` names exist in the target module without being in the IR.
     """
+    if target_language == "cpp":
+        if module.provenance.source_language != "python":
+            return []
+        return [replace(d, message=d.message.replace("TypeScript", "C++")) for d in _CppChecker(module, "cpp", provided).run()]
     if target_language == "java":
         if module.provenance.source_language != "python":
             return []
