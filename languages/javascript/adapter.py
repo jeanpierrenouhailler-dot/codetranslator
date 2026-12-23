@@ -1,21 +1,23 @@
-"""JavaScript LanguageAdapter: a translation target only, from Python."""
+"""JavaScript LanguageAdapter: a source towards TypeScript, and a target from Python."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from engine.analysis import AnalysisResult
-from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
+from engine.analysis.outline import ModuleOutline
 from engine.ir.schema import IRModule
 from engine.validation import ValidationReport
 from languages.base import AdapterCapabilities, AdapterStatus, LanguageAdapter
+from languages.typescript.outline import outline_typescript
 from languages.typescript.validator import validate_typescript_code
 
 from .generator import JavaScriptGenerator
-
-_NOT_A_SOURCE = "JavaScript n'est pas encore un langage source : seule la traduction vers JavaScript existe."
+from .parser import parse_javascript_project, parse_javascript_to_ir
 
 
 class JavaScriptAdapter(LanguageAdapter):
-    """Generates ES2022 modules; the types of the source become JSDoc comments, checked by tsc."""
+    """Reads ES2022 modules (types from JSDoc or inferred); writes them from Python with JSDoc types."""
 
     @property
     def language_id(self) -> str:
@@ -27,7 +29,7 @@ class JavaScriptAdapter(LanguageAdapter):
 
     @property
     def version(self) -> str:
-        return "0.1.0"
+        return "0.2.0"
 
     @property
     def status(self) -> AdapterStatus:
@@ -39,7 +41,7 @@ class JavaScriptAdapter(LanguageAdapter):
 
     @property
     def capabilities(self) -> AdapterCapabilities:
-        return AdapterCapabilities(validation=True, from_ir=True)
+        return AdapterCapabilities(detection=True, syntax_analysis=True, to_ir=True, from_ir=True, validation=True)
 
     @property
     def external_dependencies(self) -> tuple[str, ...]:
@@ -48,29 +50,35 @@ class JavaScriptAdapter(LanguageAdapter):
     @property
     def limitations(self) -> tuple[str, ...]:
         return (
-            "Langage cible seulement : la traduction depuis JavaScript n'existe pas encore.",
-            "Modules ES2022 (import/export) ; les types de la source deviennent des commentaires JSDoc.",
-            "Mêmes constructions et mêmes règles d'équivalence que vers TypeScript : voir la matrice de compatibilité.",
-            "La validation appelle tsc --checkJs --strict dans la sandbox, ou hors sandbox avec l'avertissement correspondant.",
+            "Source vers TypeScript : modules ES2022 ; mêmes constructions que le sous-ensemble TypeScript "
+            "(pas de classes, objets, fonctions fléchées, template literals, async).",
+            "Les types viennent des commentaires JSDoc, sinon des valeurs par défaut, des usages et des appels du module ; "
+            "un type qui ne peut pas être établi bloque la traduction (TYPE_REQUIRED).",
+            "Cible depuis Python : les types de la source deviennent des commentaires JSDoc, vérifiés par tsc --checkJs --strict.",
+            "L'état de chaque construction vient de la suite de conformité : voir la matrice de compatibilité.",
         )
 
     def detect(self, file_path: str, content: str) -> float:
         return 0.95 if file_path.lower().endswith((".js", ".mjs")) else 0.0
 
-    def _refuse(self, file_path: str) -> AnalysisResult:
-        return AnalysisResult(
-            status="unavailable", source_language=self.language_id, file_path=file_path, message=_NOT_A_SOURCE,
-            diagnostics=(Diagnostic("CAPABILITY_UNAVAILABLE", _NOT_A_SOURCE, DiagnosticSeverity.INFO, self.language_id),),
-        )
-
     def parse_syntax(self, file_path: str, content: str) -> AnalysisResult:
-        return self._refuse(file_path)
+        return parse_javascript_to_ir(file_path, content)
 
     def parse_to_ir(self, file_path: str, content: str) -> AnalysisResult:
-        return self._refuse(file_path)
+        return parse_javascript_to_ir(file_path, content)
+
+    def parse_project_to_ir(self, sources: dict[str, str], resolve: Callable[[str, str], str | None]) -> dict[str, AnalysisResult]:
+        """The modules of one project, typed together: calls from other modules count."""
+        return parse_javascript_project(sources, resolve)
 
     def analyze_semantics(self, module: IRModule) -> AnalysisResult:
-        return self._refuse(module.path)
+        return AnalysisResult(
+            status="completed", source_language=self.language_id, file_path=module.path,
+            message="Types établis pendant l'analyse ; tsc --strict vérifie le TypeScript produit.", ir_module=module,
+        )
+
+    def outline(self, file_path: str, content: str) -> ModuleOutline:
+        return outline_typescript(file_path, content)
 
     def generate_from_ir(self, module: IRModule) -> str:
         code, _ = JavaScriptGenerator().generate(module)

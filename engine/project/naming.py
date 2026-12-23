@@ -57,6 +57,11 @@ def plan_layout(paths: list[str], source: str, occupied: set[str], target_langua
             _claim(layout, taken, path, target)
         return layout
 
+    if source == "javascript":  # same folders and names; only the extension changes
+        for path in sorted(paths):
+            _claim(layout, taken, path, re.sub(r"\.m?js$", ".ts", path))
+        return layout
+
     directories = {d for p in paths for d in _ancestors(p) if d}
     for path in sorted(paths):
         original = path.removesuffix(".ts").split("/")

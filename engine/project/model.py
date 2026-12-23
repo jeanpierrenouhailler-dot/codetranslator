@@ -25,7 +25,7 @@ from .linker import LinkedModule, ProjectIndex, link_project
 from .naming import TargetLayout, plan_layout
 
 # Targets of each source language, the default first.
-TARGETS = {"python": ("typescript", "javascript", "java", "cpp"), "typescript": ("python",)}
+TARGETS = {"python": ("typescript", "javascript", "java", "cpp"), "typescript": ("python",), "javascript": ("typescript",)}
 BLOCKING = (DiagnosticSeverity.ERROR, DiagnosticSeverity.FATAL)
 
 
@@ -127,6 +127,7 @@ def build_model(
     model = ProjectModel(engine, files, source_language, target_language, supplements=dict(supplements or {}))
     adapter = engine.registry.get(source_language)
     _load(model, source_dir)
+    analyzed: dict[str, str] = {}
 
     for path in model.modules:
         if path not in model.texts:
@@ -143,14 +144,22 @@ def build_model(
             assert reduced is not None
             outline = visible_outline(outline, reduced)
         model.outlines[path] = outline
-        result = engine.analyze(AnalysisRequest(source_language, path, text))
-        model.analyses[path] = result
+        analyzed[path] = text
+        model.analyses[path] = engine.analyze(AnalysisRequest(source_language, path, text))
+
+    resolver = ModuleResolver(source_language, set(model.modules), _tsconfig_aliases(model.configs))
+    together = getattr(adapter, "parse_project_to_ir", None)
+    if callable(together):  # a language whose modules are typed together (JavaScript: calls between modules)
+        def internal(importer: str, specifier: str) -> str | None:
+            found = resolver.resolve(importer, specifier)
+            return found.path if found.status == "internal" else None
+        model.analyses.update(together(analyzed, internal))
+    for path, result in model.analyses.items():
         if result.ir_module is None or result.metadata.get("blocked"):
             model.diagnostics.setdefault(path, []).extend(
                 d for d in result.diagnostics if d.code != "IMPORT_NOT_RESOLVED"
             )
 
-    resolver = ModuleResolver(source_language, set(model.modules), _tsconfig_aliases(model.configs))
     entries = _launch_scripts(model, resolver)
     model.graph = build_graph(model.outlines, resolver, entries)
     occupied = {f["path"] for f in files if f["sha256"] and (f["category"] == "asset" or f["language"] == target_language)}
@@ -231,7 +240,7 @@ def _launch_scripts(model: ProjectModel, resolver: ModuleResolver) -> dict[str, 
                     model.launch_scripts.append(
                         {"name": str(script), "origin": path, "command": str(ref), "module": internal, "function": function or None}
                     )
-            elif name == "package.json" and model.source_language == "typescript":
+            elif name == "package.json" and model.source_language in ("typescript", "javascript"):
                 data = json.loads(text)
                 commands = {**(data.get("scripts") or {})}
                 if isinstance(data.get("main"), str):

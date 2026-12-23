@@ -117,7 +117,8 @@ class _ParseFailure(Exception):
         self.code = code
 
 
-def _tokenize(source: str) -> tuple[list[_Token], list[str]]:
+def _tokenize(source: str, blocks: list[tuple[int, int, str, int | None]] | None = None) -> tuple[list[_Token], list[str]]:
+    """`blocks` receives each block comment: (first line, last line, raw text, index in the comment list)."""
     tokens: list[_Token] = []
     comments: list[str] = []
     i = 0
@@ -149,6 +150,7 @@ def _tokenize(source: str) -> tuple[list[_Token], list[str]]:
             i += 2
             col += 2
             start = i
+            first_line = line
             while i + 1 < n and not (source[i] == "*" and source[i + 1] == "/"):
                 if source[i] == "\n":
                     line += 1
@@ -159,6 +161,8 @@ def _tokenize(source: str) -> tuple[list[_Token], list[str]]:
             if i + 1 >= n:
                 raise _ParseFailure("Commentaire bloc non fermé.", line, col)
             text = source[start:i].strip().lstrip("*").strip()
+            if blocks is not None:
+                blocks.append((first_line, line, source[start:i], len(comments) if text else None))
             if text:
                 comments.append(text)
             i += 2
@@ -270,9 +274,12 @@ def _tokenize(source: str) -> tuple[list[_Token], list[str]]:
 
 
 class _TSParser:
-    def __init__(self, file_path: str, tokens: list[_Token]) -> None:
+    language = "typescript"
+
+    def __init__(self, file_path: str, tokens: list[_Token], blocks: list[tuple[int, int, str, int | None]] | None = None) -> None:
         self.file_path = file_path
         self.tokens = tokens
+        self.blocks = blocks or []  # block comments, see _tokenize
         self.pos = 0
         self.id_count = 0
         self.diagnostics: list[Diagnostic] = []
@@ -290,7 +297,7 @@ class _TSParser:
             file_path=self.file_path,
             start=SourcePosition(line=max(1, tok.line), column=max(1, tok.col)),
             end=SourcePosition(line=end_line, column=end_col),
-            language_id="typescript",
+            language_id=self.language,
         )
 
     def diag(
@@ -309,7 +316,7 @@ class _TSParser:
                 code=code,
                 message=message,
                 severity=severity,
-                source="typescript",
+                source=self.language,
                 location=self.loc(tok),
                 hint=hint,
             )
@@ -326,6 +333,11 @@ class _TSParser:
         if self.pos < len(self.tokens) - 1:
             self.pos += 1
         return tok
+
+    def op(self, offset: int = 0) -> str:
+        """The punctuation at `offset`, or "" for any other token: a string "-" is not an operator."""
+        tok = self.peek(offset)
+        return tok.value if tok.kind == "OP" else ""
 
     def match(self, kind: str, value: str | None = None) -> _Token | None:
         tok = self.peek()
@@ -357,9 +369,29 @@ class _TSParser:
         elif not (nxt.kind == "EOF" or nxt.kind == "OP" and nxt.value == "}" or previous is not None and nxt.line > previous.line):
             raise _ParseFailure(f"Fin d'instruction attendue avant '{nxt.value}'.", nxt.line, nxt.col)
 
+    # Hooks of the JavaScript dialect (languages/javascript/parser.py); TypeScript keeps these defaults.
+    def _scope(self, keyword: str, default: str) -> str:
+        """Scope recorded for a declaration made with `keyword`."""
+        return default
+
+    def _step(self, operator: str) -> str:
+        """Operator recorded for `x++` / `x--`."""
+        return "+=" if operator == "++" else "-="
+
+    def _declared_type(self, line: int) -> IRType | None:
+        """Type documented just before a declaration starting at `line`."""
+        return None
+
+    def _documented(self, fn: IRFunction, line: int) -> IRFunction:
+        """Function completed by the documentation just before `line`."""
+        return fn
+
+    def _module_comments(self, comments: list[str]) -> list[str]:
+        return comments
+
     def parse_type(self) -> IRType:
         tok = self.peek()
-        if tok.kind == "IDENT" and tok.value == "Array" and self.peek(1).value == "<":
+        if tok.kind == "IDENT" and tok.value == "Array" and self.op(1) == "<":
             self.advance()
             self.advance()  # <
             inner = self.parse_type()
@@ -389,7 +421,7 @@ class _TSParser:
         else:
             raise _ParseFailure(f"Annotation de type invalide près de '{tok.value}'.", tok.line, tok.col)
 
-        while self.peek().value == "[" and self.peek(1).value == "]":
+        while self.op() == "[" and self.op(1) == "]":
             self.advance()
             self.advance()
             base = IRType(id=self.next_id("type"), name="array", kind="generic", type_args=(base,), location=self.loc(tok))
@@ -409,7 +441,7 @@ class _TSParser:
                 break
             tok = self.peek()
 
-            if tok.value == "@":
+            if tok.kind == "OP" and tok.value == "@":
                 raise _ParseFailure("Les décorateurs TypeScript ne sont pas pris en charge en Phase 1.", tok.line, tok.col, "UNSUPPORTED_CONSTRUCT")
 
             if tok.kind == "KW" and tok.value in ("class", "interface", "type", "enum", "async"):
@@ -429,7 +461,7 @@ class _TSParser:
                     raise _ParseFailure(f"Export '{nxt.value}' hors sous-ensemble Phase 1.", nxt.line, nxt.col, "UNSUPPORTED_CONSTRUCT")
 
             if self.peek().kind == "KW" and self.peek().value == "function":
-                functions.append(self.parse_function(exported=exported))
+                functions.append(self._documented(self.parse_function(exported=exported), tok.line))
                 continue
 
             if self.peek().kind == "KW" and self.peek().value in ("const", "let", "var"):
@@ -438,6 +470,7 @@ class _TSParser:
                 t_ref: IRType | None = None
                 if self.match("OP", ":"):
                     t_ref = self.parse_type()
+                t_ref = t_ref or self._declared_type(tok.line)
                 self.expect("OP", "=")
                 init_expr = self.parse_expr()
                 self.end_statement()
@@ -460,7 +493,7 @@ class _TSParser:
                             type_ref=t_ref,
                             initializer=init_expr,
                             mutable=True,
-                            scope="module",
+                            scope=self._scope(decl_kw.value, "module"),
                             exported=exported,
                             location=self.loc(decl_kw, name_tok),
                         )
@@ -476,8 +509,8 @@ class _TSParser:
             name=module_name,
             path=self.file_path,
             provenance=ProvenanceMetadata(
-                source_language="typescript",
-                adapter_id="typescript",
+                source_language=self.language,
+                adapter_id=self.language,
                 adapter_version="0.2.0-phase1",
                 parser=parser_label,
                 confidence=0.95 if not self.blocked else 0.0,
@@ -488,7 +521,7 @@ class _TSParser:
             variables=tuple(variables),
             functions=tuple(functions),
             statements=tuple(statements),
-            comments=tuple(comments),
+            comments=tuple(self._module_comments(comments)),
             diagnostics=tuple(self.diagnostics),
         )
 
@@ -500,7 +533,7 @@ class _TSParser:
         alias: str | None = None
         if self.match("OP", "{"):
             kind = "symbols"
-            while self.peek().value != "}":
+            while self.op() != "}":
                 sym = self.expect("IDENT")
                 local = sym.value
                 if self.match("IDENT", "as"):
@@ -550,8 +583,8 @@ class _TSParser:
         name_tok = self.expect("IDENT")
         self.expect("OP", "(")
         params: list[IRParameter] = []
-        while self.peek().value != ")":
-            if self.peek().value == "...":
+        while self.op() != ")":
+            if self.op() == "...":
                 raise _ParseFailure("Les paramètres rest (...args) ne sont pas pris en charge en Phase 1.", self.peek().line, self.peek().col, "UNSUPPORTED_CONSTRUCT")
             p_tok = self.expect("IDENT")
             p_type: IRType | None = None
@@ -589,9 +622,9 @@ class _TSParser:
     def parse_block(self) -> list[IRStatement]:
         self.expect("OP", "{")
         stmts: list[IRStatement] = []
-        while self.peek().value != "}":
+        while self.op() != "}":
             self.skip_semi()
-            if self.peek().value == "}":
+            if self.op() == "}":
                 break
             if self.peek().kind == "EOF":
                 raise _ParseFailure("Accolade fermante '}' manquante.", self.peek().line, self.peek().col)
@@ -611,6 +644,7 @@ class _TSParser:
             t_ref: IRType | None = None
             if self.match("OP", ":"):
                 t_ref = self.parse_type()
+            t_ref = t_ref or self._declared_type(kw.line)
             init_expr: IRExpression | None = None
             if self.match("OP", "="):
                 init_expr = self.parse_expr()
@@ -624,7 +658,7 @@ class _TSParser:
                     type_ref=t_ref,
                     initializer=init_expr,
                     mutable=kw.value != "const",
-                    scope="local",
+                    scope=self._scope(kw.value, "local"),
                     location=self.loc(kw, name_tok),
                 ),
                 location=self.loc(kw, name_tok),
@@ -632,7 +666,7 @@ class _TSParser:
 
         if tok.kind == "KW" and tok.value == "return":
             ret_tok = self.advance()
-            if self.peek().value in (";", "}"):
+            if self.op() in (";", "}") or self.peek().kind == "EOF" or self.peek().line > ret_tok.line:
                 self.skip_semi()
                 return IRStatement(
                     id=self.next_id("stmt"),
@@ -682,7 +716,7 @@ class _TSParser:
             if self.match("KW", "new"):
                 err_tok = self.expect("IDENT")
                 self.expect("OP", "(")
-                msg_expr = self.parse_expr() if self.peek().value != ")" else None
+                msg_expr = self.parse_expr() if self.op() != ")" else None
                 self.expect("OP", ")")
                 self.end_statement()
                 return IRStatement(
@@ -723,19 +757,19 @@ class _TSParser:
 
         expr = self.parse_expr()
         # Handle postfix ++ / --
-        if self.peek().value in ("++", "--"):
+        if self.op() in ("++", "--"):
             op_tok = self.advance()
             self.end_statement()
             return IRStatement(
                 id=self.next_id("stmt"),
                 kind="assignment",
                 target=expr,
-                operator="+=" if op_tok.value == "++" else "-=",
+                operator=self._step(op_tok.value),
                 expression=IRExpression(id=self.next_id("expr"), kind="literal", raw="1", literal_type="int"),
                 location=self.loc(tok, op_tok),
             )
         # Handle assignments
-        if self.peek().value in ("=", "+=", "-=", "*=", "/=", "%="):
+        if self.op() in ("=", "+=", "-=", "*=", "/=", "%="):
             op_tok = self.advance()
             rhs = self.parse_expr()
             self.end_statement()
@@ -811,13 +845,13 @@ class _TSParser:
         cond = self.parse_expr()
         self.expect("OP", ";")
         upd_target = self.parse_expr()
-        if self.peek().value in ("++", "--"):
+        if self.op() in ("++", "--"):
             op_tok = self.advance()
             upd_stmt = IRStatement(
                 id=self.next_id("stmt"),
                 kind="assignment",
                 target=upd_target,
-                operator="+=" if op_tok.value == "++" else "-=",
+                operator=self._step(op_tok.value),
                 expression=IRExpression(id=self.next_id("expr"), kind="literal", raw="1", literal_type="int"),
             )
         else:
@@ -897,7 +931,7 @@ class _TSParser:
 
     def parse_or(self) -> IRExpression:
         expr = self.parse_and()
-        while self.peek().value == "||":
+        while self.op() == "||":
             op = self.advance()
             rhs = self.parse_and()
             expr = IRExpression(id=self.next_id("expr"), kind="binary", operator="||", operands=(expr, rhs), location=self.loc(op))
@@ -905,7 +939,7 @@ class _TSParser:
 
     def parse_and(self) -> IRExpression:
         expr = self.parse_equality()
-        while self.peek().value == "&&":
+        while self.op() == "&&":
             op = self.advance()
             rhs = self.parse_equality()
             expr = IRExpression(id=self.next_id("expr"), kind="binary", operator="&&", operands=(expr, rhs), location=self.loc(op))
@@ -913,7 +947,7 @@ class _TSParser:
 
     def parse_equality(self) -> IRExpression:
         expr = self.parse_rel()
-        while self.peek().value in ("===", "!==", "==", "!="):
+        while self.op() in ("===", "!==", "==", "!="):
             op = self.advance()
             rhs = self.parse_rel()
             expr = IRExpression(id=self.next_id("expr"), kind="binary", operator=op.value, operands=(expr, rhs), location=self.loc(op))
@@ -921,7 +955,7 @@ class _TSParser:
 
     def parse_rel(self) -> IRExpression:
         expr = self.parse_add()
-        while self.peek().value in ("<", "<=", ">", ">="):
+        while self.op() in ("<", "<=", ">", ">="):
             op = self.advance()
             rhs = self.parse_add()
             expr = IRExpression(id=self.next_id("expr"), kind="binary", operator=op.value, operands=(expr, rhs), location=self.loc(op))
@@ -929,7 +963,7 @@ class _TSParser:
 
     def parse_add(self) -> IRExpression:
         expr = self.parse_mul()
-        while self.peek().value in ("+", "-"):
+        while self.op() in ("+", "-"):
             op = self.advance()
             rhs = self.parse_mul()
             expr = IRExpression(id=self.next_id("expr"), kind="binary", operator=op.value, operands=(expr, rhs), location=self.loc(op))
@@ -937,7 +971,7 @@ class _TSParser:
 
     def parse_mul(self) -> IRExpression:
         expr = self.parse_pow()
-        while self.peek().value in ("*", "/", "%"):
+        while self.op() in ("*", "/", "%"):
             op = self.advance()
             rhs = self.parse_pow()
             expr = IRExpression(id=self.next_id("expr"), kind="binary", operator=op.value, operands=(expr, rhs), location=self.loc(op))
@@ -945,14 +979,14 @@ class _TSParser:
 
     def parse_pow(self) -> IRExpression:
         expr = self.parse_unary()
-        if self.peek().value == "**":
+        if self.op() == "**":
             op = self.advance()
             rhs = self.parse_pow()
             expr = IRExpression(id=self.next_id("expr"), kind="binary", operator="**", operands=(expr, rhs), location=self.loc(op))
         return expr
 
     def parse_unary(self) -> IRExpression:
-        if self.peek().value in ("-", "+", "!"):
+        if self.op() in ("-", "+", "!"):
             op = self.advance()
             operand = self.parse_unary()
             return IRExpression(id=self.next_id("expr"), kind="unary", operator=op.value, operands=(operand,), location=self.loc(op))
@@ -968,8 +1002,8 @@ class _TSParser:
                 expr = IRExpression(id=self.next_id("expr"), kind="member", raw=prop.value, operands=(expr,), location=self.loc(prop))
             elif self.match("OP", "("):
                 args: list[IRExpression] = []
-                while self.peek().value != ")":
-                    if self.peek().value == "=>":
+                while self.op() != ")":
+                    if self.op() == "=>":
                         raise _ParseFailure("Les fonctions fléchées (arrow functions) ne sont pas prises en charge en Phase 1.", self.peek().line, self.peek().col, "UNSUPPORTED_CONSTRUCT")
                     args.append(self.parse_expr())
                     if not self.match("OP", ","):
@@ -987,7 +1021,7 @@ class _TSParser:
                 idx_expr = self.parse_expr()
                 self.expect("OP", "]")
                 expr = IRExpression(id=self.next_id("expr"), kind="index", operands=(expr, idx_expr), location=expr.location)
-            elif self.peek().value == "=>":
+            elif self.op() == "=>":
                 raise _ParseFailure("Les fonctions fléchées (arrow functions) ne sont pas prises en charge en Phase 1.", self.peek().line, self.peek().col, "UNSUPPORTED_CONSTRUCT")
             else:
                 break
@@ -1012,14 +1046,14 @@ class _TSParser:
             self.advance()
             return IRExpression(id=self.next_id("expr"), kind="identifier", raw=tok.value, location=self.loc(tok))
         if self.match("OP", "("):
-            if self.peek().value == ")" or (self.peek().kind == "IDENT" and self.peek(1).value == ":"):
+            if self.op() == ")" or (self.peek().kind == "IDENT" and self.op(1) == ":"):
                 raise _ParseFailure("Les fonctions fléchées ne sont pas prises en charge en Phase 1.", tok.line, tok.col, "UNSUPPORTED_CONSTRUCT")
             expr = self.parse_expr()
             self.expect("OP", ")")
             return expr
         if self.match("OP", "["):
             elems: list[IRExpression] = []
-            while self.peek().value != "]":
+            while self.op() != "]":
                 elems.append(self.parse_expr())
                 if not self.match("OP", ","):
                     break
@@ -1044,16 +1078,27 @@ def parse_typescript_to_ir(file_path: str, source: str) -> AnalysisResult:
         if ts_parser is not None
         else "ts-recursive-descent (tree-sitter non installé)"
     )
+    return parse_with(_TSParser, file_path, source, parser_label, "TypeScript", (".ts",))
 
+
+def parse_with(
+    parser_class: type[_TSParser], file_path: str, source: str, parser_label: str, label: str, suffixes: tuple[str, ...],
+    blocks: list[tuple[int, int, str, int | None]] | None = None,
+) -> AnalysisResult:
+    """Run `parser_class` (TypeScript, or its JavaScript dialect) on `source`."""
+    language = parser_class.language
     try:
-        tokens, comments = _tokenize(source)
-        parser = _TSParser(file_path, tokens)
-        module_name = file_path.rsplit("/", 1)[-1].removesuffix(".ts") or "module"
-        module = parser.parse_module(module_name, comments, parser_label)
+        blocks = [] if blocks is None else blocks
+        tokens, comments = _tokenize(source, blocks)
+        parser = parser_class(file_path, tokens, blocks)
+        name = file_path.rsplit("/", 1)[-1]
+        for suffix in suffixes:
+            name = name.removesuffix(suffix)
+        module = parser.parse_module(name or "module", comments, parser_label)
     except _ParseFailure as exc:
         return AnalysisResult(
             status="error",
-            source_language="typescript",
+            source_language=language,
             file_path=file_path,
             message=f"{exc.code} ligne {exc.line}, colonne {exc.col} : {exc.message}",
             diagnostics=(
@@ -1061,12 +1106,12 @@ def parse_typescript_to_ir(file_path: str, source: str) -> AnalysisResult:
                     code=exc.code,
                     message=exc.message,
                     severity=DiagnosticSeverity.ERROR,
-                    source="typescript",
+                    source=language,
                     location=SourceLocation(
                         file_path=file_path,
                         start=SourcePosition(line=max(1, exc.line), column=max(1, exc.col)),
                         end=SourcePosition(line=max(1, exc.line), column=max(1, exc.col) + 1),
-                        language_id="typescript",
+                        language_id=language,
                     ),
                 ),
             ),
@@ -1075,12 +1120,12 @@ def parse_typescript_to_ir(file_path: str, source: str) -> AnalysisResult:
 
     return AnalysisResult(
         status="error" if parser.blocked else "completed",
-        source_language="typescript",
+        source_language=language,
         file_path=file_path,
         message=(
             "Constructions non prises en charge détectées — traduction bloquée."
             if parser.blocked
-            else f"Analyse TypeScript vers IR v{CURRENT_IR_VERSION} réussie."
+            else f"Analyse {label} vers IR v{CURRENT_IR_VERSION} réussie."
         ),
         ir_module=module,
         diagnostics=tuple(parser.diagnostics),

@@ -6,14 +6,16 @@ import json
 
 from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
 from engine.ir.schema import (
+    IRConstant,
     IRExpression,
     IRFunction,
     IRImport,
     IRModule,
     IRStatement,
     IRType,
+    IRVariable,
 )
-from engine.validation.semantics import nonzero_literal
+from engine.validation.semantics import nonzero_literal, walk
 
 _PY_TO_TS_OP = {
     "==": "===",
@@ -25,6 +27,16 @@ _PY_TO_TS_OP = {
 
 
 ENTRY_FUNCTION_NAME = "__runMain"
+
+
+_JS_PRECEDENCE = {
+    "||": 1, "&&": 2, "==": 6, "!=": 6, "===": 6, "!==": 6, "<": 7, "<=": 7, ">": 7, ">=": 7,
+    "+": 9, "-": 9, "*": 10, "/": 10, "%": 10, "**": 11,
+}
+
+
+def _start_line(node: IRConstant | IRVariable | IRFunction | IRStatement) -> int:
+    return node.location.start.line if node.location is not None else 0
 
 
 # Python 3.13 messages for integers; the wording for floats differs slightly.
@@ -137,31 +149,35 @@ class TypeScriptGenerator:
             syms = ", ".join(imp.symbols) if imp.symbols else "*"
             lines.append(f'// TODO(import): import {{ {syms} }} from "{imp.source}";')
 
-        for const in module.constants:
-            export_kw = "export " if const.exported else ""
-            lines.extend(self._declare(f"{export_kw}const", const.name, const.type_ref, self._emit_expr(const.value), ""))
-
-        for var in module.variables:
-            init = self._emit_expr(var.initializer) if var.initializer is not None else "undefined"
-            export_kw = "export " if var.exported else ""
-            lines.extend(self._declare(f"{export_kw}let", var.name, var.type_ref, init, ""))
-
-        if (module.constants or module.variables) and module.functions:
-            lines.append("")
-
-        for idx, fn in enumerate(module.functions):
-            if idx > 0:
+        if not python_source:
+            # JavaScript and TypeScript run a module from top to bottom: keep the source order, so
+            # initializations and statements have their effects in the same order.
+            body = self._emit_in_order(module)
+            if lines and lines[-1] and body:
                 lines.append("")
-            self._declared = set() if python_source else None
-            lines.extend(self._emit_function(fn))
+            lines.extend(body)
+        else:
+            for const in module.constants:
+                lines.extend(self._emit_constant(const))
 
-        if module.statements:
-            if module.functions:
+            for var in module.variables:
+                lines.extend(self._emit_variable(var))
+
+            if (module.constants or module.variables) and module.functions:
                 lines.append("")
-            if python_source:
+
+            for idx, fn in enumerate(module.functions):
+                if idx > 0:
+                    lines.append("")
+                self._declared = set()
+                lines.extend(self._emit_function(fn))
+
+            if module.statements:
+                if module.functions:
+                    lines.append("")
                 self._declared = {c.name for c in module.constants} | {v.name for v in module.variables}
-            for stmt in module.statements:
-                lines.extend(self._emit_stmt(stmt, indent=0))
+                for stmt in module.statements:
+                    lines.extend(self._emit_stmt(stmt, indent=0))
 
         if module.entry_statements:
             # The guarded block becomes an exported function: importing the module
@@ -190,6 +206,38 @@ class TypeScriptGenerator:
 
         return ("\n".join(lines).rstrip() + "\n") if lines else "", self.diagnostics
 
+    def _emit_constant(self, const: IRConstant) -> list[str]:
+        export_kw = "export " if const.exported else ""
+        return self._declare(f"{export_kw}const", const.name, const.type_ref, self._emit_expr(const.value), "")
+
+    def _emit_variable(self, var: IRVariable) -> list[str]:
+        init = self._emit_expr(var.initializer) if var.initializer is not None else "undefined"
+        export_kw = "export " if var.exported else ""
+        keyword = "var" if var.scope == "function" else "let"  # JavaScript `var` keeps its scope rules
+        return self._declare(f"{export_kw}{keyword}", var.name, var.type_ref, init, "")
+
+    def _emit_in_order(self, module: IRModule) -> list[str]:
+        self._declared = None  # JavaScript scoping: declarations stay where they are written
+        items: list[tuple[int, int, IRConstant | IRVariable | IRFunction | IRStatement]] = []
+        for group in (module.constants, module.variables, module.functions, module.statements):
+            items += [(_start_line(item), len(items), item) for item in group]
+        lines: list[str] = []
+        previous: str | None = None
+        for _, _, item in sorted(items, key=lambda entry: (entry[0], entry[1])):
+            kind = type(item).__name__
+            if lines and (kind == "IRFunction" or previous == "IRFunction"):
+                lines.append("")
+            if isinstance(item, IRConstant):
+                lines.extend(self._emit_constant(item))
+            elif isinstance(item, IRVariable):
+                lines.extend(self._emit_variable(item))
+            elif isinstance(item, IRFunction):
+                lines.extend(self._emit_function(item))
+            else:
+                lines.extend(self._emit_stmt(item, indent=0))
+            previous = kind
+        return lines
+
     def _helper(self, name: str) -> str:
         self._helpers |= {name, "__pyIndex"} if name in ("__pyItem", "__pyStoreItem") else {name}
         return name
@@ -213,7 +261,10 @@ class TypeScriptGenerator:
             "void": "void",
             "any": "any",
             "unknown": "unknown",
+            "undefined": "undefined",
         }
+        if ir_type.kind == "union" and ir_type.type_args:
+            return " | ".join(self._emit_type(t) for t in ir_type.type_args)
         if ir_type.name in mapping:
             return mapping[ir_type.name]
         if ir_type.name == "array":
@@ -238,7 +289,8 @@ class TypeScriptGenerator:
         doc = fn.docstring.replace("*/", "*\\/").splitlines() if fn.docstring else []
         returns = None
         if fn.return_type is not None:
-            returns = "void" if fn.return_type.name in ("null", "void") else self._emit_type(fn.return_type)
+            none = ("null", "void") if self._python_source else ("void",)  # Python None; JavaScript null is a value
+            returns = "void" if fn.return_type.name in none else self._emit_type(fn.return_type)
         if not self.typed:
             tags = [
                 f"@param {{{self._emit_type(p.type_ref)}}} {f'[{p.name}]' if p.default_value is not None else p.name}"
@@ -295,7 +347,7 @@ class TypeScriptGenerator:
 
         if stmt.kind == "declaration" and stmt.variable_decl is not None:
             v = stmt.variable_decl
-            kw = "let" if v.mutable else "const"
+            kw = "var" if v.scope == "function" else "let" if v.mutable else "const"
             init = self._emit_expr(v.initializer) if v.initializer is not None else "undefined"
             if self._declared is not None:
                 if v.name in self._declared:
@@ -307,6 +359,8 @@ class TypeScriptGenerator:
 
         if stmt.kind == "assignment" and stmt.target is not None and stmt.expression is not None:
             op = stmt.operator or "="
+            if op in ("++", "--"):  # JavaScript increments, kept as such
+                return [f"{pad}{self._emit_expr(stmt.target)}{op};"]
             if op == "%=" and self._python_source and stmt.target.kind == "identifier":
                 name = stmt.target.raw
                 modulo = f'{self._helper("__pyMod")}({name}, {self._emit_expr(stmt.expression)}, "{_ZERO_DIVISION["%"]}")'
@@ -362,7 +416,8 @@ class TypeScriptGenerator:
             if lp.loop_kind == "while" and lp.condition is not None:
                 lines = [f"{pad}while ({self._emit_expr(lp.condition)}) {{"]
             elif lp.loop_kind == "foreach" and lp.binding_name and lp.iterable is not None:
-                lines = [f"{pad}for (const {lp.binding_name} of {self._emit_expr(lp.iterable)}) {{"]
+                kw = "let" if not self._python_source and lp.binding_name in _assigned(lp.body) else "const"
+                lines = [f"{pad}for ({kw} {lp.binding_name} of {self._emit_expr(lp.iterable)}) {{"]
             elif (
                 lp.loop_kind == "for"
                 and lp.init_stmt is not None
@@ -378,9 +433,12 @@ class TypeScriptGenerator:
                 upd_target = self._emit_expr(lp.update_stmt.target)
                 upd_op = lp.update_stmt.operator or "+="
                 upd_val = self._emit_expr(lp.update_stmt.expression)
-                if upd_op == "+=" and upd_val.startswith("-"):
-                    upd_op, upd_val = "-=", upd_val[1:]
-                upd_str = f"{upd_target}++" if upd_op == "+=" and upd_val == "1" else f"{upd_target} {upd_op} {upd_val}"
+                if not self._python_source:  # the source's own update, unchanged
+                    upd_str = f"{upd_target}{upd_op}" if upd_op in ("++", "--") else f"{upd_target} {upd_op} {upd_val}"
+                else:
+                    if upd_op == "+=" and upd_val.startswith("-"):
+                        upd_op, upd_val = "-=", upd_val[1:]
+                    upd_str = f"{upd_target}++" if upd_op == "+=" and upd_val == "1" else f"{upd_target} {upd_op} {upd_val}"
                 lines = [f"{pad}for (let {v.name}{t_ann} = {init_val}; {self._emit_expr(lp.condition)}; {upd_str}) {{"]
             else:
                 self.diagnostics.append(
@@ -399,13 +457,23 @@ class TypeScriptGenerator:
         if stmt.kind == "exception" and stmt.exception_stmt is not None:
             ex = stmt.exception_stmt
             if ex.action == "raise":
+                if not self._python_source:  # the JavaScript statement as written: throw value, or throw new Type(...)
+                    if ex.error_type is None:
+                        return [f"{pad}throw {self._emit_expr(ex.message_expr) if ex.message_expr is not None else 'undefined'};"]
+                    args = self._emit_expr(ex.message_expr) if ex.message_expr is not None else ""
+                    return [f"{pad}throw new {ex.error_type.name}({args});"]
                 msg = self._emit_expr(ex.message_expr) if ex.message_expr is not None else '""'
                 return [f"{pad}throw new Error({msg});"]
             lines = [f"{pad}try {{"]
             lines.extend(self._emit_block(ex.try_body, indent + 1))
             if ex.catch_body or not ex.finally_body:
                 binding = ex.binding_name or "err"
-                lines.append(f"{pad}}} catch ({binding}) {{")
+                annotation = ""
+                if not self._python_source and self.typed and binding in _read_members(ex.catch_body):
+                    # JavaScript lets any value be thrown; strict TypeScript types it unknown, which forbids
+                    # reading err.message. `any` is the type JavaScript gives it.
+                    annotation = ": any"
+                lines.append(f"{pad}}} catch ({binding}{annotation}) {{")
                 lines.extend(self._emit_block(ex.catch_body, indent + 1, binding))
             if ex.finally_body:
                 lines.append(f"{pad}}} finally {{")
@@ -422,6 +490,22 @@ class TypeScriptGenerator:
             )
         )
         return [f"{pad}// UNSUPPORTED_STMT: {stmt.kind}"]
+
+    def _grouped(self, expr: IRExpression, parent: str, is_right: bool) -> str:
+        """A JavaScript operand, parenthesized only where precedence or associativity requires it."""
+        text = self._emit_expr(expr)
+        if expr.kind == "binary":
+            mine, theirs = _JS_PRECEDENCE.get(expr.operator or "", 0), _JS_PRECEDENCE.get(parent, 0)
+            # `a - (b - c)` keeps its parentheses; `**` groups from the right: `(a ** b) ** c` keeps them.
+            if mine < theirs or mine == theirs and is_right != (parent == "**") or (parent, expr.operator) == ("||", "&&"):
+                return f"({text})"
+        elif expr.kind == "unary" and parent == "**" and not is_right:
+            return f"({text})"  # -a ** 2 is a syntax error
+        return text
+
+    def _operator(self, op: str) -> str:
+        """Python operators become their TypeScript form; a JavaScript operator stays itself (== too)."""
+        return _PY_TO_TS_OP.get(op, op) if self._python_source else op
 
     def _emit_operand(self, expr: IRExpression, unary: bool = False) -> str:
         """Emit a sub-expression, parenthesized when precedence could change its meaning."""
@@ -455,7 +539,7 @@ class TypeScriptGenerator:
             return f"{self._emit_operand(expr.operands[0])}.{expr.raw}"
 
         if expr.kind == "unary" and len(expr.operands) == 1:
-            op = _PY_TO_TS_OP.get(expr.operator or "", expr.operator or "")
+            op = self._operator(expr.operator or "")
             operand = self._emit_expr(expr.operands[0])
             if expr.operands[0].kind in ("binary", "unary"):
                 return f"{op}({operand})"
@@ -467,15 +551,19 @@ class TypeScriptGenerator:
                 operands = ", ".join(self._emit_expr(e) for e in expr.operands)
                 return f'{self._helper("__pyMod")}({operands}, "{_ZERO_DIVISION["%"]}")'
             right = self._emit_divisor(raw_op, expr.operands[1]) or self._emit_operand(expr.operands[1])
-            if raw_op == "//":
+            if raw_op == "//" and self._python_source:
                 return f"Math.floor({self._emit_operand(expr.operands[0])} / {right})"
-            op = _PY_TO_TS_OP.get(raw_op, raw_op)
+            op = self._operator(raw_op)
+            if not self._python_source:  # the source's own grouping, with only the parentheses it needs
+                return f"{self._grouped(expr.operands[0], op, False)} {op} {self._grouped(expr.operands[1], op, True)}"
             left = self._emit_operand(expr.operands[0], unary=op == "**")
             return f"{left} {op} {right}"
 
         if expr.kind == "call" and len(expr.operands) >= 1:
             callee = expr.callee or self._emit_expr(expr.operands[0])
             args = [self._emit_expr(a) for a in expr.operands[1:]]
+            if not self._python_source:  # a JavaScript call is already one
+                return f"{self._emit_operand(expr.operands[0])}({', '.join(args)})"
 
             if callee == "len" and len(args) == 1:
                 return f"{self._emit_operand(expr.operands[1], unary=True)}.length"
@@ -507,3 +595,19 @@ class TypeScriptGenerator:
             return f"{self._emit_expr(expr.operands[0])}({', '.join(args)})"
 
         return expr.raw or "undefined"
+
+
+def _assigned(stmts: tuple[IRStatement, ...]) -> set[str]:
+    """Names assigned anywhere in `stmts`."""
+    return {
+        node.target.raw for node in walk(stmts)
+        if isinstance(node, IRStatement) and node.kind == "assignment" and node.target is not None and node.target.kind == "identifier"
+    }
+
+
+def _read_members(stmts: tuple[IRStatement, ...]) -> set[str]:
+    """Names whose members or items are read in `stmts` (err.message, err[0])."""
+    return {
+        node.operands[0].raw for node in walk(stmts)
+        if isinstance(node, IRExpression) and node.kind in ("member", "index") and node.operands and node.operands[0].kind == "identifier"
+    }

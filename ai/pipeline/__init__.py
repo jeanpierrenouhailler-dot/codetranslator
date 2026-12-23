@@ -29,7 +29,8 @@ from .targets import Isolation, isolate
 from .verify import REQUIRED, check_in_project, check_static, level_of, new_checks, recommended_cases, weak_points
 
 KINDS = ("translate", "fix", "explain")
-AI_TARGETS = ("python", "typescript")
+# The contract, the safety checks and the prompts are written and tested for these directions only.
+AI_PAIRS = (("python", "typescript"), ("typescript", "python"))
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _OPEN = ("prepared", "proposed")
 
@@ -91,7 +92,7 @@ class AIService:
     # -- reading -------------------------------------------------------------------------
     @staticmethod
     def _applicable(project: dict[str, Any]) -> bool:
-        return project["target_language"] in AI_TARGETS
+        return (project.get("source_language"), project["target_language"]) in AI_PAIRS
 
     def overview(self, project_id: str, _payload: dict[str, Any]) -> dict[str, Any]:
         workspace, project = self.projects.open(project_id)
@@ -128,10 +129,10 @@ class AIService:
             raise ProjectError("Demande IA invalide.", code="AI_INVALID_REQUEST")
         remote, host = self.orchestrator.destination()
         workspace, project = self.projects.open(project_id)
-        if project["target_language"] not in AI_TARGETS:
-            # The contract, the safety checks and the prompts are written for Python and TypeScript only.
+        if not self._applicable(project):
             raise ProjectError(
-                f"L'assistance IA n'existe pas encore vers {project['target_language']} : seuls Python et TypeScript sont pris en charge.",
+                f"L'assistance IA n'existe pas encore pour {project.get('source_language')} → {project['target_language']} : "
+                "seuls Python → TypeScript et TypeScript → Python sont pris en charge.",
                 code="AI_NOT_APPLICABLE",
             )
         translation = workspace.read("translation")

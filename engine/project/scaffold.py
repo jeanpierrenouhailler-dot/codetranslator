@@ -65,10 +65,11 @@ def _typescript(
         return f"node {path}"
 
     started: list[tuple[str, str]] = []
+    runner = "python" if model.source_language == "python" else "node"
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in ready:
-            launches.append(_launch_record({"name": path, "origin": path, "command": f"python {path}"}, None, "Point d'entrée non traduit."))
+            launches.append(_launch_record({"name": path, "origin": path, "command": f"{runner} {path}"}, None, "Point d'entrée non traduit."))
             continue
         module = model.linked[path].module
         if module.entry_statements:
@@ -78,18 +79,22 @@ def _typescript(
         else:
             continue  # reached through a declared script, handled below
         started.append((path, command))
-        launches.append(_launch_record({"name": path, "origin": path, "command": f"python {path}"}, command))
+        launches.append(_launch_record({"name": path, "origin": path, "command": f"{runner} {path}"}, command))
     for script in model.launch_scripts:
         module_path, function = script["module"], script["function"]
         target = None
-        if module_path in ready and function:
+        if model.source_language == "javascript" and module_path in ready:
+            target = _node_command(model, script, ready)
+            if target:
+                started.append((script["name"], target))
+        elif module_path in ready and function:
             fn = next((f for f in model.linked[module_path].module.functions if f.name == function), None)
             if fn and fn.exported and all(p.default_value for p in fn.parameters):
                 target = launcher(script["name"], module_path, function)
                 started.append((script["name"], target))
         launches.append(_launch_record(script, target))
     for index, (label, command) in enumerate(started):
-        scripts["start" if index == 0 else f"start:{_slug(label.removesuffix('.py'))}"] = command
+        scripts["start" if index == 0 else f"start:{_slug(re.sub(r'[.](py|m?js)$', '', label))}"] = command
 
     tests = [p for p in model.modules if p in ready and is_test_file(p) and _test_functions(model, p)]
     if tests:
@@ -141,6 +146,18 @@ def _typescript(
         indent=2,
     ) + "\n"
     return files, launches
+
+
+def _node_command(model: ProjectModel, script: dict[str, Any], ready: set[str]) -> str | None:
+    """`node src/main.js` from a package.json becomes `node src/main.ts`; any other command stays manual."""
+    command = str(script["command"]).strip()
+    if not re.fullmatch(r"node\s+[\w./@-]+\.m?js", command):
+        return None
+    here = posixpath.dirname(script["origin"])
+    path = posixpath.normpath(posixpath.join(here, command.split()[-1]))
+    if path not in ready or path not in model.layout.paths:
+        return None
+    return f"node {posixpath.relpath(model.layout.paths[path], here or '.')}"
 
 
 def _java_class(path: str) -> str:

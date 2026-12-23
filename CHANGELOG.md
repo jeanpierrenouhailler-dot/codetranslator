@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.9.0 — Non publiée (Phase 5 : JavaScript → TypeScript)
+
+### Ajouté
+- JavaScript → TypeScript, pour un fichier ou un projet. TypeScript n'ajoute que des types, effacés à l'exécution : le générateur réécrit le programme JavaScript tel quel (`var` reste `var`, `==` reste `==`, `i++` reste `i++`, `throw "texte"` reste `throw "texte"`, appels et méthodes inchangés) et n'y ajoute que des annotations. Aucune règle de Python n'est importée.
+- Analyseur JavaScript : dialecte du parseur TypeScript (mêmes constructions), qui refuse les annotations de type (syntaxe TypeScript, invalide en JavaScript) et lit les commentaires JSDoc (`@param`, `@returns`, `@type` : `number`, `string`, `boolean`, `T[]`, `Array<T>`). Un type JSDoc hors de cette liste bloque la traduction (`JSDOC_TYPE_UNSUPPORTED`).
+- Inférence des types, déterministe : chaque paramètre prend le type de sa JSDoc, sinon de sa valeur par défaut, sinon de ses usages (`a * 2`, `a < 3`, `a.push(1)`, `Math.sqrt(a)`, index…), sinon des arguments des appels, y compris depuis les autres modules d'un projet. Types de retour (avec `| undefined` quand la fonction peut finir sans `return`, `| null`), tableaux commencés vides (`const out = []` puis `out.push("x")` → `string[]`), récursion et récursion mutuelle. Rien n'est deviné : des types contradictoires, un `+` dont on ne sait s'il additionne ou concatène, bloquent avec `TYPE_REQUIRED` et un exemple de JSDoc à ajouter ; un paramètre qui n'entre dans aucune opération typée devient `unknown`.
+- Refus explicites de ce que TypeScript strict rejette alors que JavaScript l'accepte : comparaison d'un nombre et d'un texte (`MIXED_TYPE_EQUALITY`), opération arithmétique sur un texte ou un booléen (`IMPLICIT_CONVERSION`), tableau aux éléments de types différents.
+- `catch (err: any)` quand le bloc lit `err.message` : JavaScript peut lever n'importe quelle valeur, que TypeScript strict type `unknown`.
+- Projets JavaScript : mêmes dossiers et noms (`src/lib/x.js` → `src/lib/x.ts`), imports `./x.js` → `./x.ts`, lanceurs `node src/main.js` → `node src/main.ts` (y compris ceux de `package.json`), `tsconfig.json` strict. Le code source est vérifié par `tsc --allowJs` (syntaxe seulement : JavaScript n'a pas de types), le code cible par `tsc --strict` ; les deux sont exécutés par Node dans la sandbox.
+- Suite de conformité : sens `javascript->typescript` (68 cas, catalogue `javascript_to_typescript.txt` : 41 traduits à l'identique, 27 bloqués avec le diagnostic attendu). 720 cas en tout, environ 42 s. Un paramètre `unknown` est appelé avec des valeurs de plusieurs types.
+- Interface : source « JavaScript (sous-ensemble) » dans Traduction (cible TypeScript seulement), exemple JavaScript → TypeScript ; cible « TypeScript (depuis Python ou JavaScript) » dans Projets ; ligne JavaScript → TypeScript sur l'accueil.
+
+### Corrigé
+- TypeScript et JavaScript : `return` suivi d'un saut de ligne ne rend rien (insertion automatique du point-virgule) ; l'analyseur lisait la ligne suivante comme valeur rendue.
+- Analyseur TypeScript : un texte égal à un opérateur (`"-"`, `"+"`, `"("`) était pris pour cet opérateur dans certaines positions ; seule la ponctuation est maintenant comparée aux opérateurs.
+- L'empreinte des résultats de conformité ne couvrait pas les connecteurs JavaScript, Java et C++ ni `engine/families.py` : un changement de ces fichiers ne signalait pas des résultats périmés.
+
+### Modifié
+- Le générateur TypeScript garde l'ordre du fichier source pour une source JavaScript (déclarations et instructions de module s'exécutent dans le même ordre) et ne met que les parenthèses nécessaires.
+- L'assistance IA ne s'applique qu'aux sens Python → TypeScript et TypeScript → Python, pour lesquels son contrat et ses contrôles ont été écrits : un projet JavaScript → TypeScript est refusé (`AI_NOT_APPLICABLE`).
+- Moteur `0.9.0-phase5`.
+
 ## 0.8.0 — Non publiée (Phase 5 : Python → C++)
 
 ### Ajouté

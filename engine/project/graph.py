@@ -74,7 +74,8 @@ class ModuleResolver:
             return Resolution("unresolved")
         base = "" if base == "." else base
         stem = re.sub(r"\.js$", "", base)
-        for candidate in (base, f"{base}.ts", f"{stem}.ts", f"{base}/index.ts" if base else "index.ts"):
+        ext = ".js" if self.language == "javascript" else ".ts"  # a JavaScript module imports './x.js', TypeScript './x.ts' or './x.js'
+        for candidate in (base, f"{base}{ext}", f"{stem}{ext}", f"{base}/index{ext}" if base else f"index{ext}"):
             if candidate in self.paths:
                 return Resolution("internal", candidate)
         return Resolution("unresolved")

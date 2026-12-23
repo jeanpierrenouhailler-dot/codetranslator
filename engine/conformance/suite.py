@@ -40,8 +40,9 @@ DIRECTIONS = {
     "python->java": ("python", "java", "python_to_typescript.txt+python_to_java.txt"),
     # C++: the Python catalogue, with the expectations and cases of python_to_cpp.txt on top.
     "python->cpp": ("python", "cpp", "python_to_typescript.txt+python_to_cpp.txt"),
+    "javascript->typescript": ("javascript", "typescript", "javascript_to_typescript.txt"),
 }
-_EXTENSION = {"python": ".py", "typescript": ".ts"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js"}
 CONSTRUCTS = {
     "variables": "Variables et constantes",
     "primitifs": "Types primitifs et opérateurs",
@@ -66,7 +67,8 @@ CONSTRUCTS = {
 }
 # Everything whose change can change a result. Line endings are normalized.
 _FINGERPRINTED = (
-    "languages/base.py", "languages/registry.py", "languages/python", "languages/typescript", "engine/ir", "engine/validation",
+    "languages/base.py", "languages/registry.py", "languages/python", "languages/typescript", "languages/javascript",
+    "languages/java", "languages/cpp", "engine/families.py", "engine/ir", "engine/validation",
     "engine/core", "engine/project", "engine/analysis", "engine/translation", "engine/conformance/catalog",
     "engine/conformance/harness", "engine/conformance/cases.py", "engine/conformance/compare.py",
     "engine/conformance/validator.py", "engine/conformance/suite.py",
@@ -126,7 +128,7 @@ def _parse_catalog(name: str, extension: str, allow_empty: bool = False) -> list
             files = {f"{case_id}{extension}": body.strip("\n") + "\n"}
         if not body.strip() and not allow_empty:
             raise ValueError(f"{case_id} : cas sans code.")
-        language = "python" if extension == ".py" else "typescript"
+        language = next(lang for lang, ext in _EXTENSION.items() if ext == extension)
         cases.append(Case(case_id, language, construct, expect, tuple(c for c in codes.split(",") if c), files, tuple((f, a) for f, a in calls)))
     if len({c.id for c in cases}) != len(cases):
         raise ValueError(f"{name} : identifiants de cas en double.")

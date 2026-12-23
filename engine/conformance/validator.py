@@ -167,12 +167,13 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
         messages = ("Erreurs de syntaxe signalées par g++", "Types vérifiés par g++ -fsyntax-only (C++20)")
     else:
         strict = side == "target"
-        javascript = language == "javascript"  # checked through its JSDoc types
+        # JavaScript produced from Python is checked through its JSDoc types; a JavaScript source only for its syntax.
+        javascript = language == "javascript" and side == "target"
         config = {
             "compilerOptions": {
                 "target": "ES2022", "lib": ["ES2022", "DOM"], "types": [], "strict": strict, "noEmit": True, "skipLibCheck": True,
                 "moduleDetection": "force", "module": "preserve", "moduleResolution": "bundler", "allowImportingTsExtensions": True,
-                **({"allowJs": True, "checkJs": True} if javascript else {}),
+                **({"allowJs": True, "checkJs": True} if javascript else {"allowJs": True} if language == "javascript" else {}),
             },
             "include": [f"/work/**/*{_EXTENSION[language]}"], "exclude": ["/work/node_modules"],
         }
@@ -186,6 +187,8 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
         complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
         checker = "tsc --checkJs" if javascript else "tsc"
         messages = ("Erreurs de syntaxe signalées par tsc", f"Types vérifiés par {checker}{' --strict' if strict else ' (mode non strict)'}")
+        if language == "javascript" and side == "source":
+            messages = ("Erreurs de syntaxe signalées par tsc (allowJs)", "JavaScript : pas de types à vérifier, syntaxe seulement (tsc --allowJs).")
 
     def section(errors: list[dict[str, str]], message: str) -> dict[str, Any]:
         status = "failed" if errors else "passed" if complete else "not_run"
@@ -340,6 +343,9 @@ def _entry_commands(model: ProjectModel, translation: dict[str, Any], path: str)
             launcher = next((part for part in command.split() if part.startswith("launch/") and part.endswith(".cpp")), None)
             return source, ("program", launcher) if launcher else None
         return source, (command.removeprefix("node "),) if command else None
+    if model.source_language == "javascript":  # node x.js, then node x.ts (Node removes the types)
+        command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
+        return (path,), (command.removeprefix("node "),) if command else None
     key = path.removesuffix(".ts")
     for script in translation["launch_scripts"]:
         parts = (script["target_command"] or "").split(" ", 2)

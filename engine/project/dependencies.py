@@ -28,6 +28,7 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
         "__future__": {"annotations": "(sans effet à l'exécution)"},
     },
     ("typescript", "python"): {},
+    ("javascript", "typescript"): {},  # the same packages exist, but their types are not checked here: refused for now
     ("python", "java"): {  # the helpers raise Python's exceptions where Math would return NaN
         "math": {"sqrt": "__pySqrt", "floor": "__pyFloor", "ceil": "__pyCeil"},
         "typing": {"List": "List<T>"},  # annotations only: nothing runs
@@ -132,7 +133,7 @@ def read_declared(language: str, configs: dict[str, str]) -> tuple[dict[str, str
                 groups = [project.get("dependencies", []), *project.get("optional-dependencies", {}).values()]
                 for line in (item for group in groups for item in group):
                     requirement(str(line))
-            elif language == "typescript" and name == "package.json":
+            elif language in ("typescript", "javascript") and name == "package.json":
                 data = json.loads(text)
                 for key in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies"):
                     declared.update({str(k): str(v) for k, v in (data.get(key) or {}).items()})

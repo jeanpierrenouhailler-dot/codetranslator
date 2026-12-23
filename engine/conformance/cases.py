@@ -18,6 +18,8 @@ _VALUES: dict[str, list[Any]] = {
     "number": [1, 0, -1, 7, 2, 0.5, -8],
     "string": ["abc", "", "Été", "a b", "0"],
     "bool": [True, False],
+    # A JavaScript parameter typed unknown accepts any value: several kinds are tried.
+    "unknown": [1, "abc", True, 0, "", -2.5, [1, 2]],
 }
 
 

@@ -326,7 +326,7 @@ def validate_snippet(payload: dict[str, Any]) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="ct-snippet-") as folder:
         root = Path(folder).resolve()
         (root / "input").mkdir()
-        name = "main.py" if source == "python" else "main.ts"
+        name = {"python": "main.py", "javascript": "main.js"}.get(str(source), "main.ts")
         (root / "input" / name).write_text(str(payload.get("content") or ""), encoding="utf-8")
         service = ProjectService(root / "workspaces", [root])
         project_id = str(uuid.uuid4())

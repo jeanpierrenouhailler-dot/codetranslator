@@ -1,8 +1,8 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.8.0-blue)
+![Version](https://img.shields.io/badge/version-0.9.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.5.1-lightgrey)
-![Conformité](https://img.shields.io/badge/conformit%C3%A9-652%2F652%20cas-brightgreen)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-720%2F720%20cas-brightgreen)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
 ![Plateforme](https://img.shields.io/badge/sandbox-Linux%20x86--64-FCC624?logo=linux&logoColor=black)
@@ -13,14 +13,14 @@ déterministe, sans IA obligatoire et sans service distant.
 
 > [!IMPORTANT]
 > **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
-> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **652 cas** exécutés en sandbox. Aucun langage n'est
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **720 cas** exécutés en sandbox. Aucun langage n'est
 > pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
 > jamais deviné.
 >
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.8.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
+📍 **Version 0.9.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ---
@@ -56,7 +56,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 
 ## 🔀 Sens de traduction
 
-Cinq sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Six sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -67,6 +67,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | 🐍 Python → 🟨 JavaScript | Modules ES2022, types en commentaires JSDoc | `tsc --checkJs --strict` | 130 | 41 / 19 / 70 |
 | 🐍 Python → ☕ Java | Java 21, une classe de méthodes statiques par module | `javac` | 135 | 63 / 5 / 67 |
 | 🐍 Python → ⚙️ C++ | C++20, un en-tête par module dans son espace de noms | `g++ -std=c++20` | 142 | 75 / 4 / 63 |
+| 🟨 JavaScript → 🟦 TypeScript | Le même code, avec des types déduits | `tsc --noEmit --strict` | 68 | 41 / 0 / 27 |
 
 - **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
   utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
@@ -74,7 +75,11 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   des exceptions. C'est pourquoi ces deux sens ont moins d'avertissements que TypeScript.
 - **C++** : l'ordre d'évaluation de Python est respecté là où il se verrait ; `finally` est reproduit ; une
   exception Python garde son nom et sa hiérarchie (`except ArithmeticError` intercepte `ZeroDivisionError`).
-- JavaScript, Java et C++ ne sont **pas encore des langages source**.
+- **JavaScript → TypeScript** : le code reste celui de JavaScript (`var`, `==`, `i++`, `throw "texte"` sont
+  conservés) ; seuls des types sont ajoutés, effacés à l'exécution. Ils viennent de la JSDoc, des valeurs par défaut,
+  des usages et des appels, y compris entre modules d'un projet. Un type qui ne peut pas être établi, ou une opération
+  que TypeScript strict refuse (`1 == "1"`, `"3" * 2`), bloque la traduction avec l'exemple de JSDoc à ajouter.
+- Java et C++ ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript.
 
 ## 🧩 Ce qui est traduit, ce qui est bloqué
 
@@ -101,7 +106,7 @@ Voir [la sandbox](docs/architecture/security.md) et [SECURITY.md](SECURITY.md).
 ## 🤖 Assistance IA facultative
 
 Désactivée par défaut. Un modèle **local** Ollama peut proposer du code pour les éléments bloqués d'un projet
-(vers Python ou TypeScript uniquement pour l'instant). Chaque proposition est contrôlée (noms, dépendances, syntaxe,
+(Python → TypeScript et TypeScript → Python uniquement pour l'instant). Chaque proposition est contrôlée (noms, dépendances, syntaxe,
 compilation, tests, comportement), puis vous l'acceptez ou la refusez. Aucun envoi distant sans confirmation
 explicite ; les secrets sont masqués. L'IA ne remplace jamais l'analyseur, l'IR, les générateurs, les validateurs ni
 les tests. Voir [l'assistance IA](docs/architecture/ai.md).
@@ -129,8 +134,8 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - 💾 Données : `~/.local/share/codetranslator`. `sudo apt remove codetranslator` ne les supprime pas.
 - 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
-- ⚠️ Le paquet 0.5.1 ne contient que Python ↔ TypeScript : les sens JavaScript, Java et C++ arriveront avec le
-  prochain paquet.
+- ⚠️ Le paquet 0.5.1 ne contient que Python ↔ TypeScript : les sens vers JavaScript, Java et C++, et
+  JavaScript → TypeScript, arriveront avec le prochain paquet.
 
 ## 🧑‍💻 Développement
 
@@ -190,7 +195,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 198 tests, aucun ignoré, conformité 652/652 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 211 tests, aucun ignoré, conformité 720/720 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -261,7 +266,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 5 · Tous les couples de langages que la machine permet, un à la fois | 🚧 en cours |
 
 **Phase 5** — ✅ Python → JavaScript (0.6.0) · ✅ Python → Java (0.7.0) · ✅ Python → C++ (0.8.0) ·
-⏭️ prochain proposé : **JavaScript → TypeScript** · puis C → Rust, C++ → Rust, Ruby → Python · après installation
+✅ JavaScript → TypeScript (0.9.0) · ⏭️ prochain proposé : **C → Rust** · puis C++ → Rust, Ruby → Python · après installation
 d'outils : Java → Kotlin, PHP → Python, R → Python, MATLAB → Python (Octave), C# → Java (.NET).
 
 Détails : [docs/roadmap.md](docs/roadmap.md) et [CONTEXT.md](CONTEXT.md).

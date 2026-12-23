@@ -8,14 +8,14 @@ Point d'étape au **2026-12-22**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.8.0** (non publiée), commit `9d1f8cd` sur `main`, poussé. |
+| **Version des sources** | **0.9.0** (non publiée), JavaScript → TypeScript dans l'arbre de travail, **pas encore commité**. Dernier commit poussé : `cc6d1dc` (0.8.0 et documentation). |
 | **Dernière préversion publiée** | **0.5.1**, le 2026-12-21 (`v0.5.1` sur GitHub), avec `codetranslator_0.5.1_amd64.deb` et `SHA256SUMS`. Elle ne contient que Python ↔ TypeScript. |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
-| **Moteur** | `0.8.0-phase5`, IR v0.3.0. Moteur Python, bibliothèque standard seule. |
-| **Sens disponibles** | 5, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++. |
-| **Conformité** | 652/652 cas conformes à l'attendu, 46 s, enregistrés le 2026-12-22 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 198 tests, aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, g++ 14.2, Bubblewrap 0.12.0). |
+| **Moteur** | `0.9.0-phase5`, IR v0.3.0. Moteur Python, bibliothèque standard seule. |
+| **Sens disponibles** | 6, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript. |
+| **Conformité** | 720/720 cas conformes à l'attendu, 42 s, enregistrés le 2026-12-23 (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 211 tests (2026-12-23), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, g++ 14.2, Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` 0.5.1 (service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -27,13 +27,14 @@ Point d'étape au **2026-12-22**, pour reprendre le travail sans rien perdre. À
 | Python → JavaScript | 130 | 41 | 19 | 70 | 395 | même catalogue que Python → TypeScript |
 | Python → Java | 135 | 63 | 5 | 67 | 447 | `python_to_typescript.txt` + `python_to_java.txt` |
 | Python → C++ | 142 | 75 | 4 | 63 | 571 | `python_to_typescript.txt` + `python_to_cpp.txt` |
+| JavaScript → TypeScript | 68 | 41 | 0 | 27 | 293 | `javascript_to_typescript.txt` |
 
 Un catalogue de couche (`python_to_java.txt`, `python_to_cpp.txt`) garde le **même code** que le catalogue Python et ne
 change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la cible.
 
 ### Connecteurs enregistrés
 
-`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.1.0 · `java` 0.1.0 · `cpp` 0.1.0 · `demo-exp` 0.1.0-exp.
+`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 · `cpp` 0.1.0 · `demo-exp` 0.1.0-exp.
 
 ---
 
@@ -114,10 +115,36 @@ un couple l'exige.
     un résultat, aussi en TypeScript et JavaScript).
   - Essayé dans l'application : exemple C++ (13 cas identiques), démo `03-commerce` vers C++ (9 modules, 61 cas
     identiques, tests 3/3, programme identique).
+- **JavaScript → TypeScript (0.9.0, non commité)** — premier nouveau langage **source** :
+  - Principe : TypeScript n'ajoute que des types, effacés à l'exécution. Le générateur TypeScript réécrit l'IR
+    JavaScript **telle quelle** (aucune fonction `__py*`, `==` gardé, `var` gardé via `scope="function"`, `i++` via
+    l'opérateur `"++"`, `throw valeur` et `throw new X(...)` tels quels, appels inchangés, ordre du fichier gardé,
+    parenthèses minimales selon la précédence JavaScript) et n'ajoute que des annotations. `tsc --strict` vérifie leur
+    cohérence ; Node exécute les deux côtés en sandbox.
+  - Analyseur (`languages/javascript/parser.py`) : dialecte `_JSParser` du parseur TypeScript (crochets `language`,
+    `_scope`, `_step`, `_declared_type`, `_documented` ajoutés à `_TSParser`) ; annotations de type refusées
+    (`PARSE_ERROR`) ; JSDoc `@param`/`@returns`/`@type` (`number`, `string`, `boolean`, `T[]`, `Array<T>`), autres
+    types refusés (`JSDOC_TYPE_UNSUPPORTED`) ; description et texte des balises gardés dans la JSDoc produite.
+  - Inférence (`languages/javascript/types.py`) : JSDoc → valeur par défaut → usages → appels (point fixe sur 6 passes,
+    types de la passe précédente lus en attendant) ; `infer_project` fait circuler signatures et types d'arguments
+    entre modules d'un projet (`parse_project_to_ir` du connecteur, appelé par `engine/project/model.py`) ; retours
+    avec `| undefined` / `| null`, tableaux commencés vides, récursion (appel récursif « en attente ») ; refus
+    `TYPE_REQUIRED` (avec exemple de JSDoc), `MIXED_TYPE_EQUALITY`, `IMPLICIT_CONVERSION` ; paramètre sans usage typé
+    → `unknown` (information `TYPE_INFERRED_UNKNOWN`).
+  - Projets : `.js`/`.mjs` → `.ts` aux mêmes chemins, résolution `./x.js`, `package.json` (`node x.js` → `node x.ts`),
+    `tsconfig.json` strict ; source vérifiée par `tsc --allowJs` (syntaxe seulement), cible par `tsc --strict`.
+  - Corrections transverses : `return` + saut de ligne ne rend rien (TypeScript aussi) ; un texte égal à un opérateur
+    (`"-"`) n'est plus pris pour l'opérateur ; l'empreinte de conformité couvre enfin `languages/javascript`, `java`,
+    `cpp` et `engine/families.py` ; l'assistance IA n'accepte que Python ↔ TypeScript (`AI_PAIRS`).
+  - Suite : catalogue `javascript_to_typescript.txt` (68 cas, dont 2 projets multi-modules), pool de valeurs
+    `unknown` dans `engine/conformance/cases.py` ; tests `tests/test_phase5_js_to_ts.py` (13).
+  - Essayé dans l'application : exemple JavaScript → TypeScript (compilation ok, 11 cas identiques, `label` non
+    exportée vérifiée via ses appelants) ; projet de deux modules sans JSDoc (types déduits des appels entre modules,
+    `tsc --strict` accepté, programme et 15 appels identiques).
 
 ---
 
-## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java et C++)
+## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++ et JavaScript → TypeScript)
 
 1. **Sandbox** : outil dans `BubblewrapRunner.tools` (`sandbox/bubblewrap.py`), version dans `tool_versions`,
    politiques `(langage, "check")` et `(langage, "run")` dans `sandbox/policy.py`.
@@ -172,10 +199,10 @@ un couple l'exige.
 
 ### 5.1 📦 Paquet et release (priorité)
 
-1. **Nouvelle release** : les versions 0.6.0, 0.7.0 et 0.8.0 ne sont pas publiées. Construire le paquet
-   (`npm run build:deb` → `release/codetranslator_0.8.0_amd64.deb`), l'installer
-   (`sudo apt install ./release/codetranslator_0.8.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
-   (`v0.8.0`) sur demande.
+1. **Nouvelle release** : les versions 0.6.0 à 0.9.0 ne sont pas publiées. Construire le paquet
+   (`npm run build:deb` → `release/codetranslator_0.9.0_amd64.deb`), l'installer
+   (`sudo apt install ./release/codetranslator_0.9.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
+   (`v0.9.0`) sur demande.
    - Vérifier que le paquet trouve `javac`/`java` et `g++` (sinon Java et C++ restent « non vérifiés ») et que la
      sandbox monte bien leurs chemins hors de l'arbre de développement. **Pas encore essayé.**
    - Le correctif du lanceur (le navigateur écrivait dans le terminal) n'est pas dans le `.deb` 0.5.1.
@@ -201,31 +228,33 @@ un couple l'exige.
 11. **Divers** : la traduction d'un projet refait l'analyse de l'import ; le message d'une division décimale par zéro
     diffère entre langages (avertissement) ; `bun.lock` est obsolète (`package-lock.json` fait référence) ; le
     workflow GitHub n'a jamais tourné.
-12. **Durée de la suite** : 46 s pour 652 cas (environ 31 s avant C++). Une unité C++ passe par `g++ -fsyntax-only`
+12. **Durée de la suite** : 42 s pour 720 cas (environ 31 s avant C++ ; les 68 cas JavaScript → TypeScript coûtent
+    environ 4 s). Une unité C++ passe par `g++ -fsyntax-only`
     puis deux passages qui compilent chacun le programme de comparaison ; un en-tête `pyrt` précompilé ou une
     compilation unique réutilisée par les deux passages pourrait réduire ce temps.
 
 ### 5.3 📚 Documentation à rattraper
 
 13. `docs/architecture/language-adapters.md` dit encore « en Phase 0, seul `demo-exp` est enregistré » : décrire les
-    cinq connecteurs, `pyrt`, les fonctions `__py*`, les catalogues de couche.
+    connecteurs, `pyrt`, les fonctions `__py*`, les catalogues de couche, le dialecte JavaScript et l'inférence.
 14. `docs/architecture/overview.md`, `projects.md` (lanceurs Java et C++), `security.md` (politiques `java-*`,
     `cpp-*`, montage de `g++`, `as`, `ld`) ne parlent pas de Java ni de C++.
 15. `docs/audit/phase-4.1-conformance.md` décrit la suite à 245 cas (état de l'audit, à garder) : ajouter une page
-    ou une section pour la suite actuelle (cinq sens, 652 cas, catalogues de couche).
+    ou une section pour la suite actuelle (six sens, 720 cas, catalogues de couche).
 
 ### 5.4 🔤 Langages (Phase 5)
 
-16. **Prochain proposé : JavaScript → TypeScript.** Premier nouveau langage **source** :
-    - analyseur JavaScript (partir du parseur TypeScript écrit à la main, annotations absentes, lecture des
-      commentaires JSDoc existants) ;
-    - inférence des types (littéraux, usages, JSDoc) ; refus clair quand le type ne peut pas être déduit ;
-    - générateur TypeScript existant, vérification `tsc --strict` ; harnais Node des deux côtés ;
-    - catalogue `javascript_to_typescript.txt`, tests `tests/test_phase5_typescript_from_js.py` ou équivalent ;
-    - projets : `.js` → `.ts`, `package.json` et `tsconfig.json` ; interface : JavaScript comme langage source.
+16. **Prochain proposé : C → Rust** (rustc/cargo 1.100.1, présents). Premier langage source **non dérivé** du
+    parseur TypeScript :
+    - analyseur C (sous-ensemble : fonctions, `int`/`long`/`double`/`char`, tableaux de taille fixe, `for`/`while`/
+      `if`, `printf` simple ; pointeurs et `malloc` d'abord refusés) ;
+    - IR : types entiers de taille fixe, tableaux de taille fixe ; règles : débordement signé (indéfini en C, panique
+      ou enroulement en Rust), division entière tronquée (identique), `printf` → `println!` ;
+    - générateur Rust, vérification `rustc --edition 2021` (politiques sandbox `rust-check`/`rust-run` à créer,
+      montage de `rustc` et de sa bibliothèque standard) ; harnais C (compilé par `gcc`) et Rust ;
+    - catalogue `c_to_rust.txt`, tests, projets (`Cargo.toml`), interface.
 17. **Ensuite, possibles sur cette machine** :
-    - **C → Rust** et **C++ → Rust** (rustc/cargo 1.100.1) : demandent un analyseur C (et C++), une IR étendue
-      (pointeurs, structures, tableaux, durée de vie) et un harnais Rust ; travail plus lourd que les précédents.
+    - **C++ → Rust** (après C → Rust) : demande l'analyseur C étendu (classes, références, `std::vector`).
     - **Ruby → Python** (ruby 3.3.14) : analyseur Ruby, harnais Ruby.
 18. **Demandent une installation (avec accord)** : Java → Kotlin (`kotlinc`), PHP → Python (`php`), R → Python
     (`Rscript`), MATLAB → Python (Octave), C# → Java (.NET). Windows 11 et macOS sont disponibles si un couple l'exige.
@@ -236,8 +265,8 @@ un couple l'exige.
     imbriquées, arguments nommés, `*args`, `Optional`/`Union`, constantes `math.pi`, bibliothèques externes, une
     variable affectée dans un bloc et lue après (règle commune), la variable de boucle lue après la boucle,
     `for … else`, `while … else`, `enumerate`, `range()` à pas variable.
-20. **Assistance IA vers JavaScript, Java et C++** : refusée aujourd'hui (`AI_TARGETS` = Python, TypeScript dans
-    `ai/pipeline/__init__.py`) ; l'étendre demande les contrôles de proposition pour ces cibles.
+20. **Assistance IA hors Python ↔ TypeScript** : refusée aujourd'hui (`AI_PAIRS` dans `ai/pipeline/__init__.py`), y
+    compris JavaScript → TypeScript ; l'étendre demande les contrôles de proposition (et les invites) pour ces sens.
 
 ### 5.5 ⚠️ Limites connues par sens
 
@@ -256,6 +285,13 @@ un couple l'exige.
     remonte = `std::terminate` ; `return`, `break`, `continue`, `raise` dans un `finally` refusés ; valeur par défaut
     de type liste refusée ; le harnais compile un programme par exécution, donc les appels de tous les modules d'un
     projet partagent une exécution (un module qui boucle arrête les suivants).
+
+24 bis. **JavaScript → TypeScript** : sous-ensemble du parseur TypeScript (pas de ternaire, `switch`, objets,
+    classes, fonctions fléchées, gabarits de texte, `async`, export par défaut) ; JSDoc limité à `number`, `string`,
+    `boolean` et tableaux (unions, `Object`, `@typedef` refusés) ; un paramètre utilisé seulement dans `a + b` sans
+    autre indice bloque (`TYPE_REQUIRED`) ; les types ne viennent que des appels **du projet** (une bibliothèque
+    exportée sans appel interne demande de la JSDoc) ; un paramètre `unknown` reste `unknown` (aucune opération typée
+    possible dessus) ; une fonction non exportée n'est vérifiée qu'à travers ses appelants.
 
 ### 5.6 🖥️ Fonctionnalités et plateformes
 

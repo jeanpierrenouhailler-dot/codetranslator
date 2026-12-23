@@ -36,7 +36,7 @@ class CompatibilityEntry:
 
 # Directions with a translator. Any other pair is unavailable, even when both adapters exist:
 # a generator is only trusted for the sources its conformance catalogue covers.
-TRANSLATION_PAIRS = frozenset({("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java"), ("python", "cpp")})
+TRANSLATION_PAIRS = frozenset({("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java"), ("python", "cpp"), ("javascript", "typescript")})
 
 
 class CompatibilityMatrix:
