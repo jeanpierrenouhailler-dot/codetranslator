@@ -44,6 +44,18 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
         "<stdint.h>": {"int32_t": "i32", "int64_t": "i64", "uint8_t": "u8"},
         "<stddef.h>": {"size_t": "usize"},
     },
+    ("cpp", "rust"): {  # what the C++ subset uses of each header; anything else is refused by the C++ front end
+        "<iostream>": {"std::cout": "print!", "std::cerr": "eprint!", "std::endl": "\\n"},
+        "<vector>": {"std::vector": "Vec<T>", "push_back": "Vec::push", "size": "Vec::len", "pop_back": "Vec::pop"},
+        "<algorithm>": {"std::sort": "slice::sort", "std::reverse": "slice::reverse", "std::min": "std::cmp::min", "std::max": "std::cmp::max"},
+        "<utility>": {"std::swap": "std::mem::swap"},
+        "<cmath>": {"sqrt": "f64::sqrt", "pow": "f64::powf", "fabs": "f64::abs", "floor": "f64::floor", "ceil": "f64::ceil"},
+        "<cstdio>": {"printf": "print!", "puts": "println!", "putchar": "print!"},
+        "<cstdlib>": {"abs": "i32::abs", "exit": "std::process::exit"},
+        "<climits>": {"INT_MAX": "i32::MAX", "INT_MIN": "i32::MIN"},
+        "<cstdint>": {"int32_t": "i32", "int64_t": "i64", "uint8_t": "u8"},
+        "<cstddef>": {"size_t": "usize"},
+    },
     ("python", "cpp"): {  # pyrt raises Python's exceptions where <cmath> would return NaN
         "math": {"sqrt": "pyrt::sqrt", "floor": "pyrt::floor", "ceil": "pyrt::ceil"},
         "typing": {"List": "pyrt::list<T>"},  # annotations only: nothing runs
@@ -73,10 +85,24 @@ C_STANDARD_HEADERS = frozenset({
 })
 
 
+# Headers of the C++17 standard library (with the C headers it keeps, <cmath> and <math.h> alike).
+CPP_STANDARD_HEADERS = C_STANDARD_HEADERS | frozenset({
+    "algorithm", "any", "array", "atomic", "bitset", "cassert", "cctype", "cerrno", "cfenv", "cfloat", "charconv", "chrono",
+    "cinttypes", "climits", "clocale", "cmath", "codecvt", "complex", "condition_variable", "csetjmp", "csignal", "cstdarg",
+    "cstddef", "cstdint", "cstdio", "cstdlib", "cstring", "ctime", "cuchar", "cwchar", "cwctype", "deque", "exception",
+    "execution", "filesystem", "forward_list", "fstream", "functional", "future", "initializer_list", "iomanip", "ios",
+    "iosfwd", "iostream", "istream", "iterator", "limits", "list", "locale", "map", "memory", "memory_resource", "mutex",
+    "new", "numeric", "optional", "ostream", "queue", "random", "ratio", "regex", "scoped_allocator", "set",
+    "shared_mutex", "sstream", "stack", "stdexcept", "streambuf", "string", "string_view", "system_error", "thread",
+    "tuple", "type_traits", "typeindex", "typeinfo", "unordered_map", "unordered_set", "utility", "valarray", "variant",
+    "vector", "bits/stdc++.h",
+})
+
+
 def package_name(language: str, specifier: str) -> str:
     if language == "python":
         return specifier.split(".")[0]
-    if language == "c":
+    if language in ("c", "cpp"):
         return specifier
     parts = specifier.split("/")
     return "/".join(parts[:2]) if specifier.startswith("@") else parts[0]
@@ -88,6 +114,8 @@ def is_stdlib(language: str, specifier: str) -> bool:
         return name in sys.stdlib_module_names
     if language == "c":
         return specifier.strip("<>") in C_STANDARD_HEADERS
+    if language == "cpp":
+        return specifier.strip("<>") in CPP_STANDARD_HEADERS
     return specifier.startswith("node:") or name in _NODE_BUILTINS
 
 

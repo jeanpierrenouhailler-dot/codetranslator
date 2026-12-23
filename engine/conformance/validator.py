@@ -32,7 +32,7 @@ _TOOLS = {
     "python": ("python",), "typescript": ("node", "tsc"), "javascript": ("node", "tsc"), "java": ("java",), "cpp": ("g++",),
     "c": ("gcc",), "rust": ("rustc",),
 }
-_GCC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:\s][^:]*\.[ch]):(?P<line>\d+):(?:\d+:)? (?:fatal )?error: (?P<message>.*)$")
+_GCC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:\s][^:]*\.(?:[ch]|cpp|cc|cxx|hpp|hh)):(?P<line>\d+):(?:\d+:)? (?:fatal )?error: (?P<message>.*)$")
 _JAVAC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:]+\.java):(?P<line>\d+): error: (?P<message>.*)$")
 # The JVM is started without the source launcher's own compilation of the files of /work: Harness.java compiles them itself.
 _JAVA_HARNESS = "/opt/ct/Harness.java"
@@ -138,18 +138,28 @@ def _crate(folder: Path) -> str:
         return crate_name({})
 
 
-def _c_files(folder: Path, without_main: bool = False) -> list[str]:
-    files = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*.c") if p.is_file())
-    if without_main:
-        from languages.c.frontend import outline_c
+_CPP_SOURCES = (".cpp", ".cc", ".cxx")
 
-        files = [f for f in files if not outline_c(f, (folder / f).read_text(encoding="utf-8", errors="replace")).has_main_guard]
+
+def _c_files(folder: Path, without_main: bool = False, language: str = "c") -> list[str]:
+    """The C (or C++) files of a folder that are compiled: headers aside; `without_main`: those that define no main()."""
+    extensions = _CPP_SOURCES if language == "cpp" else (".c",)
+    files = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.suffix in extensions and p.is_file())
+    if without_main:
+        if language == "cpp":
+            from languages.cpp.source.frontend import outline_cpp as outline
+        else:
+            from languages.c.frontend import outline_c as outline
+
+        files = [f for f in files if not outline(f, (folder / f).read_text(encoding="utf-8", errors="replace")).has_main_guard]
     return files
 
 
 # -- syntax and compilation ------------------------------------------------------------
 def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
-    extensions = {"cpp": (".hpp", ".cpp"), "c": (".c", ".h")}.get(language, (_EXTENSION[language],))
+    extensions: tuple[str, ...] = {"cpp": (".hpp", ".cpp"), "c": (".c", ".h")}.get(language, (_EXTENSION[language],))
+    if language == "cpp" and side == "source":  # C++ read towards Rust: its own files and headers
+        extensions = (*_CPP_SOURCES, ".h", ".hpp", ".hh")
     files = sorted(
         p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.suffix in extensions and p.is_file() and "node_modules" not in p.parts
     )
@@ -184,6 +194,20 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
                 (syntax if any(m in match["message"] for m in _SYNTAX) else build).append(item)
         complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
         messages = ("Erreurs de syntaxe signalées par javac", "Types vérifiés par javac (compilation complète)")
+    elif language == "cpp" and side == "source":
+        from languages.cpp.validator import SYNTAX
+
+        sources = [f for f in files if f.endswith(_CPP_SOURCES)]
+        result = session.run(
+            label, side, language, "check", folder, "g++", "-std=c++17",
+            ("-fsyntax-only", "-fdiagnostics-plain-output", "-fmax-errors=200", "-I", ".", *sources),
+        )
+        for line in (result.stdout + "\n" + result.stderr).splitlines():
+            if match := _GCC_LINE.match(line):
+                item = {"path": match["path"], "message": f"Ligne {match['line']} : {match['message']}"}
+                (syntax if any(m in match["message"] for m in SYNTAX) else build).append(item)
+        complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
+        messages = ("Erreurs de syntaxe signalées par g++", "Types vérifiés par g++ -fsyntax-only (C++17)")
     elif language == "cpp":
         from languages.cpp.validator import OPTIONS, parse
 
@@ -259,6 +283,15 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
 def _observe(session: _Session, side: str, language: str, folder: Path, mode: str, plan: dict[str, Any], label: str) -> tuple[list[dict[str, Any]], str]:
     tool, entry, lead, support = _harness_command(session, language, side == "source")
     support["plan.json"] = json.dumps(plan)
+    if language == "cpp" and side == "source":  # C++ read towards Rust: native.py, with the sanitizers
+        from .native_driver import cpp_driver
+
+        plan = {**plan, "cases": [dict(c) for c in plan.get("cases", [])]}
+        support = _native_support()
+        support.update(cpp_driver(plan, _c_files(folder, language="cpp")))
+        support["plan.json"] = json.dumps(plan)
+        result = session.run(label, side, language, "run", folder, "native", mode, (language,), support)
+        return _events(result), result.status
     if language == "cpp":
         from .cpp_driver import driver
 
@@ -322,7 +355,7 @@ def _compare_functions(
                 unverified.append({"path": path, "element": function.name, "reason": "Fonction non exportée : vérifiée seulement à travers ses appelants."})
     for number, case in enumerate(cases):
         case["id"] = str(number)
-    if model.source_language == "c":  # a compiled driver needs the types of each call
+    if model.source_language in ("c", "cpp") and model.target_language == "rust":  # a compiled driver needs the types of each call
         from .native_driver import describe
 
         signatures = {(p, f.name): f for p, items in functions.items() for f in items}
@@ -426,11 +459,12 @@ def _entry_commands(
             launcher = next((part for part in command.split() if part.startswith("launch/") and part.endswith(".cpp")), None)
             return source, ("program", launcher) if launcher else None
         return source, (command.removeprefix("node "),) if command else None
-    if model.source_language == "c":  # gcc with the sanitizers, then the Cargo program src/bin/x.rs, compiled by rustc
+    if model.source_language in ("c", "cpp"):  # gcc or g++ with the sanitizers, then the Cargo program src/bin/x.rs
+        language = model.source_language
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
-        others = [f for f in _c_files(source_folder, without_main=True) if f != path] if source_folder else []
+        others = [f for f in _c_files(source_folder, without_main=True, language=language) if f != path] if source_folder else []
         target = ("program", "rust", f"src/bin/{command.split()[-1]}.rs") if command else None
-        return ("program", "c", path, *others), target
+        return ("program", language, path, *others), target
     if model.source_language == "javascript":  # node x.js, then node x.ts (Node removes the types)
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         return (path,), (command.removeprefix("node "),) if command else None
@@ -458,16 +492,18 @@ def _compare_programs(
             continue
         runs: dict[str, list[dict[str, Any]]] = {"source": [], "target": []}
         for side, language, command in (("source", model.source_language, source), ("target", model.target_language, target)):
+            native = language in ("c", "rust") or language == "cpp" and side == "source"
             support = {"resolve.mjs": (_HARNESS / "resolve.mjs").read_text(encoding="utf-8")} if "--import" in command else {}
             if command[0] == _JAVA_HARNESS:
                 support = {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8"), "plan.json": "{}"}
-            if language == "cpp":
+            if language == "cpp" and not native:
                 support = _cpp_support()
-            if language in ("c", "rust"):
+            if native:
                 support = {**_native_support(), "plan.json": json.dumps({"crate": _crate(folders[side])})}
             for attempt in range(REPEAT):
                 result = session.run(
-                    f"Exécution de {path} ({_SIDE[side]}, passage {attempt + 1})", side, language, "run", folders[side], tool[language],
+                    f"Exécution de {path} ({_SIDE[side]}, passage {attempt + 1})", side, language, "run", folders[side],
+                    "native" if native else tool[language],
                     command[0], command[1:], support,
                 )
                 runs[side].append({

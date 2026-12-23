@@ -393,7 +393,7 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
 
 
 def _rust(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:
-    """A Cargo project: one library (src/lib.rs and a module per C file) and one program per main() in src/bin/."""
+    """A Cargo project: one library (src/lib.rs and a module per C or C++ file) and one program per main() in src/bin/."""
     from languages.rust.generator import bin_wrapper, lib_root
     from languages.rust.naming import _segment
 
@@ -406,11 +406,14 @@ def _rust(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> t
     used = {t.lower() for t in taken}
     for entry in model.graph.entry_points:
         path = entry["path"]
-        command = f"gcc -std=c17 {' '.join(p for p in model.modules)} -lm -o programme && ./programme"
+        if model.source_language == "cpp":
+            command = f"g++ -std=c++17 {' '.join(p for p in model.modules)} -o programme && ./programme"
+        else:
+            command = f"gcc -std=c17 {' '.join(p for p in model.modules)} -lm -o programme && ./programme"
         if path not in ready or path not in model.layout.paths:
             launches.append(_launch_record({"name": path, "origin": path, "command": command}, None, "Programme non traduit."))
             continue
-        stem = re.sub(r"\W", "_", posixpath.basename(path).removesuffix(".c")) or "programme"  # a program keeps the name of its file
+        stem = re.sub(r"\W", "_", posixpath.splitext(posixpath.basename(path))[0]) or "programme"  # a program keeps the name of its file
         program, n = stem, 2
         while f"src/bin/{program}.rs" in used | set(files) or program in {p for p, _ in programs}:
             program, n = f"{stem}_{n}", n + 1
@@ -425,13 +428,14 @@ def _rust(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> t
         cargo += ["[[bin]]", f'name = "{program}"', f'path = "src/bin/{program}.rs"', ""]
     cargo += [
         "# Un dépassement de capacité d'un entier signé arrête le programme, aussi en mode release :",
-        "# en C, ce serait un comportement indéfini.",
+        f"# en {'C++' if model.source_language == 'cpp' else 'C'}, ce serait un comportement indéfini.",
         "[profile.release]", "overflow-checks = true", "",
     ]
     files[model.layout.unique("Cargo.toml", taken | set(files))] = "\n".join(cargo)
     lines = [
         "# Projet Rust généré par CodeTranslator", "",
-        "Rust 2021 (rustc 1.73 ou plus récent). Chaque fichier C est un module de la bibliothèque (src/) ; "
+        f"Rust 2021 (rustc 1.73 ou plus récent). Chaque fichier {'C++' if model.source_language == 'cpp' else 'C'} "
+        "est un module de la bibliothèque (src/) ; "
         "chaque fichier qui définit main() est un programme de src/bin/.", "",
         "```bash", "cargo build --release", *(f"cargo run --release --bin {p}" for p, _ in programs), "```", "",
     ]

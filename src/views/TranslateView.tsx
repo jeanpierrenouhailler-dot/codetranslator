@@ -112,6 +112,46 @@ int main(void) {
 }
 `;
 
+const CPP_SAMPLE = `// Exemple : C++ -> Rust ; références, vecteurs et structures deviennent des emprunts, des Vec et des struct
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+struct Account {
+    int balance;
+    int operations = 0;
+
+    Account(int initial) : balance(initial) {}
+
+    bool withdraw(int amount) {
+        if (amount > balance) return false;
+        balance -= amount;
+        operations++;
+        return true;
+    }
+};
+
+void normalize(vector<int>& values, int floor = 0) {
+    for (auto& v : values) {
+        v = max(v, floor);
+    }
+    sort(values.begin(), values.end());
+}
+
+int main() {
+    vector<int> data = {3, -1, 4, 1, 5};
+    normalize(data);
+    Account account(10);
+    for (int v : data) {
+        account.withdraw(v);
+    }
+    cout << "solde = " << account.balance << ", opérations = " << account.operations << endl;
+    cout << "moyenne = " << account.balance / 3.0 << endl;
+    return 0;
+}
+`;
+
 export function TranslateView({ isDark }: { isDark: boolean }) {
   const [tab, setTab] = useState<'workspace' | 'ir'>('workspace');
   const [sourceLang, setSourceLang] = useState('python');
@@ -153,7 +193,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
   }, []);
 
   // Only Python and TypeScript translate into each other: other directions have no way back.
-  const canSwap = !['javascript', 'c'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust'].includes(targetLang);
+  const canSwap = !['javascript', 'c', 'cpp'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust'].includes(targetLang);
 
   const handleSwapDirection = () => {
     if (!canSwap) return;
@@ -177,9 +217,9 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     if (val === 'python' && ['python', 'rust'].includes(targetLang)) setTargetLang('typescript');
     if (val === 'typescript' && ['typescript', 'javascript', 'java', 'cpp', 'rust'].includes(targetLang)) setTargetLang('python');
     if (val === 'javascript') setTargetLang('typescript');
-    if (val === 'c') setTargetLang('rust');
+    if (val === 'c' || val === 'cpp') setTargetLang('rust');
     setFilePath(
-      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c' }[val] ??
+      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c', cpp: 'examples/account.cpp' }[val] ??
         'examples/sample.ctdemo',
     );
     setOutcome(null);
@@ -262,7 +302,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     }
   };
 
-  const monacoSourceLang = ['typescript', 'javascript', 'c'].includes(sourceLang) ? sourceLang : 'python';
+  const monacoSourceLang = ['typescript', 'javascript', 'c', 'cpp'].includes(sourceLang) ? sourceLang : 'python';
   const monacoTargetLang = ['typescript', 'javascript', 'java', 'cpp', 'rust'].includes(targetLang) ? targetLang : 'python';
 
   return (
@@ -273,7 +313,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript et C → Rust (sans IA), avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust et C++ → Rust (sans IA), avec validation cible réelle.
           </p>
         </div>
         <div
@@ -324,6 +364,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 <option value="typescript">TypeScript (sous-ensemble)</option>
                 <option value="javascript">JavaScript (sous-ensemble)</option>
                 <option value="c">C (sous-ensemble)</option>
+                <option value="cpp">C++ (sous-ensemble)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -349,12 +390,12 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 }}
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="typescript" disabled={sourceLang === 'c'}>TypeScript (sous-ensemble)</option>
+                <option value="typescript" disabled={['c', 'cpp'].includes(sourceLang)}>TypeScript (sous-ensemble)</option>
                 <option value="javascript" disabled={sourceLang !== 'python'}>JavaScript (depuis Python)</option>
                 <option value="java" disabled={sourceLang !== 'python'}>Java (depuis Python)</option>
                 <option value="cpp" disabled={sourceLang !== 'python'}>C++ (depuis Python)</option>
-                <option value="rust" disabled={sourceLang !== 'c'}>Rust (depuis C)</option>
-                <option value="python" disabled={['javascript', 'c'].includes(sourceLang)}>Python (sous-ensemble)</option>
+                <option value="rust" disabled={!['c', 'cpp'].includes(sourceLang)}>Rust (depuis C ou C++)</option>
+                <option value="python" disabled={['javascript', 'c', 'cpp'].includes(sourceLang)}>Python (sous-ensemble)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -489,6 +530,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
               className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
             >
               C → Rust
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('cpp');
+                setTargetLang('rust');
+                setFilePath('examples/account.cpp');
+                setSourceCode(CPP_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              C++ → Rust
             </button>
             <span aria-hidden="true">·</span>
             <button

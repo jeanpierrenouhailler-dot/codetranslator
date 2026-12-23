@@ -31,7 +31,7 @@ class ModuleResolver:
     def resolve(self, importer: str, specifier: str, level: int = 0) -> Resolution:
         if self.language == "python":
             return self._python(importer, specifier, level)
-        if self.language == "c":
+        if self.language in ("c", "cpp"):
             return self._c(importer, specifier)
         return self._typescript(importer, specifier)
 
@@ -42,17 +42,20 @@ class ModuleResolver:
         IR of a C file imports the .c files whose functions it calls (`util.c`).
         """
         if specifier.startswith("<"):
-            return Resolution("stdlib" if is_stdlib("c", specifier) else "external")
+            return Resolution("stdlib" if is_stdlib(self.language, specifier) else "external")
+        sources = (".c",) if self.language == "c" else (".cpp", ".cc", ".cxx")
+        headers = (".h",) if self.language == "c" else (".h", ".hpp", ".hh")
         for base in (posixpath.join(posixpath.dirname(importer), specifier), specifier):
             path = posixpath.normpath(base)
             if path.startswith(".."):
                 continue
             if path in self.paths:
                 return Resolution("internal", path)
-            if path.endswith(".h"):
-                paired = path.removesuffix(".h") + ".c"
-                if paired in self.paths and paired != importer:
-                    return Resolution("internal", paired)
+            if path.endswith(headers):
+                stem = posixpath.splitext(path)[0]
+                for paired in (stem + e for e in sources):
+                    if paired in self.paths and paired != importer:
+                        return Resolution("internal", paired)
                 if path in self.headers:
                     return Resolution("header", path)
         return Resolution("unresolved")
@@ -289,7 +292,7 @@ def build_graph(
         if declared_entries and path in declared_entries:
             entries.append({"path": path, "reason": declared_entries[path]})
         elif outline.has_main_guard:
-            reason = "Fonction main()" if resolver.language == "c" else 'Bloc if __name__ == "__main__"'
+            reason = "Fonction main()" if resolver.language in ("c", "cpp") else 'Bloc if __name__ == "__main__"'
             entries.append({"path": path, "reason": reason})
         elif path.endswith("__main__.py"):
             entries.append({"path": path, "reason": "Module __main__.py"})

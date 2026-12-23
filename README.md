@@ -1,8 +1,8 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.10.0-blue)
+![Version](https://img.shields.io/badge/version-0.11.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.5.1-lightgrey)
-![Conformité](https://img.shields.io/badge/conformit%C3%A9-787%2F787%20cas-brightgreen)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-886%2F886%20cas-brightgreen)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
 ![Plateforme](https://img.shields.io/badge/sandbox-Linux%20x86--64-FCC624?logo=linux&logoColor=black)
@@ -13,14 +13,14 @@ déterministe, sans IA obligatoire et sans service distant.
 
 > [!IMPORTANT]
 > **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
-> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **787 cas** exécutés en sandbox. Aucun langage n'est
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **886 cas** exécutés en sandbox. Aucun langage n'est
 > pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
 > jamais deviné.
 >
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.10.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
+📍 **Version 0.11.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ---
@@ -69,12 +69,13 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | 🐍 Python → ⚙️ C++ | C++20, un en-tête par module dans son espace de noms | `g++ -std=c++20` | 142 | 75 / 4 / 63 |
 | 🟨 JavaScript → 🟦 TypeScript | Le même code, avec des types déduits | `tsc --noEmit --strict` | 68 | 41 / 0 / 27 |
 | 🔧 C → 🦀 Rust | Rust 2021, une bibliothèque Cargo (un module par fichier C) et ses programmes | `rustc` | 67 | 42 / 1 / 24 |
+| ⚙️ C++ → 🦀 Rust | Rust 2021 : emprunts, `Vec`, `struct` + `impl`, un module par fichier C++ | `rustc` | 99 | 63 / 1 / 35 |
 
 - **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
   utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
   modulo, index négatifs, véracité, égalité, affichage des nombres, `int()`, `float()`, `round()` au pair, messages
   des exceptions. C'est pourquoi ces deux sens ont moins d'avertissements que TypeScript.
-- **C++** : l'ordre d'évaluation de Python est respecté là où il se verrait ; `finally` est reproduit ; une
+- **Python → C++** : l'ordre d'évaluation de Python est respecté là où il se verrait ; `finally` est reproduit ; une
   exception Python garde son nom et sa hiérarchie (`except ArithmeticError` intercepte `ZeroDivisionError`).
 - **JavaScript → TypeScript** : le code reste celui de JavaScript (`var`, `==`, `i++`, `throw "texte"` sont
   conservés) ; seuls des types sont ajoutés, effacés à l'exécution. Ils viennent de la JSDoc, des valeurs par défaut,
@@ -88,8 +89,17 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   par zéro, accès hors d'un tableau) arrête le programme Rust : la validation compare les deux arrêts, le C étant
   compilé avec les sanitizers de gcc. Pointeurs, `struct`, `enum`, `typedef`, chaînes hors de `printf`, macros à
   paramètres et `goto` sont bloqués.
-- Java, C++ et Rust ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C
-  seulement vers Rust.
+- **C++ → Rust** : même analyseur que le C, prolongé. Une référence devient un emprunt (`int&` → `&mut i32`,
+  `const T&` → `&T`), `std::vector<T>` un `Vec<T>`, une structure ou une classe sans héritage un `struct` et son
+  `impl` (constructeur → `fn new`, méthode `const` → `&self`), `std::cout <<` un `print!` au texte identique (nombres
+  décimaux au format du flux C++). La sémantique de valeur est gardée : une copie devient `.clone()`. Ce que Rust
+  refuserait est bloqué avant la génération : une variable passée à deux références dont l'une modifiable, un
+  élément lu pendant qu'un autre du même vecteur est modifié, un conteneur modifié pendant qu'on le parcourt. Le
+  C++ est compilé avec les sanitizers et les assertions de la bibliothèque standard : un indice hors limites ou un
+  `pop_back` sur un vecteur vide arrête les deux programmes. Modèles, héritage, surcharges, pointeurs,
+  `std::string`, `std::map`, lambdas et exceptions sont bloqués.
+- Java et Rust ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
+  le sont vers Rust (C++ l'est aussi comme cible depuis Python).
 
 ## 🧩 Ce qui est traduit, ce qui est bloqué
 
@@ -145,7 +155,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
 - ⚠️ Le paquet 0.5.1 ne contient que Python ↔ TypeScript : les sens vers JavaScript, Java et C++,
-  JavaScript → TypeScript et C → Rust arriveront avec le prochain paquet.
+  JavaScript → TypeScript, C → Rust et C++ → Rust arriveront avec le prochain paquet.
 
 ## 🧑‍💻 Développement
 
@@ -159,6 +169,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | OpenJDK | Sens Python → Java | 21.0.13 |
 | g++ | Sens Python → C++ | 14.2 |
 | gcc, rustc | Sens C → Rust (gcc avec `-fsanitize=address,undefined`) | 14.2, 1.100.1 (rustup) |
+| g++, rustc | Sens C++ → Rust (g++ avec les sanitizers et `-D_GLIBCXX_ASSERTIONS`) | 14.2, 1.100.1 |
 | ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
 
 Sans JDK, sans g++, sans gcc ou sans rustc, le sens concerné ne peut pas être vérifié : le résultat le dit, il n'est jamais présenté comme
@@ -206,7 +217,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 225 tests, aucun ignoré, conformité 787/787 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 238 tests, aucun ignoré, conformité 886/886 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -218,8 +229,8 @@ ou **ÉCHEC**. Dernier verdict : VALIDÉ, 225 tests, aucun ignoré, conformité 
 │   ├── analysis/        │   analyse, graphe de dépendances
 │   ├── project/         │   import, traduction, export de projets
 │   ├── validation/      │   règles d'équivalence sémantique
-│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java, C++)
-├── languages/           🔤 Connecteurs : python, typescript, javascript, java, cpp, c, rust, demo-exp
+│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java, C++, natif C/C++/Rust)
+├── languages/           🔤 Connecteurs : python, typescript, javascript, java, cpp (cible et source), c, rust, demo-exp
 ├── sandbox/             🛡️  Bubblewrap, seccomp, cgroups, politiques par langage
 ├── ai/                  🤖 Assistance IA facultative : fournisseurs, protection des données, contrôles
 ├── backend/             🐍 Référence FastAPI + SQLite
@@ -277,7 +288,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 5 · Tous les couples de langages que la machine permet, un à la fois | 🚧 en cours |
 
 **Phase 5** — ✅ Python → JavaScript (0.6.0) · ✅ Python → Java (0.7.0) · ✅ Python → C++ (0.8.0) ·
-✅ JavaScript → TypeScript (0.9.0) · ✅ C → Rust (0.10.0) · ⏭️ prochain proposé : **C++ → Rust** · puis Ruby → Python · après installation
+✅ JavaScript → TypeScript (0.9.0) · ✅ C → Rust (0.10.0) · ✅ C++ → Rust (0.11.0) · ⏭️ prochain proposé : **Ruby → Python** · après installation
 d'outils : Java → Kotlin, PHP → Python, R → Python, MATLAB → Python (Octave), C# → Java (.NET).
 
 Détails : [docs/roadmap.md](docs/roadmap.md) et [CONTEXT.md](CONTEXT.md).

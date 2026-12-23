@@ -1,21 +1,22 @@
-"""C++ LanguageAdapter: a translation target only, from Python."""
+"""C++ LanguageAdapter: a translation target from Python, and a translation source towards Rust."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
+
 from engine.analysis import AnalysisResult
-from engine.diagnostics.models import Diagnostic, DiagnosticSeverity
+from engine.analysis.outline import ModuleOutline
 from engine.ir.schema import IRModule
 from engine.validation import ValidationReport
 from languages.base import AdapterCapabilities, AdapterStatus, LanguageAdapter
 
 from .generator import CppGenerator
+from .source.frontend import outline_cpp, parse_cpp_project, parse_cpp_to_ir
 from .validator import validate_cpp_code
-
-_NOT_A_SOURCE = "C++ n'est pas encore un langage source : seule la traduction de Python vers C++ existe."
 
 
 class CppAdapter(LanguageAdapter):
-    """Generates one C++20 header per Python module, checked by g++."""
+    """Generates one C++20 header per Python module, checked by g++; reads a subset of C++17 into the IR, towards Rust."""
 
     @property
     def language_id(self) -> str:
@@ -35,20 +36,32 @@ class CppAdapter(LanguageAdapter):
 
     @property
     def file_extensions(self) -> tuple[str, ...]:
-        return (".cpp", ".hpp")
+        return (".cpp", ".hpp", ".cc", ".cxx", ".hh")
 
     @property
     def capabilities(self) -> AdapterCapabilities:
-        return AdapterCapabilities(validation=True, from_ir=True)
+        return AdapterCapabilities(detection=True, syntax_analysis=True, to_ir=True, validation=True, from_ir=True)
 
     @property
     def external_dependencies(self) -> tuple[str, ...]:
-        return ("g++ 11 ou plus récent, en C++20 (validation et exécution)",)
+        return (
+            "g++ 11 ou plus récent, en C++20 (validation et exécution du C++ produit depuis Python)",
+            "g++ avec -fsanitize=address,undefined, en C++17 (exécution des tests de conformité du C++ source)",
+        )
 
     @property
     def limitations(self) -> tuple[str, ...]:
         return (
-            "Langage cible seulement : la traduction depuis C++ n'existe pas encore.",
+            "Source, vers Rust : un sous-ensemble de C++17 de Linux x86-64 — fonctions, entiers, flottants, booléens, tableaux, "
+            "références (T&, const T&) en paramètre, auto, std::vector, structures avec champs, méthodes et un constructeur, "
+            "boucles for sur un conteneur, std::cout et std::cerr, std::sort, std::reverse, std::swap, std::min, std::max, <cmath>.",
+            "Refusés depuis C++ : pointeurs, new/delete, std::string, les autres conteneurs, templates, héritage, méthodes virtuelles, "
+            "surcharge de fonctions et d'opérateurs, exceptions, lambdas, espaces de noms autres que std, itérateurs hors de "
+            "v.begin(), v.end(), mise en forme des flux (setprecision...), références locales et retournées.",
+            "Rust refuse ce que ses règles d'emprunt interdisent : une variable passée deux fois dont une par référence modifiable, "
+            "un conteneur modifié pendant qu'une boucle for le parcourt ; ces programmes sont refusés.",
+            "std::sort de nombres décimaux devient un tri stable en Rust : l'ordre de -0.0 et 0.0, égaux, peut différer.",
+            "Cible depuis Python :",
             "Un module Python devient un en-tête (.hpp) dont le contenu est dans un espace de noms tiré du chemin du module.",
             "Les types viennent des annotations Python (int -> std::int64_t, float -> double, str -> std::string, bool -> bool, "
             "list[T] -> pyrt::list<T>, une référence partagée comme en Python) : un paramètre sans annotation est refusé.",
@@ -58,22 +71,28 @@ class CppAdapter(LanguageAdapter):
         )
 
     def detect(self, file_path: str, content: str) -> float:
-        return 0.95 if file_path.lower().endswith((".cpp", ".hpp", ".cc", ".cxx")) else 0.0
-
-    def _refuse(self, file_path: str) -> AnalysisResult:
-        return AnalysisResult(
-            status="unavailable", source_language=self.language_id, file_path=file_path, message=_NOT_A_SOURCE,
-            diagnostics=(Diagnostic("CAPABILITY_UNAVAILABLE", _NOT_A_SOURCE, DiagnosticSeverity.INFO, self.language_id),),
-        )
+        return 0.95 if file_path.lower().endswith((".cpp", ".hpp", ".cc", ".cxx", ".hh")) else 0.0
 
     def parse_syntax(self, file_path: str, content: str) -> AnalysisResult:
-        return self._refuse(file_path)
+        return parse_cpp_to_ir(file_path, content)
 
     def parse_to_ir(self, file_path: str, content: str) -> AnalysisResult:
-        return self._refuse(file_path)
+        return parse_cpp_to_ir(file_path, content)
+
+    def parse_project_to_ir(
+        self, sources: Mapping[str, str], resolve: Callable[[str, str], str | None], headers: Mapping[str, str] | None = None,
+    ) -> dict[str, AnalysisResult]:
+        """The .cpp files of one project, with their headers: a function or a structure may come from another file."""
+        return parse_cpp_project(sources, headers or {})
 
     def analyze_semantics(self, module: IRModule) -> AnalysisResult:
-        return self._refuse(module.path)
+        return AnalysisResult(
+            status="completed", source_language=self.language_id, file_path=module.path,
+            message="Types, références et copies établis pendant l'analyse ; rustc vérifie le Rust produit.", ir_module=module,
+        )
+
+    def outline(self, file_path: str, content: str) -> ModuleOutline:
+        return outline_cpp(file_path, content)
 
     def generate_from_ir(self, module: IRModule) -> str:
         code, _ = CppGenerator(program=True).generate(module)

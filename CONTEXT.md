@@ -8,14 +8,14 @@ Point d'étape au **2026-12-23**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.10.0** (non publiée), C → Rust dans l'arbre de travail, **pas encore commité**. Dernier commit poussé : `4249054` (0.9.0, JavaScript → TypeScript). |
+| **Version des sources** | **0.11.0** (non publiée), C++ → Rust dans l'arbre de travail, **pas encore commité**. Dernier commit poussé : `644b018` (0.10.0, C → Rust). |
 | **Dernière préversion publiée** | **0.5.1**, le 2026-12-21 (`v0.5.1` sur GitHub), avec `codetranslator_0.5.1_amd64.deb` et `SHA256SUMS`. Elle ne contient que Python ↔ TypeScript. |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
-| **Moteur** | `0.10.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées). Moteur Python, bibliothèque standard seule. |
-| **Sens disponibles** | 7, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust. |
-| **Conformité** | 787/787 cas conformes à l'attendu, 44,5 s, enregistrés le 2026-12-23 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 225 tests (2026-12-23), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, Bubblewrap 0.12.0). |
+| **Moteur** | `0.11.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
+| **Sens disponibles** | 8, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust. |
+| **Conformité** | 886/886 cas conformes à l'attendu, 59,9 s, enregistrés le 2026-12-23 (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 238 tests (2026-12-23), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` 0.5.1 (service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -29,13 +29,14 @@ Point d'étape au **2026-12-23**, pour reprendre le travail sans rien perdre. À
 | Python → C++ | 142 | 75 | 4 | 63 | 571 | `python_to_typescript.txt` + `python_to_cpp.txt` |
 | JavaScript → TypeScript | 68 | 41 | 0 | 27 | 293 | `javascript_to_typescript.txt` |
 | C → Rust | 67 | 42 | 1 | 24 | 351 | `c_to_rust.txt` (un projet par cas) |
+| C++ → Rust | 99 | 63 | 1 | 35 | 547 | `cpp_to_rust.txt` (un projet par cas) |
 
 Un catalogue de couche (`python_to_java.txt`, `python_to_cpp.txt`) garde le **même code** que le catalogue Python et ne
 change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la cible.
 
 ### Connecteurs enregistrés
 
-`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 · `cpp` 0.1.0 · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C) · `demo-exp` 0.1.0-exp.
+`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `demo-exp` 0.1.0-exp.
 
 ---
 
@@ -143,7 +144,7 @@ un couple l'exige.
     exportée vérifiée via ses appelants) ; projet de deux modules sans JSDoc (types déduits des appels entre modules,
     `tsc --strict` accepté, programme et 15 appels identiques).
 
-- **C → Rust (0.10.0, non commité)** — premier langage source qui ne dérive pas du parseur TypeScript :
+- **C → Rust (0.10.0, commit `644b018`)** — premier langage source qui ne dérive pas du parseur TypeScript :
   - Analyseur (`languages/c/`) : `lexer.py` (jetons, directives, commentaires), `parser.py` (déclarations,
     instructions, expressions avec la précédence du C), `types.py` (types de taille fixe, promotions, conversions
     arithmétiques usuelles), `lower.py` (abaissement vers l'IR, toutes les conversions rendues explicites ; point fixe
@@ -171,9 +172,42 @@ un couple l'exige.
     accepte le projet, programme et 43 appels identiques ou normalisés). `cargo run` sur le projet exporté : même
     sortie, aucun avertissement.
 
+- **C++ → Rust (0.11.0, non commité)** — deuxième langage source natif, construit sur l'analyseur C :
+  - Analyseur (`languages/cpp/source/`) : `parser.py` (`CppParser`, prolonge le parseur C : `using`, `struct`/`class`
+    avec champs, méthodes et constructeur, références, `for` sur un conteneur, `this`, `a.b`, `T{…}`, `static_cast`,
+    noms `std::x`), `lower.py` (`CppLowerer`, sous-classe de l'abaissement C), `frontend.py` (fichier, projet,
+    résumé) ; `languages/cpp/_shared.py`. Le C a reçu des points d'extension (`Lowerer.language`, `char_type`,
+    `known_headers`, `header_included`, `tokens_of`, `parser_of`, `check_used_types`, `declare_types`,
+    `lower_types` ; `tokenize(cpp=True)` ; `read_header(parse=…)` ; `CType.ref`/`tag`) : aucune copie du C.
+  - Conventions d'IR : référence `type:ref_mut`/`type:ref` (nom `ref`), vecteur `type:vec`, structure `type:struct` ;
+    lecture d'une référence = unaire `*`, prêt = unaire `&mut`/`&`, copie d'un vecteur ou d'une structure = unaire
+    `clone` ; vecteur littéral = tableau d'opérateur `vec`/`vec_fill`, structure littérale = opérateur `struct` ;
+    méthode = appel dont le membre porte l'opérateur `vec` (vecteur) ou `method` (structure), champ = membre
+    d'opérateur `field` (le lieur de projet recalcule le nom des appels : la nature ne doit pas dépendre de
+    `callee`) ; structure = `IRClass` dont les méthodes ont un premier paramètre `self` et un constructeur statique
+    `new` ; `cout` = `io.print`, `cerr` = `io.eprint`, conversion `g` = format du flux C++.
+  - Générateur Rust : `struct` + `impl` (`#[derive(Clone)]`, `Copy` sans vecteur), `&self`/`&mut self`, `fmt_g`,
+    `put_byte` (un caractère calculé à l'exécution est écrit en octet brut, C compris), `std::mem::swap`,
+    `std::cmp::min/max`, `sort_by(partial_cmp)` pour les décimaux, `expect("vecteur vide")` pour `back`/`pop_back`.
+  - Règles de Rust vérifiées avant la génération : `REFERENCE_ALIASING`, `BORROW_CONFLICT`,
+    `RANGE_FOR_MODIFIES_CONTAINER`, `NARROWING_CONVERSION`, `GLOBAL_VECTOR_UNSUPPORTED`, `UNDEFINED_SYMBOL` (nom de
+    `std` sans `using namespace std;`).
+  - Projets : en-têtes `.h`, `.hpp`, `.hh` (`HEADER_EXTENSIONS` de `engine/project/model.py`) ; une structure d'un
+    en-tête appartient au module `.cpp` du même nom (`_header_structures` l'ajoute à son résumé, `_check_struct_owners`
+    vérifie qu'elle a un propriétaire) ; lanceur `g++ -std=c++17`.
+  - Sandbox et validation : `native.py` compile la source avec `g++ -std=c++17 -D_GLIBCXX_ASSERTIONS
+    -fsanitize=address,undefined` (erreurs normalisées : indice hors limites, vecteur vide, taille de vecteur
+    impossible) ; `cpp_driver` écrit une unité par module (`#include "/work/<module>"`, `#undef main`) ; une
+    référence modifiable est comparée après l'appel (`{"t": "ref"}`) ; une structure en paramètre n'a pas de valeurs
+    de test ; politiques `cpp-run` à 60 s.
+  - Suite : catalogue `cpp_to_rust.txt` (99 cas, dont 1 projet à en-tête) ; tests `tests/test_phase5_cpp_to_rust.py` (13).
+  - Essayé dans l'application : exemple C++ → Rust (compilation ok) ; projet `geometry.hpp`/`geometry.cpp`/`main.cpp`
+    détecté « C++ vers Rust » (2 modules traduits, en-tête intégré, rustc accepte le projet, programme identique en
+    sandbox ; `perimeter` non appelée faute de valeurs de test pour un vecteur de structures).
+
 ---
 
-## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript et C → Rust)
+## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust et C++ → Rust)
 
 1. **Sandbox** : outil dans `BubblewrapRunner.tools` (`sandbox/bubblewrap.py`), version dans `tool_versions`,
    politiques `(langage, "check")` et `(langage, "run")` dans `sandbox/policy.py`.
@@ -228,10 +262,10 @@ un couple l'exige.
 
 ### 5.1 📦 Paquet et release (priorité)
 
-1. **Nouvelle release** : les versions 0.6.0 à 0.10.0 ne sont pas publiées. Construire le paquet
-   (`npm run build:deb` → `release/codetranslator_0.10.0_amd64.deb`), l'installer
-   (`sudo apt install ./release/codetranslator_0.10.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
-   (`v0.10.0`) sur demande.
+1. **Nouvelle release** : les versions 0.6.0 à 0.11.0 ne sont pas publiées. Construire le paquet
+   (`npm run build:deb` → `release/codetranslator_0.11.0_amd64.deb`), l'installer
+   (`sudo apt install ./release/codetranslator_0.11.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
+   (`v0.11.0`) sur demande.
    - Vérifier que le paquet trouve `javac`/`java`, `g++`, `gcc` et `rustc` (sinon le sens concerné reste « non
      vérifié ») et que la sandbox monte bien leurs chemins hors de l'arbre de développement ; `rustc` de rustup est
      dans le dossier personnel (`~/.rustup`), trouvé par `rustc --print sysroot`. **Pas encore essayé.**
@@ -258,8 +292,9 @@ un couple l'exige.
 11. **Divers** : la traduction d'un projet refait l'analyse de l'import ; le message d'une division décimale par zéro
     diffère entre langages (avertissement) ; `bun.lock` est obsolète (`package-lock.json` fait référence) ; le
     workflow GitHub n'a jamais tourné.
-12. **Durée de la suite** : 44,5 s pour 787 cas (environ 31 s avant C++ ; les 68 cas JavaScript → TypeScript coûtent
-    environ 4 s, les 67 cas C → Rust environ 8 s seuls, un projet par cas, en parallèle). Une unité C++ passe par `g++ -fsyntax-only`
+12. **Durée de la suite** : 59,9 s pour 886 cas (44,5 s avant C++ → Rust ; les 68 cas JavaScript → TypeScript coûtent
+    environ 4 s, les 67 cas C → Rust environ 8 s seuls, les 99 cas C++ → Rust environ 15 s seuls, un projet par cas,
+    en parallèle). Une unité C++ passe par `g++ -fsyntax-only`
     puis deux passages qui compilent chacun le programme de comparaison ; un en-tête `pyrt` précompilé ou une
     compilation unique réutilisée par les deux passages pourrait réduire ce temps.
 
@@ -270,19 +305,18 @@ un couple l'exige.
 14. `docs/architecture/overview.md`, `projects.md` (lanceurs Java et C++), `security.md` (politiques `java-*`,
     `cpp-*`, montage de `g++`, `as`, `ld`) ne parlent pas de Java ni de C++.
 15. `docs/audit/phase-4.1-conformance.md` décrit la suite à 245 cas (état de l'audit, à garder) : ajouter une page
-    ou une section pour la suite actuelle (sept sens, 787 cas, catalogues de couche).
+    ou une section pour la suite actuelle (huit sens, 886 cas, catalogues de couche).
 
 ### 5.4 🔤 Langages (Phase 5)
 
-16. **Prochain proposé : C++ → Rust** (g++ et rustc présents). Réutilise l'analyseur C (lexique, préprocesseur,
-    types, abaissement) et le générateur Rust :
-    - analyseur C++ étendu : références (`int&` → `&mut i32`), `std::vector<T>` → `Vec<T>`, `std::string` →
-      `String`, `cout <<` → `print!`, espaces de noms ; classes simples (champs et méthodes) → `struct` + `impl` ;
-    - règles : copie implicite d'un objet (Rust déplace), durée de vie des références, exceptions (refusées d'abord) ;
-    - harnais : même `native.py`, côté source `g++ -fsanitize=address,undefined` ;
-    - catalogue `cpp_to_rust.txt`, tests, interface.
+16. **Prochain proposé : Ruby → Python** (ruby 3.3.14 présent) : premier langage dynamique en source depuis
+    JavaScript. Analyseur Ruby écrit à la main (sous-ensemble : méthodes, `if`/`unless`, `while`, `each` et
+    `times` sur des blocs simples, tableaux, `puts`/`print`), harnais Ruby dans la sandbox, catalogue
+    `ruby_to_python.txt`. Points durs : tout est objet et expression, `nil` et la véracité (seuls `nil` et `false`
+    sont faux), entiers sans limite (comme Python), division entière arrondie vers −∞ (comme Python).
 17. **Ensuite, possibles sur cette machine** :
-    - **Ruby → Python** (ruby 3.3.14) : analyseur Ruby, harnais Ruby.
+    - Étendre C++ → Rust : `std::string` → `String`, `std::map` → `BTreeMap`, plusieurs constructeurs, `enum class`
+      → `enum`, valeurs de test pour les structures, références locales.
     - Étendre C → Rust : `struct` → `struct`, `enum` → constantes ou `enum`, pointeurs en paramètre de sortie →
       `&mut`, chaînes `const char *` → `&str`.
 18. **Demandent une installation (avec accord)** : Java → Kotlin (`kotlinc`), PHP → Python (`php`), R → Python
@@ -329,6 +363,13 @@ un couple l'exige.
     (le projet est alors « rejeté par la validation ») ; une globale modifiée est locale au thread (le sous-ensemble
     n'a pas de threads) ; pas de valeurs de test pour un tableau à deux dimensions en paramètre (fonction vérifiée
     seulement à travers ses appelants) ; les nombres hexadécimaux du source sont écrits en décimal.
+
+24 quater. **C++ → Rust** : sous-ensemble sans modèles, héritage, surcharges, pointeurs, `std::string`, conteneurs
+    autres que `std::vector`, itérateurs (sauf `sort`/`reverse` sur tout le vecteur), lambdas ni exceptions ; un seul
+    constructeur par structure ; `std::cout` sans manipulateurs ; un caractère avec une largeur (`%3c`) au-delà de 127
+    s'écrit encore en UTF-8 ; une structure ou un vecteur de structures en paramètre n'a pas de valeurs de test
+    (fonction vérifiée à travers ses appelants) ; une structure d'un en-tête sans fichier `.cpp` du même nom est
+    refusée ; un fichier C++ nommé `main.cpp` devient `src/main_c.rs` (règle des noms réservés de Rust).
 
 ### 5.6 🖥️ Fonctionnalités et plateformes
 

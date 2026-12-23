@@ -1,7 +1,7 @@
-"""Structured IR (from C) -> Rust 2021.
+"""Structured IR (from C or C++) -> Rust 2021.
 
-The C front end has already made every implicit rule of C explicit (conversions, promotions,
-truth values): this generator prints that IR with the Rust forms that keep its meaning.
+The C and C++ front ends have already made every implicit rule explicit (conversions, promotions,
+truth values, copies): this generator prints that IR with the Rust forms that keep its meaning.
 
 - Signed integers: the operators of Rust check overflow (a panic, also in release builds of the
   generated Cargo project); in C an overflow is undefined behaviour. Unsigned integers wrap in C:
@@ -12,6 +12,9 @@ truth values): this generator prints that IR with the Rust forms that keep its m
   is a `static`; a constant is a `const`.
 - `printf` becomes `print!`: the formats the front end accepts have the same text in Rust.
 - `main` returns its code through `std::process::exit`, after the standard output is flushed.
+- C++: a reference parameter is `&mut T` or `&T`, std::vector<T> is `Vec<T>`, a structure is a
+  `struct` with an `impl` (its constructor is `new`, its methods take `&self` or `&mut self`), and
+  `std::cout << x` of a floating-point value prints through `fmt_g`, the %g format of the stream.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ import posixpath
 import re
 
 from engine.diagnostics.models import Diagnostic, DiagnosticSeverity, SourceLocation
-from engine.ir.schema import IRExpression, IRFunction, IRLoop, IRModule, IRStatement, IRType
+from engine.ir.schema import IRClass, IRExpression, IRFunction, IRLoop, IRMethod, IRModule, IRStatement, IRType
 
 INDENT = "    "
 KEYWORDS = frozenset({
@@ -60,6 +63,39 @@ EXIT_HELPER = (
     "    std::process::exit(code)\n"
     "}"
 )
+PUT_BYTE_HELPER = (
+    "/// Écrit un octet tel quel sur la sortie standard, comme putchar en C ou std::cout << c en C++.\n"
+    "fn put_byte(byte: u8) {\n"
+    "    use std::io::Write;\n"
+    "    let _ = std::io::stdout().write_all(&[byte]);\n"
+    "}"
+)
+FMT_G_HELPER = (
+    "/// Écrit un nombre décimal comme le flux de sortie du C++ (format %g : 6 chiffres significatifs).\n"
+    "fn fmt_g(x: f64) -> String {\n"
+    "    if x.is_nan() {\n"
+    "        return if x.is_sign_negative() { \"-nan\" } else { \"nan\" }.to_string();\n"
+    "    }\n"
+    "    if x.is_infinite() {\n"
+    "        return if x < 0.0 { \"-inf\" } else { \"inf\" }.to_string();\n"
+    "    }\n"
+    "    if x == 0.0 {\n"
+    "        return if x.is_sign_negative() { \"-0\" } else { \"0\" }.to_string();\n"
+    "    }\n"
+    "    fn trim(text: &str) -> &str {\n"
+    "        if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.') } else { text }\n"
+    "    }\n"
+    "    let scientific = format!(\"{:.5e}\", x);\n"
+    "    let (mantissa, exponent) = scientific.split_once('e').expect(\"exposant\");\n"
+    "    let exponent: i32 = exponent.parse().expect(\"exposant\");\n"
+    "    if exponent < -4 || exponent >= 6 {\n"
+    "        let sign = if exponent < 0 { '-' } else { '+' };\n"
+    "        format!(\"{}e{}{:02}\", trim(mantissa), sign, exponent.abs())\n"
+    "    } else {\n"
+    "        trim(&format!(\"{:.*}\", (5 - exponent) as usize, x)).to_string()\n"
+    "    }\n"
+    "}"
+)
 
 
 def rust_name(name: str) -> str:
@@ -84,8 +120,12 @@ class RustGenerator:
         self.loops: list[_Loop] = []
         self.labels = 0
         self.needs_exit = False
-        self.function: IRFunction | None = None
+        self.function: IRFunction | IRMethod | None = None
         self.mutable: set[str] = set()
+        self.needs_fmt_g = False
+        self.needs_put_byte = False
+        self.in_method = False  # `this` is `self` (a method), or a local variable (a constructor)
+        self.in_ctor = False
 
     # -- diagnostics ---------------------------------------------------------------------
     def refuse(self, code: str, message: str, location: SourceLocation | None = None) -> None:
@@ -94,18 +134,24 @@ class RustGenerator:
     # -- module ----------------------------------------------------------------------------
     def generate(self, module: IRModule) -> tuple[str, list[Diagnostic]]:
         self.diagnostics = []
-        if module.provenance.source_language != "c":
-            self.refuse("TARGET_UNSUPPORTED", "Rust n'est une cible que depuis le C.")
+        if module.provenance.source_language not in ("c", "cpp"):
+            self.refuse("TARGET_UNSUPPORTED", "Rust n'est une cible que depuis le C et le C++.")
             return "", self.diagnostics
+        self.needs_fmt_g = self.needs_put_byte = False
         self.cells = {v.name for v in module.variables if v.mutable}
         lines: list[str] = []
-        names = [f.name for f in module.functions] + [c.name for c in module.constants] + [v.name for v in module.variables]
+        names = [f.name for f in module.functions] + [c.name for c in module.constants] + [v.name for v in module.variables] \
+            + [c.name for c in module.classes]
         for name in names:
             self.check_name(name, None)
-        if any(not _snake(f.name) for f in module.functions) or any(_local_names_not_snake(f) for f in module.functions):
+        bodies: list[IRFunction | IRMethod] = [*module.functions, *(m for c in module.classes for m in c.methods)]
+        fields = [f.name for c in module.classes for f in c.fields]
+        if any(not _snake(f.name) for f in bodies) or any(_local_names_not_snake(f) for f in bodies) or any(not _snake(n) for n in fields):
             lines.append("#![allow(non_snake_case)]")
         if any(not _upper(n) for n in [c.name for c in module.constants] + [v.name for v in module.variables]):
             lines.append("#![allow(non_upper_case_globals)]")
+        if any(not re.fullmatch(r"[A-Z][A-Za-z0-9]*", c.name) for c in module.classes):
+            lines.append("#![allow(non_camel_case_types)]")
         if lines:
             lines.append("")
         for comment in module.comments:
@@ -145,11 +191,20 @@ class RustGenerator:
             blocks.append("thread_local! {\n" + "\n".join(inner) + "\n}")
         if blocks:
             lines += ["\n".join(blocks), ""]
-        functions = [self.function_code(f) for f in module.functions]
+        functions = [self.struct_code(c) for c in module.classes]
+        functions += [self.function_code(f) for f in module.functions]
         if self.needs_exit:
             if any(f.name == "exit" for f in module.functions):
                 self.refuse("RESERVED_NAME", "Une fonction nommée exit empêche la traduction de la sortie du programme.")
             functions.append(EXIT_HELPER)
+        if self.needs_fmt_g:
+            if any(f.name == "fmt_g" for f in module.functions):
+                self.refuse("RESERVED_NAME", "Une fonction nommée fmt_g empêche la traduction de l'affichage des nombres décimaux.")
+            functions.append(FMT_G_HELPER)
+        if self.needs_put_byte:
+            if any(f.name == "put_byte" for f in module.functions):
+                self.refuse("RESERVED_NAME", "Une fonction nommée put_byte empêche la traduction de l'affichage des caractères.")
+            functions.append(PUT_BYTE_HELPER)
         lines.append("\n\n".join(functions))
         return "\n".join(lines).rstrip() + "\n", self.diagnostics
 
@@ -168,27 +223,61 @@ class RustGenerator:
             return f"&mut [{element}]" if ref.id == "type:slice_mut" else f"&[{element}]"
         if ref.name == "void":
             return "()"
+        if ref.name == "ref" and ref.type_args:
+            return f"{'&mut ' if ref.id == 'type:ref_mut' else '&'}{self.type(ref.type_args[0])}"
+        if ref.name == "vec" and ref.type_args:
+            return f"Vec<{self.type(ref.type_args[0])}>"
         return ref.name
 
     def size(self, ref: IRType) -> str:
         return ref.name if ref.name.isdigit() else f"{rust_name(ref.name)} as usize"
 
     # -- functions -----------------------------------------------------------------------------
-    def function_code(self, function: IRFunction) -> str:
+    def struct_code(self, cls: IRClass) -> str:
+        """A C++ structure: `struct` with its public fields, then `impl` with its constructor and methods."""
+        self.check_name(cls.name, cls.location)
+        derives = ", ".join(t.name for t in cls.base_types)
+        doc = [f"/// {line.strip().lstrip('*').strip()}" for line in (cls.docstring or "").splitlines() if line.strip().lstrip("*").strip()]
+        lines = [*doc, f"#[derive({derives})]" if derives else "", f"pub struct {cls.name} {{"]
+        for item in cls.fields:
+            self.check_name(item.name, item.location)
+            lines.append(f"{INDENT}pub {rust_name(item.name)}: {self.type(item.type_ref)},")
+        lines.append("}")
+        code = "\n".join(line for line in lines if line)
+        if not cls.methods:
+            return code
+        methods = []
+        for method in cls.methods:
+            methods.append("\n".join(INDENT + line if line else "" for line in self.function_code(method).split("\n")))
+        return code + f"\n\nimpl {cls.name} {{\n" + "\n\n".join(methods) + "\n}"
+
+    def function_code(self, function: IRFunction | IRMethod) -> str:
         self.function = function
         self.loops, self.labels = [], 0
+        self.in_method = isinstance(function, IRMethod) and bool(function.parameters) and function.parameters[0].name == "self"
+        self.in_ctor = isinstance(function, IRMethod) and function.is_static
         self.mutable = _assigned(function.body) - _assigned_once(function.body)
         params = []
         for param in function.parameters:
+            if self.in_method and param is function.parameters[0]:
+                params.append("&mut self" if param.type_ref is not None and param.type_ref.id == "type:ref_mut" else "&self")
+                continue
             self.check_name(param.name, param.location)
-            prefix = "mut " if param.name in self.mutable and param.type_ref is not None and param.type_ref.name != "array" else ""
+            plain = param.type_ref is not None and param.type_ref.name not in ("array", "ref")
+            prefix = "mut " if param.name in self.mutable and plain else ""
             params.append(f"{prefix}{rust_name(param.name)}: {self.type(param.type_ref)}")
-        is_main = function.name == "main"
+        is_main = function.name == "main" and isinstance(function, IRFunction)
         returns = "" if is_main or function.return_type is None or function.return_type.name == "void" else f" -> {self.type(function.return_type)}"
-        visibility = "pub " if function.exported or is_main else ""
-        doc = [f"/// {line.strip().lstrip('*').strip()}" for line in (function.docstring or "").splitlines() if line.strip().lstrip("*").strip()]
+        if isinstance(function, IRMethod):
+            visibility, docstring = "pub ", None
+        else:
+            visibility, docstring = ("pub " if function.exported or is_main else ""), function.docstring
+        doc = [f"/// {line.strip().lstrip('*').strip()}" for line in (docstring or "").splitlines() if line.strip().lstrip("*").strip()]
         body = self.block(function.body, 1, tail=True)
+        if self.in_ctor and _falls_through(function.body):
+            body.append(f"{INDENT}this")
         self.function = None
+        self.in_method = self.in_ctor = False
         return "\n".join([*doc, f"{visibility}fn {rust_name(function.name)}({', '.join(params)}){returns} {{", *body, "}"])
 
     # -- statements ------------------------------------------------------------------------------
@@ -231,7 +320,9 @@ class RustGenerator:
         assert stmt.return_stmt is not None
         value = stmt.return_stmt.value
         assert self.function is not None
-        if self.function.name == "main":
+        if self.in_ctor:
+            return [f"{pad}return this;"]
+        if self.function.name == "main" and isinstance(self.function, IRFunction):
             if value is not None and value.kind == "literal" and value.raw == "0":
                 return [] if tail else [f"{pad}return;"]
             self.needs_exit = True
@@ -318,7 +409,23 @@ class RustGenerator:
             if test:
                 lines += test.split("\n")
             return [*lines, f"{pad}}}"]
+        if loop.loop_kind == "foreach":
+            return self.foreach(loop, depth)
         return self.for_loop(loop, depth)
+
+    def foreach(self, loop: IRLoop, depth: int) -> list[str]:
+        """C++ range-based for: over copies, clones, shared or modifiable references of the elements."""
+        pad = INDENT * depth
+        assert loop.iterable is not None and loop.binding_name is not None
+        mode = loop.iterable.operator or "iter_copied"
+        container = self.receiver(_strip_deref(loop.iterable.operands[0]))
+        method = {"iter_copied": "iter().copied()", "iter_cloned": "iter().cloned()", "iter": "iter()", "iter_mut": "iter_mut()"}[mode]
+        self.loops.append(_Loop(None, None, None))
+        body = self.block(loop.body, depth + 1)
+        self.loops.pop()
+        name = loop.binding_name
+        prefix = "mut " if name in self.mutable and mode in ("iter_copied", "iter_cloned") else ""
+        return [f"{pad}for {prefix}{rust_name(name)} in {container}.{method} {{", *body, f"{pad}}}"]
 
     def for_loop(self, loop: IRLoop, depth: int) -> list[str]:
         pad = INDENT * depth
@@ -400,6 +507,8 @@ class RustGenerator:
             return self.literal(expr, anchored)
         if kind == "identifier":
             name = expr.raw
+            if name == "this" and self.in_method:
+                return "self", _ATOM
             if name in self.cells and not self.is_local(name):
                 return f"{rust_name(name)}.get()", _ATOM
             return rust_name(name), _ATOM
@@ -410,6 +519,8 @@ class RustGenerator:
                 return text, _AS if " as " in text else _ATOM
             if base == "math" and expr.raw in ("M_PI", "M_E"):
                 return f"std::f64::consts::{'PI' if expr.raw == 'M_PI' else 'E'}", _ATOM
+            if expr.operator == "field" and expr.operands:  # C++: a field of a structure
+                return f"{self.receiver(_strip_deref(expr.operands[0]))}.{rust_name(expr.raw)}", _ATOM
             self.refuse("UNSUPPORTED_CONSTRUCT", f"Membre '{base}.{expr.raw}' non traduit en Rust.", expr.location)
             return expr.raw, _ATOM
         if kind == "binary":
@@ -422,10 +533,21 @@ class RustGenerator:
                     f"else {{ {self.expr(other, anchored=anchored)} }}"), 0
         if kind == "index":
             array, position = expr.operands
-            return f"{self.expr(array, _ATOM)}[{self.index(position)}]", _ATOM
+            return f"{self.receiver(_strip_deref(array))}[{self.index(position)}]", _ATOM
         if kind == "call":
             return self.call(expr), _ATOM
         if kind == "array":
+            if expr.operator == "vec":
+                if not expr.operands:
+                    return "Vec::new()", _ATOM
+                return "vec![" + ", ".join(self.expr(o, anchored=True) for o in expr.operands) + "]", _ATOM
+            if expr.operator == "vec_fill":
+                fill, count = expr.operands
+                return f"vec![{self.expr(fill, anchored=True)}; {self.expr(count, anchored=True)}]", _ATOM
+            if expr.operator == "struct":
+                names = (expr.callee or "").split(",") if expr.callee else []
+                fields = ", ".join(f"{rust_name(n)}: {self.expr(v, anchored=True)}" for n, v in zip(names, expr.operands, strict=True))
+                return f"{expr.raw} {{ {fields} }}" if fields else f"{expr.raw} {{}}", _ATOM
             if expr.operator == "fill":
                 assert expr.value_type is not None
                 return f"[{self.expr(expr.operands[0], anchored=anchored)}; {self.size(expr.value_type.type_args[1])}]", _ATOM
@@ -485,6 +607,8 @@ class RustGenerator:
     def receiver(self, expr: IRExpression) -> str:
         """An expression followed by `.method()`: a literal keeps its type, anything else is grouped."""
         code, level = self.code(expr, anchored=False)
+        if expr.kind == "literal" and expr.literal_type == "int" and "_" not in code:
+            code = f"{code}_{_type_name(expr)}"  # `(-4_i32).abs()`: a method needs the type of the literal
         if level < _ATOM or code.startswith("-"):
             return f"({code})"
         return code
@@ -502,7 +626,13 @@ class RustGenerator:
         if op in ("&", "&mut"):
             if operand.value_type is not None and operand.value_type.id.startswith("type:slice"):
                 return self.expr(operand, _ATOM), _ATOM
+            if operand.kind == "unary" and operand.operator == "*":
+                return self.expr(operand.operands[0], _ATOM), _ATOM  # a reference passed on
             return f"{'&mut ' if op == '&mut' else '&'}{self.expr(operand, _UNARY)}", _UNARY
+        if op == "*":
+            return f"*{self.expr(operand, _UNARY)}", _UNARY
+        if op == "clone":
+            return f"{self.receiver(_strip_deref(operand))}.clone()", _ATOM
         if op == "-" and kind in _UNSIGNED:
             return f"{self.receiver(operand)}.wrapping_neg()", _ATOM
         symbol = {"-": "-", "~": "!", "!": "!"}[op]
@@ -516,8 +646,14 @@ class RustGenerator:
     def call(self, expr: IRExpression) -> str:
         callee = expr.callee or ""
         args = list(expr.operands[1:])
-        if callee == "io.print":
-            return self.print(args)
+        if callee in ("io.print", "io.eprint"):
+            return self.print(args, "e" if callee == "io.eprint" else "")
+        if expr.operands and expr.operands[0].kind == "member" and expr.operands[0].operator in ("vec", "method"):
+            return self.method_call(expr)  # C++: a method of std::vector or of a structure
+        if callee == "std.swap":
+            return f"std::mem::swap({self.expr(args[0], anchored=True)}, {self.expr(args[1], anchored=True)})"
+        if callee in ("std.min", "std.max"):
+            return f"std::cmp::{callee[4:]}({self.expr(args[0], anchored=True)}, {self.expr(args[1], anchored=True)})"
         if callee == "process.exit":
             self.needs_exit = True
             return f"exit({self.expr(args[0], anchored=True)})"
@@ -536,8 +672,38 @@ class RustGenerator:
             return f"{self.expr(base, _ATOM)}.len()"
         return f"{rust_name(callee)}({', '.join(self.expr(a, anchored=True) for a in args)})"
 
-    def print(self, pieces: list[IRExpression]) -> str:
-        text, args = "", []
+    def method_call(self, expr: IRExpression) -> str:
+        """A method of std::vector (its member is marked "vec") or of a structure (marked "method")."""
+        target = expr.operands[0]
+        receiver = self.receiver(_strip_deref(target.operands[0]))
+        args = [self.expr(a, anchored=True) for a in expr.operands[1:]]
+        name = target.raw
+        if target.operator == "method":
+            return f"{receiver}.{rust_name(name)}({', '.join(args)})"
+        if name in ("last", "first"):
+            return f'*{receiver}.{name}().expect("vecteur vide")'
+        if name == "pop":
+            return f'{receiver}.pop().expect("vecteur vide")'
+        if name == "sort_float":
+            return f'{receiver}.sort_by(|a, b| a.partial_cmp(b).expect("NaN dans le tri"))'
+        return f"{receiver}.{name}({', '.join(args)})"
+
+    def print(self, pieces: list[IRExpression], stream: str = "") -> str:
+        """print! (eprint! for stderr). A character computed at run time is written as a raw byte, as C and C++
+        do: print! would write a byte above 127 as a two-byte UTF-8 character."""
+        calls: list[str] = []
+        text, args = "", list[str]()
+
+        def flush() -> None:
+            nonlocal text, args
+            if not text and not args:
+                return
+            macro = f"{stream}print"
+            if text.endswith("\\n"):
+                macro, text = f"{stream}println", text[:-2]
+            calls.append(f'{macro}!("{text}"{"".join(", " + a for a in args)})' if text or args else f"{macro}!()")
+            text, args = "", []
+
         for piece in pieces:
             if piece.kind == "literal":
                 text += _escape_format(piece.raw)
@@ -549,17 +715,26 @@ class RustGenerator:
                     text += _escape_format(value.raw)
                     continue
                 args.append(_rust_string(value.raw))
+            elif conversion == "c" and value.kind == "literal" and value.literal_type == "char" and ord(value.raw) < 128 and not spec:
+                text += _escape_format(value.raw)
+                continue
+            elif conversion == "c" and not spec and not stream:
+                flush()
+                self.needs_put_byte = True
+                calls.append(f"put_byte({self.expr(value, anchored=True)})")
+                continue
             elif conversion == "c":
                 args.append(f"{self.expr(value, _AS)} as char")
+            elif conversion == "g":
+                self.needs_fmt_g = True
+                args.append(f"fmt_g({self.expr(value, anchored=True)})")
             else:
                 args.append(self.expr(value, anchored=True))
             text += "{" + (":" + spec if spec else "") + "}"
-        macro = "print"
-        if text.endswith("\\n"):
-            macro, text = "println", text[:-2]
-        if not text and not args:
-            return f"{macro}!()"
-        return f'{macro}!("{text}"{"".join(", " + a for a in args)})'
+        flush()
+        if not calls:
+            return f"{stream}print!(\"\")"
+        return "; ".join(calls)
 
 
 _COMPARISON = frozenset({"==", "!=", "<", ">", "<=", ">="})
@@ -636,28 +811,40 @@ def _expressions(expr: IRExpression):
         yield from _expressions(operand)
 
 
+def _root(expr: IRExpression) -> str | None:
+    """The variable a place belongs to: through indexes and fields, not through a reference (`*r`)."""
+    while expr.kind in ("index", "member"):
+        if not expr.operands:
+            return None
+        expr = expr.operands[0]
+    return expr.raw if expr.kind == "identifier" else None
+
+
 def _assigned(statements: tuple[IRStatement, ...]) -> set[str]:
-    """Names a body assigns, writes through an index, or lends as `&mut`."""
+    """Names a body assigns, writes through an index or a field, lends as `&mut`, or changes by a method."""
     names: set[str] = set()
     for stmt in _walk_statements(statements):
         if stmt.kind == "assignment" and stmt.target is not None:
-            root = stmt.target
-            while root.kind == "index":
-                root = root.operands[0]
-            if root.kind == "identifier":
-                names.add(root.raw)
+            root = _root(stmt.target)
+            if root is not None:
+                names.add(root)
         found = [e for e in (stmt.expression, stmt.target, stmt.return_stmt.value if stmt.return_stmt else None,
                              stmt.variable_decl.initializer if stmt.variable_decl else None,
                              stmt.condition_stmt.test if stmt.condition_stmt else None,
-                             stmt.loop_stmt.condition if stmt.loop_stmt else None) if e is not None]
+                             stmt.loop_stmt.condition if stmt.loop_stmt else None,
+                             stmt.loop_stmt.iterable if stmt.loop_stmt else None) if e is not None]
         for expr in found:
             for item in _expressions(expr):
-                if item.kind == "unary" and item.operator == "&mut":
-                    root = item.operands[0]
-                    while root.kind == "index":
-                        root = root.operands[0]
-                    if root.kind == "identifier":
-                        names.add(root.raw)
+                place = None
+                if item.kind == "unary" and item.operator in ("&mut", "iter_mut"):
+                    place = item.operands[0]
+                elif item.kind == "call" and item.operator == "&mut" and item.operands and item.operands[0].kind == "member" \
+                        and item.operands[0].operator in ("vec", "method"):
+                    place = item.operands[0].operands[0]
+                if place is not None:
+                    root = _root(place)
+                    if root is not None:
+                        names.add(root)
     return names
 
 
@@ -672,6 +859,8 @@ def _assigned_once(statements: tuple[IRStatement, ...]) -> set[str]:
         if stmt.kind == "declaration" and stmt.variable_decl is not None:
             name = stmt.variable_decl.name
             declarations[name] = declarations.get(name, 0) + (1 if stmt.variable_decl.initializer is None else 2)
+        if stmt.loop_stmt is not None and stmt.loop_stmt.loop_kind == "foreach" and stmt.loop_stmt.binding_name:
+            declarations[stmt.loop_stmt.binding_name] = 2  # a range-based for gives the binding its value
     many = 2
 
     def count(items: tuple[IRStatement, ...], name: str) -> int:
@@ -696,7 +885,28 @@ def _assigned_once(statements: tuple[IRStatement, ...]) -> set[str]:
     return {name for name, declared in declarations.items() if declared == 1 and count(statements, name) <= 1}
 
 
-def _declared(function: IRFunction) -> set[str]:
+def _strip_deref(expr: IRExpression) -> IRExpression:
+    """`(*r).x`, `(*r)[i]`, `(*r).len()`: Rust reaches through the reference by itself."""
+    while expr.kind == "unary" and expr.operator == "*" and expr.operands:
+        expr = expr.operands[0]
+    return expr
+
+
+def _falls_through(body: tuple[IRStatement, ...]) -> bool:
+    if not body:
+        return True
+    last = body[-1]
+    if last.kind == "return":
+        return False
+    if last.kind == "condition" and last.condition_stmt is not None:
+        branch = last.condition_stmt
+        if branch.id.startswith("block_"):
+            return _falls_through(branch.consequent)
+        return not branch.alternate or _falls_through(branch.consequent) or _falls_through(branch.alternate)
+    return True
+
+
+def _declared(function: IRFunction | IRMethod) -> set[str]:
     names = {p.name for p in function.parameters}
     for stmt in _walk_statements(function.body):
         if stmt.kind == "declaration" and stmt.variable_decl is not None:
@@ -738,7 +948,7 @@ def _upper(name: str) -> bool:
     return bool(re.fullmatch(r"_*[A-Z0-9_]*", name))
 
 
-def _local_names_not_snake(function: IRFunction) -> bool:
+def _local_names_not_snake(function: IRFunction | IRMethod) -> bool:
     return any(not _snake(n) for n in _declared(function))
 
 
@@ -770,7 +980,7 @@ def lib_root(targets: list[str]) -> str:
                 lines += [f"{pad}pub mod {rust_name(name)} {{", *emit(child, depth + 1), f"{pad}}}"]
         return lines
 
-    return "// Racine de la bibliothèque : un module par fichier C traduit.\n\n" + "\n".join(emit(tree, 0)) + "\n"
+    return "// Racine de la bibliothèque : un module par fichier C ou C++ traduit.\n\n" + "\n".join(emit(tree, 0)) + "\n"
 
 
 def posix(path: str) -> str:

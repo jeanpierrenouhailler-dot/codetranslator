@@ -11,11 +11,11 @@ from languages.base import AdapterCapabilities, AdapterStatus, LanguageAdapter
 from .generator import RustGenerator
 from .validator import validate_rust_code
 
-_NOT_A_SOURCE = "Rust n'est pas encore un langage source : seule la traduction de C vers Rust existe."
+_NOT_A_SOURCE = "Rust n'est pas encore un langage source : seules les traductions de C et de C++ vers Rust existent."
 
 
 class RustAdapter(LanguageAdapter):
-    """Generates one Rust module per C file, in a Cargo library; rustc checks it."""
+    """Generates one Rust module per C or C++ file, in a Cargo library; rustc checks it."""
 
     @property
     def language_id(self) -> str:
@@ -48,12 +48,14 @@ class RustAdapter(LanguageAdapter):
     @property
     def limitations(self) -> tuple[str, ...]:
         return (
-            "Langage cible seulement, depuis le C : la traduction depuis Rust n'existe pas encore.",
-            "Un fichier C devient un module d'une bibliothèque Cargo ; chaque main() devient un programme de src/bin/.",
+            "Langage cible seulement, depuis le C et le C++ : la traduction depuis Rust n'existe pas encore.",
+            "Un fichier C ou C++ devient un module d'une bibliothèque Cargo ; chaque main() devient un programme de src/bin/.",
             "Les entiers gardent leur taille (int -> i32, long -> i64, unsigned -> u32 avec arithmétique modulaire).",
             "Un dépassement d'entier signé, une division par zéro ou un indice hors limites arrête le programme (panic), "
             "là où le C a un comportement indéfini.",
             "Une variable globale modifiée devient un Cell local au thread ; un tableau en paramètre devient une tranche (&[T] ou &mut [T]).",
+            "Depuis C++ : une référence T& devient &mut T, const T& d'un vecteur ou d'une structure &T ; std::vector<T> devient Vec<T> ; "
+            "une structure devient une struct avec un impl (constructeur new, méthodes &self ou &mut self) ; une copie devient .clone().",
         )
 
     def detect(self, file_path: str, content: str) -> float:

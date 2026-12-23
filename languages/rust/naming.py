@@ -1,4 +1,4 @@
-"""Paths of the Rust modules of a translated C project: src/<folders>/<file>.rs, inside one library crate.
+"""Paths of the Rust modules of a translated C or C++ project: src/<folders>/<file>.rs, inside one library crate.
 
 A segment must be a Rust identifier. Names that would mean something else in the crate are renamed with
 a `_c` suffix: a keyword, `lib` (the root of the crate), `main` (src/main.rs is a program for Cargo), `std`, `core` and `alloc` (crates of the
@@ -32,11 +32,12 @@ def rust_paths(paths: list[str]) -> tuple[dict[str, str], dict[str, str]]:
     targets: dict[str, str] = {}
     renamed: dict[str, str] = {}
     for path in sorted(paths):
-        original = path.removesuffix(".c").split("/")
+        stem = posixpath.splitext(path)[0]
+        original = stem.split("/")
         segments = [_segment(s) for s in original]
         if len(segments) > 1 and segments[0] == "bin":
             segments[0] = "bin_c"
-        if path.removesuffix(".c") in directories:
+        if stem in directories:
             segments[-1] += "_c"
         if segments != original:
             renamed[path] = "Nom de module invalide en Rust, réservé, ou identique à celui d'un dossier"

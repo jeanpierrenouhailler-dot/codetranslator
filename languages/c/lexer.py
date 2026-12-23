@@ -15,6 +15,18 @@ KEYWORDS = frozenset({
     "static", "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while", "_Bool", "_Complex",
     "_Generic", "_Noreturn", "_Static_assert", "_Thread_local", "_Alignas", "_Alignof", "_Atomic", "bool", "true", "false",
 })
+# C++ keywords that are not C keywords; `and`, `or`... are spellings of operators.
+CPP_KEYWORDS = frozenset({
+    "alignas", "alignof", "asm", "catch", "char16_t", "char32_t", "char8_t", "class", "concept", "consteval", "constexpr",
+    "constinit", "const_cast", "co_await", "co_return", "co_yield", "decltype", "delete", "dynamic_cast", "explicit",
+    "export", "friend", "mutable", "namespace", "new", "noexcept", "nullptr", "operator", "private", "protected", "public",
+    "reinterpret_cast", "requires", "static_assert", "static_cast", "template", "this", "thread_local", "throw", "try",
+    "typeid", "typename", "using", "virtual", "wchar_t",
+})
+CPP_OPERATOR_WORDS = {
+    "and": "&&", "or": "||", "not": "!", "not_eq": "!=", "bitand": "&", "bitor": "|", "xor": "^", "compl": "~",
+    "and_eq": "&=", "or_eq": "|=", "xor_eq": "^=",
+}
 _PUNCTUATORS = (
     "<<=", ">>=", "...", "->", "++", "--", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "+=", "-=", "*=", "/=", "%=",
     "&=", "|=", "^=", "##", "[", "]", "(", ")", "{", "}", ".", "&", "*", "+", "-", "~", "!", "/", "%", "<", ">", "^", "|",
@@ -49,8 +61,9 @@ class LexError(Exception):
         self.message, self.line, self.col = message, line, col
 
 
-def tokenize(source: str) -> tuple[list[Token], list[Directive], list[tuple[int, str]]]:
-    """Return (tokens, directives, comments with their line)."""
+def tokenize(source: str, cpp: bool = False) -> tuple[list[Token], list[Directive], list[tuple[int, str]]]:
+    """Return (tokens, directives, comments with their line). `cpp`: the words and the `::` of C++."""
+    keywords = KEYWORDS | CPP_KEYWORDS if cpp else KEYWORDS
     tokens: list[Token] = []
     directives: list[Directive] = []
     comments: list[tuple[int, str]] = []
@@ -128,12 +141,20 @@ def tokenize(source: str) -> tuple[list[Token], list[Directive], list[tuple[int,
             word = match.group(0)
             if word in ("u8", "u", "U", "L") and source.startswith(("\"", "'"), match.end()):
                 raise LexError(f"Préfixe de chaîne '{word}' non pris en charge.", line, col)
-            tokens.append(Token("keyword" if word in KEYWORDS else "ident", word, line, col))
+            if cpp and word in ("R", "u8R", "LR", "uR", "UR") and source.startswith('"', match.end()):
+                raise LexError("Les chaînes brutes (R\"...\") ne sont pas prises en charge.", line, col)
+            if cpp and word in CPP_OPERATOR_WORDS:
+                tokens.append(Token("op", CPP_OPERATOR_WORDS[word], line, col))
+                i = match.end()
+                continue
+            tokens.append(Token("keyword" if word in keywords else "ident", word, line, col))
             i = match.end()
             continue
         if c.isdigit() or c == "." and i + 1 < n and source[i + 1].isdigit():
             match = _NUMBER.match(source, i)
             assert match
+            if cpp and source.startswith("'", match.end()) and match.end() + 1 < n and source[match.end() + 1].isalnum():
+                raise LexError("Les séparateurs de chiffres (1'000) ne sont pas pris en charge.", line, col)
             tokens.append(Token("number", match.group(0), line, col))
             i = match.end()
             continue
@@ -147,6 +168,10 @@ def tokenize(source: str) -> tuple[list[Token], list[Directive], list[tuple[int,
                 raise LexError("Littéral non terminé.", line, col)
             tokens.append(Token("string" if c == '"' else "char", source[i + 1:j], line, col))
             i = j + 1
+            continue
+        if cpp and source.startswith("::", i):
+            tokens.append(Token("op", "::", line, col))
+            i += 2
             continue
         for punct in _PUNCTUATORS:
             if source.startswith(punct, i):

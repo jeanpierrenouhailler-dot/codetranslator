@@ -1,0 +1,1060 @@
+# Catalogue de conformité C++ -> Rust.
+# Chaque cas est traduit seul (un projet par cas), puis la source (g++ -std=c++17 avec -fsanitize=address,undefined
+# et -D_GLIBCXX_ASSERTIONS) et sa traduction (rustc) sont exécutées dans la sandbox avec les mêmes entrées.
+# Format : #### id | construction | same/warned/blocked | CODES | [["fonction", [arguments]], ...]
+#### locals_and_constants | variables | same | |
+const int OFFSET = 7;
+constexpr int SCALE = 3;
+
+int f(int a) {
+    int b = a * SCALE;
+    auto c = b + OFFSET;
+    const double half = c / 2.0;
+    return c + static_cast<int>(half);
+}
+#### brace_initialization | variables | same | |
+int f(int a) {
+    int b{a};
+    double d{2.5};
+    long big{3000000000L};
+    int zero{};
+    auto e = b * 2;
+    return b + e + zero + static_cast<int>(d * 2) + static_cast<int>(big / 1000000000L);
+}
+#### mutable_global | variables | same | | [["f", [1]], ["f", [5]]]
+static int counter = 0;
+int total = 10;
+
+int f(int step) {
+    counter += step;
+    total = total + counter;
+    return total;
+}
+#### narrowing_brace | variables | blocked | NARROWING_CONVERSION |
+int f(double x) {
+    int a{x};
+    return a;
+}
+#### shadowing_global | variables | blocked | NAME_SHADOWING |
+int value = 3;
+
+int f(int a) {
+    int value = a;
+    return value;
+}
+#### global_vector | variables | blocked | GLOBAL_VECTOR_UNSUPPORTED |
+#include <vector>
+
+std::vector<int> cache;
+
+int f(int a) {
+    return a;
+}
+#### integer_arithmetic | primitifs | same | |
+int f(int a, int b) {
+    return a * 3 + b - (a % 4) + (b / 3);
+}
+#### negative_division | primitifs | same | | [["f", [-7, 2]], ["f", [7, -2]], ["f", [-7, -2]]]
+int f(int a, int b) {
+    return a / b * 100 + a % b;
+}
+#### signed_overflow | primitifs | same | | [["f", [2147483647]], ["f", [-2147483647]]]
+int f(int a) {
+    return a + 1;
+}
+#### unsigned_wraparound | primitifs | same | | [["f", [0]], ["f", [4294967295]]]
+unsigned int f(unsigned int a) {
+    unsigned int b = a - 1;
+    b *= 3u;
+    return b + 2u;
+}
+#### char_type | primitifs | same | | [["f", [97]], ["f", [65]], ["f", [122]]]
+char f(char c) {
+    if (c >= 'a' && c <= 'z') {
+        return c - 'a' + 'A';
+    }
+    return c;
+}
+#### native_bool | primitifs | same | |
+bool f(int a, bool flag) {
+    bool positive = a > 0;
+    return positive != flag || !a;
+}
+#### alternative_operators | primitifs | same | |
+bool f(int a, int b) {
+    return (a > 0 and b > 0) or not (a == b);
+}
+#### static_cast_conversions | primitifs | same | |
+int f(double x) {
+    int a = static_cast<int>(x * 2);
+    long b = long(x) + static_cast<long>(a);
+    return a + int(b) + static_cast<int>(static_cast<unsigned char>(a));
+}
+#### fixed_width_integers | primitifs | same | | [["f", [1]], ["f", [-5]], ["f", [100]]]
+#include <cstdint>
+
+std::int64_t f(std::int32_t a) {
+    std::int64_t wide = static_cast<std::int64_t>(a) * 3000000000LL;
+    std::uint8_t small = static_cast<std::uint8_t>(a);
+    return wide + small;
+}
+#### cout_values | conversions | same | |
+#include <iostream>
+using namespace std;
+
+int f(int a) {
+    char c = 'x';
+    bool flag = a > 2;
+    double half = a / 2.0;
+    cout << "a=" << a << ", c=" << c << ", flag=" << flag << ", half=" << half << endl;
+    cout << 'z' << '\n';
+    return a;
+}
+#### cout_double_format | conversions | same | | [["f", [1.5]], ["f", [0.0]], ["f", [-2.25]], ["f", [0.00001]], ["f", [123456789.0]], ["f", [-0.0]], ["f", [2.0000004]]]
+#include <iostream>
+
+double f(double x) {
+    std::cout << x << " " << x * 1e7 << " " << x / 3 << " " << x * 100000 << " " << 1.0 / 7 << std::endl;
+    float g = static_cast<float>(x);
+    std::cout << g / 3 << std::endl;
+    return x;
+}
+#### stream_manipulator | conversions | blocked | STREAM_FORMAT_UNSUPPORTED |
+#include <iostream>
+
+int f(double x) {
+    std::cout << std::fixed << x << std::endl;
+    return 0;
+}
+#### iomanip_header | conversions | blocked | INCLUDE_UNSUPPORTED |
+#include <iostream>
+#include <iomanip>
+
+int f(double x) {
+    std::cout << std::setprecision(3) << x << std::endl;
+    return 0;
+}
+#### printf_from_cpp | conversions | same | |
+#include <cstdio>
+
+int f(int a, double x) {
+    printf("%d %5.2f %x\n", a, x, a & 255);
+    return a;
+}
+#### stream_order | conversions | same | | [["f", [1]], ["f", [4]]]
+#include <iostream>
+
+static int show(int x) {
+    std::cout << "[" << x << "]";
+    return x * 10;
+}
+
+int f(int a) {
+    std::cout << "début " << show(a) << " milieu " << show(a + 1) << std::endl;
+    return a;
+}
+#### cerr_output | conversions | same | |
+#include <iostream>
+
+int f(int a) {
+    std::cerr << "trace " << a << std::endl;
+    std::cout << "valeur " << a * 2 << std::endl;
+    return a;
+}
+#### reference_parameter | fonctions | same | | [["f", [3, 4]], ["add_to", [5, 6]]]
+void add_to(int& total, int x) {
+    total += x;
+}
+
+int f(int a, int b) {
+    int sum = a;
+    add_to(sum, b);
+    add_to(sum, b > 5 ? 1 : 2);
+    return sum;
+}
+#### swap_by_reference | fonctions | same | | [["f", [3, 9]], ["order", [8, 2]]]
+void order(int& lo, int& hi) {
+    if (lo > hi) {
+        int t = lo;
+        lo = hi;
+        hi = t;
+    }
+}
+
+int f(int a, int b) {
+    order(a, b);
+    return a * 100 + b;
+}
+#### const_reference_vector | fonctions | same | |
+#include <vector>
+
+int sum(const std::vector<int>& values) {
+    int total = 0;
+    for (int v : values) {
+        total += v;
+    }
+    return total;
+}
+
+int f(int a) {
+    std::vector<int> v = {a, a + 1, a * 2};
+    return sum(v) + sum({1, 2});
+}
+#### default_arguments | parametres_defaut | same | |
+int scale(int x, int factor = 2, int offset = 1) {
+    return x * factor + offset;
+}
+
+int f(int a) {
+    return scale(a) + scale(a, 3) + scale(a, 4, 5);
+}
+#### recursion | fonctions | same | | [["f", [0]], ["f", [5]], ["f", [12]]]
+long f(int n) {
+    if (n <= 1) {
+        return 1;
+    }
+    return n * f(n - 1);
+}
+#### noexcept_function | fonctions | same | |
+int twice(int x) noexcept {
+    return x * 2;
+}
+
+int f(int a) {
+    return twice(a) + 1;
+}
+#### function_overload | fonctions | blocked | OVERLOAD_UNSUPPORTED |
+int twice(int x) {
+    return x * 2;
+}
+
+double twice(double x) {
+    return x * 2;
+}
+
+int f(int a) {
+    return twice(a);
+}
+#### reference_aliasing | fonctions | blocked | REFERENCE_ALIASING |
+void transfer(int& from, int& to) {
+    to += from;
+    from = 0;
+}
+
+int f(int a) {
+    transfer(a, a);
+    return a;
+}
+#### reference_to_temporary | fonctions | blocked | PARSE_ERROR |
+void bump(int& x) {
+    x += 1;
+}
+
+int f(int a) {
+    bump(a + 1);
+    return a;
+}
+#### reference_return | fonctions | blocked | REFERENCE_UNSUPPORTED |
+int& pick(int& a, int& b) {
+    return a > b ? a : b;
+}
+
+int f(int a) {
+    int b = 3;
+    return pick(a, b);
+}
+#### local_reference | fonctions | blocked | REFERENCE_UNSUPPORTED |
+int f(int a) {
+    int& r = a;
+    r += 2;
+    return a;
+}
+#### evaluation_order | fonctions | warned | EVALUATION_ORDER |
+#include <iostream>
+
+static int show(int x) {
+    std::cout << x << std::endl;
+    return x;
+}
+
+int f(int a) {
+    return show(a) - show(a + 1);
+}
+#### lambda | fonctions_anonymes | blocked | LAMBDA_UNSUPPORTED |
+int f(int a) {
+    auto twice = [](int x) { return x * 2; };
+    return twice(a);
+}
+#### if_else_chain | conditions | same | |
+int f(int a) {
+    if (a > 10) {
+        return 3;
+    } else if (a > 0) {
+        return 2;
+    } else if (a == 0) {
+        return 1;
+    }
+    return 0;
+}
+#### switch_cases | conditions | same | |
+int f(int a) {
+    int r = 0;
+    switch (a % 4) {
+        case 0:
+            r = 10;
+            break;
+        case 1:
+        case -1:
+            r = 20;
+            break;
+        default:
+            r = 30;
+            break;
+    }
+    return r;
+}
+#### ternary | conditions | same | |
+double f(int a, double x) {
+    return a > 0 ? x * a : a < -5 ? 0.5 : -x;
+}
+#### switch_fallthrough | conditions | blocked | SWITCH_FALLTHROUGH |
+int f(int a) {
+    int r = 0;
+    switch (a) {
+        case 1:
+            r += 1;
+        case 2:
+            r += 2;
+            break;
+    }
+    return r;
+}
+#### for_while_do | boucles | same | |
+int f(int n) {
+    int total = 0;
+    for (int i = 0; i < n; i++) {
+        total += i;
+    }
+    int j = n;
+    while (j > 0) {
+        total += j % 3;
+        j -= 2;
+    }
+    int k = 0;
+    do {
+        k++;
+    } while (k < n);
+    return total + k;
+}
+#### break_continue | boucles | same | |
+int f(int n) {
+    int total = 0;
+    for (int i = 0; i < 100; i++) {
+        if (i % 3 == 0) {
+            continue;
+        }
+        if (i > n) {
+            break;
+        }
+        total += i;
+    }
+    return total;
+}
+#### range_for_copy | boucles | same | |
+#include <vector>
+
+int f(std::vector<int> values) {
+    int total = 0;
+    for (int v : values) {
+        total = total * 2 + v;
+    }
+    return total;
+}
+#### range_for_reference | boucles | same | |
+#include <vector>
+using namespace std;
+
+int f(vector<int> values) {
+    for (auto& v : values) {
+        v = v * 3 + 1;
+    }
+    int total = 0;
+    for (const auto& v : values) {
+        total += v;
+    }
+    return total;
+}
+#### range_for_array | boucles | same | |
+int f(int a) {
+    int values[4] = {a, 2, a * a, -1};
+    int best = values[0];
+    for (int v : values) {
+        if (v > best) {
+            best = v;
+        }
+    }
+    return best;
+}
+#### range_for_nested_vectors | boucles | same | |
+#include <vector>
+using namespace std;
+
+int f(int n) {
+    vector<vector<int>> grid(3, vector<int>(4, n));
+    grid[1][2] = 7;
+    int total = 0;
+    for (const auto& row : grid) {
+        for (int cell : row) {
+            total += cell;
+        }
+    }
+    return total;
+}
+#### range_for_modifies_container | boucles | blocked | RANGE_FOR_MODIFIES_CONTAINER |
+#include <vector>
+
+int f(int a) {
+    std::vector<int> v = {a, 2};
+    for (int x : v) {
+        if (x > 100) {
+            v.push_back(x);
+        }
+    }
+    return static_cast<int>(v.size());
+}
+#### vector_push_size | listes | same | |
+#include <vector>
+
+int f(int n) {
+    std::vector<int> v;
+    for (int i = 0; i < n && i < 20; i++) {
+        v.push_back(i * i);
+    }
+    return static_cast<int>(v.size()) * 1000 + (v.empty() ? -1 : v.back());
+}
+#### vector_fill_constructor | listes | same | | [["f", [0]], ["f", [3]], ["f", [10]]]
+#include <vector>
+
+long f(int n) {
+    std::vector<long> v(n, 7);
+    std::vector<double> w(static_cast<std::size_t>(n));
+    long total = 0;
+    for (std::size_t i = 0; i < v.size(); i++) {
+        total += v[i] + static_cast<long>(w[i]);
+    }
+    return total;
+}
+#### vector_out_of_bounds | listes | same | | [["f", [1]], ["f", [3]], ["f", [-1]]]
+#include <vector>
+
+int f(int i) {
+    std::vector<int> v = {10, 20, 30};
+    return v[i];
+}
+#### vector_at | listes | same | | [["f", [2]], ["f", [7]]]
+#include <vector>
+
+int f(int i) {
+    std::vector<int> v = {4, 5, 6};
+    v.at(0) = 9;
+    return v.at(i) + v.at(0);
+}
+#### vector_back_pop | listes | same | | [["f", [0]], ["f", [2]], ["f", [5]]]
+#include <vector>
+
+int f(int n) {
+    std::vector<int> stack;
+    for (int i = 0; i < n; i++) {
+        stack.push_back(i + 1);
+    }
+    int total = 0;
+    while (!stack.empty()) {
+        total = total * 10 + stack.back();
+        stack.pop_back();
+    }
+    return total;
+}
+#### vector_pop_empty | listes | same | | [["f", [0]], ["f", [1]]]
+#include <vector>
+
+int f(int n) {
+    std::vector<int> v;
+    if (n > 0) {
+        v.push_back(n);
+    }
+    v.pop_back();
+    return static_cast<int>(v.size());
+}
+#### vector_copy_semantics | listes | same | |
+#include <vector>
+
+int f(int a) {
+    std::vector<int> first = {a, 2, 3};
+    std::vector<int> second = first;
+    second[0] = 9;
+    std::vector<std::vector<int>> grid = {first, second};
+    grid[1][1] = 0;
+    return first[0] * 1000 + second[0] * 100 + second[1] * 10 + grid[1][1];
+}
+#### vector_by_value | listes | same | |
+#include <vector>
+
+int consume(std::vector<int> v) {
+    v.push_back(5);
+    v[0] = 0;
+    return static_cast<int>(v.size());
+}
+
+int f(int a) {
+    std::vector<int> v = {a, a};
+    int n = consume(v);
+    return n * 100 + v[0] + static_cast<int>(v.size());
+}
+#### vector_modified_by_reference | listes | same | | [["fill", [[1, 2], 3]], ["f", [4]]]
+#include <vector>
+
+void fill(std::vector<int>& v, int n) {
+    for (int i = 0; i < n; i++) {
+        v.push_back(v.size() > 0 ? v[v.size() - 1] + i : i);
+    }
+}
+
+int f(int n) {
+    std::vector<int> v;
+    fill(v, n);
+    fill(v, 2);
+    return static_cast<int>(v.size()) * 100 + (v.empty() ? 0 : v.back());
+}
+#### sort_and_reverse | listes | same | |
+#include <algorithm>
+#include <vector>
+using namespace std;
+
+int f(int a) {
+    vector<int> v = {5, a, -3, 9, 0};
+    sort(v.begin(), v.end());
+    int first = v[0];
+    reverse(v.begin(), v.end());
+    vector<double> w = {2.5, -1.0, 0.25};
+    std::sort(w.begin(), w.end());
+    return first * 100 + v[0] + static_cast<int>(w[0] * 4);
+}
+#### swap_values | listes | same | |
+#include <utility>
+#include <vector>
+
+int f(int a, int b) {
+    std::swap(a, b);
+    std::vector<int> v = {1, 2, 3};
+    std::swap(v[0], v[2]);
+    return a * 1000 + b * 100 + v[0] * 10 + v[2];
+}
+#### vector_equality | listes | same | |
+#include <vector>
+
+bool f(int a) {
+    std::vector<int> x = {1, a};
+    std::vector<int> y = {1, 2};
+    std::vector<std::vector<int>> nested = {x};
+    return x == y && nested != std::vector<std::vector<int>>{y};
+}
+#### min_max | listes | same | |
+#include <algorithm>
+
+double f(int a, double x) {
+    int low = std::min(a, 3);
+    int high = std::max(a, -3);
+    double top = std::max(x, 0.5);
+    double bottom = std::min(x, -0.5);
+    return low * 10 + high + top + bottom;
+}
+#### resize_and_clear | listes | same | |
+#include <vector>
+
+int f(int n) {
+    std::vector<int> v = {1, 2, 3};
+    v.resize(5);
+    v.resize(7, n);
+    int total = static_cast<int>(v.size()) * 100 + v[4] + v[6];
+    v.resize(2);
+    total += v[1];
+    v.clear();
+    return total + static_cast<int>(v.size());
+}
+#### array_two_dimensions | listes | same | |
+int f(int a) {
+    int grid[2][3] = {{1, 2, 3}, {a, 5, 6}};
+    int total = 0;
+    for (int i = 0; i < 2; i++) {
+        for (int j = 0; j < 3; j++) {
+            total += grid[i][j] * (i + 1);
+        }
+    }
+    return total;
+}
+#### iterator_loop | listes | blocked | ITERATOR_UNSUPPORTED,UNSUPPORTED_CONSTRUCT,PARSE_ERROR |
+#include <vector>
+
+int f(int a) {
+    std::vector<int> v = {a, 2};
+    v.erase(v.begin());
+    return v[0];
+}
+#### vector_of_bool | listes | blocked | UNSUPPORTED_CONSTRUCT |
+#include <vector>
+
+int f(int a) {
+    std::vector<bool> flags(3, false);
+    return a;
+}
+#### borrow_conflict | listes | blocked | BORROW_CONFLICT |
+#include <vector>
+
+int f(int a) {
+    std::vector<std::vector<int>> grid = {{a}, {2}};
+    grid[0].push_back(grid[1][0]);
+    return grid[0][1];
+}
+#### std_map | dictionnaires | blocked | CONTAINER_UNSUPPORTED,INCLUDE_UNSUPPORTED |
+#include <map>
+
+int f(int a) {
+    std::map<int, int> squares;
+    squares[a] = a * a;
+    return squares[a];
+}
+#### std_string | chaines | blocked | STRING_UNSUPPORTED,INCLUDE_UNSUPPORTED |
+#include <string>
+
+int f(int a) {
+    std::string text = "abc";
+    return a + static_cast<int>(text.size());
+}
+#### string_literals_in_cout | chaines | same | |
+#include <iostream>
+
+int f(int a) {
+    std::cout << "accolades {} et \"guillemets\" et accent é" << std::endl;
+    std::cout << "tab\tfin" << a << '\n';
+    return a;
+}
+#### char_output | chaines | same | | [["f", [97]], ["f", [48]], ["f", [90]]]
+#include <iostream>
+
+char f(char c) {
+    char next = c + 1;
+    std::cout << c << next << ' ' << static_cast<int>(next) << std::endl;
+    return next;
+}
+#### struct_aggregate | classes | same | |
+struct Point {
+    int x;
+    int y;
+};
+
+int f(int a, int b) {
+    Point p{a, b};
+    Point q = {b, a};
+    Point zero{};
+    q.x += 1;
+    return p.x * q.x + p.y * q.y + zero.x;
+}
+#### struct_constructor_methods | classes | same | |
+struct Counter {
+    int count;
+    int step;
+
+    Counter(int start, int s) : count(start), step(s) {}
+
+    void tick() {
+        count += step;
+    }
+
+    int value() const {
+        return count;
+    }
+};
+
+int f(int a) {
+    Counter c(a, 3);
+    c.tick();
+    c.tick();
+    Counter d{1, 1};
+    d.tick();
+    return c.value() * 10 + d.value();
+}
+#### struct_default_members | classes | same | |
+struct Config {
+    int width = 80;
+    int height = 24;
+    double ratio = 1.5;
+};
+
+double f(int a) {
+    Config c;
+    c.width = a;
+    Config d{10};
+    return c.width * c.ratio + c.height + d.width + d.height;
+}
+#### class_private_members | classes | same | |
+class Account {
+public:
+    Account(int initial) : balance(initial), operations(0) {}
+
+    bool withdraw(int amount) {
+        if (amount > balance) {
+            return false;
+        }
+        balance -= amount;
+        operations++;
+        return true;
+    }
+
+    int total() const { return balance * 100 + operations; }
+
+private:
+    int balance;
+    int operations;
+};
+
+int f(int a) {
+    Account account(50);
+    account.withdraw(a);
+    account.withdraw(10);
+    return account.total();
+}
+#### this_pointer | classes | same | |
+struct Box {
+    int size;
+
+    Box(int size) : size(size) {}
+
+    int grow(int by) {
+        this->size += by;
+        return this->area();
+    }
+
+    int area() const { return size * size; }
+};
+
+int f(int a) {
+    Box b(a);
+    return b.grow(1) + b.area();
+}
+#### vector_of_structs | classes | same | |
+#include <vector>
+
+struct Item {
+    int id;
+    double price;
+};
+
+double total(const std::vector<Item>& items) {
+    double sum = 0;
+    for (const auto& item : items) {
+        sum += item.price * item.id;
+    }
+    return sum;
+}
+
+double f(int a) {
+    std::vector<Item> items;
+    items.push_back({1, 2.5});
+    items.push_back(Item{a, 0.5});
+    items[0].price = 4.0;
+    return total(items);
+}
+#### struct_copy_semantics | classes | same | |
+#include <vector>
+
+struct Bag {
+    std::vector<int> items;
+    int label = 0;
+};
+
+int f(int a) {
+    Bag first;
+    first.items.push_back(a);
+    Bag second = first;
+    second.items.push_back(2);
+    second.label = 7;
+    return static_cast<int>(first.items.size()) * 100 + static_cast<int>(second.items.size()) * 10 + first.label + second.label;
+}
+#### struct_by_reference | classes | same | |
+struct Point {
+    int x;
+    int y;
+};
+
+void shift(Point& p, int dx) {
+    p.x += dx;
+    p.y -= dx;
+}
+
+int norm(const Point& p) {
+    return p.x * p.x + p.y * p.y;
+}
+
+int f(int a) {
+    Point p{1, 2};
+    shift(p, a);
+    return norm(p);
+}
+#### struct_vector_member_method | classes | same | |
+#include <vector>
+
+struct Stack {
+    std::vector<int> data;
+
+    void push(int x) { data.push_back(x); }
+
+    int pop() {
+        int top = data.back();
+        data.pop_back();
+        return top;
+    }
+
+    bool empty() const { return data.empty(); }
+};
+
+int f(int n) {
+    Stack s;
+    for (int i = 1; i <= n && i < 10; i++) {
+        s.push(i);
+    }
+    int total = 0;
+    while (!s.empty()) {
+        total = total * 2 + s.pop();
+    }
+    return total;
+}
+#### several_constructors | classes | blocked | CONSTRUCTOR_OVERLOAD_UNSUPPORTED |
+struct Point {
+    int x;
+    int y;
+    Point() : x(0), y(0) {}
+    Point(int a, int b) : x(a), y(b) {}
+};
+
+int f(int a) {
+    Point p(a, 1);
+    return p.x;
+}
+#### destructor | classes | blocked | DESTRUCTOR_UNSUPPORTED |
+struct Guard {
+    int id;
+    ~Guard() {}
+};
+
+int f(int a) {
+    Guard g{a};
+    return g.id;
+}
+#### method_out_of_line | classes | blocked | METHOD_OUT_OF_LINE |
+struct Point {
+    int x;
+    int twice() const;
+};
+
+int Point::twice() const {
+    return x * 2;
+}
+
+int f(int a) {
+    Point p{a};
+    return p.twice();
+}
+#### operator_overload | classes | blocked | OPERATOR_OVERLOAD_UNSUPPORTED |
+struct Vec2 {
+    int x;
+    int y;
+    Vec2 operator+(const Vec2& other) const { return Vec2{x + other.x, y + other.y}; }
+};
+
+int f(int a) {
+    Vec2 v = Vec2{a, 1} + Vec2{2, 3};
+    return v.x;
+}
+#### inheritance | heritage | blocked | INHERITANCE_UNSUPPORTED |
+struct Base {
+    int id;
+};
+
+struct Derived : Base {
+    int extra;
+};
+
+int f(int a) {
+    Derived d;
+    d.id = a;
+    return d.id;
+}
+#### virtual_method | heritage | blocked | VIRTUAL_UNSUPPORTED |
+struct Shape {
+    virtual int area() const { return 0; }
+};
+
+int f(int a) {
+    Shape s;
+    return s.area() + a;
+}
+#### division_by_zero | exceptions | same | | [["f", [7, 0]], ["f", [7, 2]], ["f", [-2147483647, -1]]]
+int f(int a, int b) {
+    return a / b;
+}
+#### exit_status | exceptions | same | | [["f", [-3]], ["f", [4]]]
+#include <cstdlib>
+#include <iostream>
+
+int f(int a) {
+    if (a < 0) {
+        std::cout << "erreur" << std::endl;
+        exit(EXIT_FAILURE);
+    }
+    return a * 2;
+}
+#### try_catch | exceptions | blocked | EXCEPTION_UNSUPPORTED |
+int f(int a) {
+    try {
+        if (a < 0) {
+            throw a;
+        }
+    } catch (int e) {
+        return e;
+    }
+    return a;
+}
+#### header_struct_two_files | modules | same | |
+--- geometry.h
+#ifndef GEOMETRY_H
+#define GEOMETRY_H
+#include <vector>
+
+struct Point {
+    int x;
+    int y;
+
+    int manhattan() const { return (x < 0 ? -x : x) + (y < 0 ? -y : y); }
+};
+
+int perimeter(const std::vector<Point>& points);
+#endif
+--- geometry.cpp
+#include "geometry.h"
+
+int perimeter(const std::vector<Point>& points) {
+    int total = 0;
+    for (std::size_t i = 0; i + 1 < points.size(); i++) {
+        Point step{points[i + 1].x - points[i].x, points[i + 1].y - points[i].y};
+        total += step.manhattan();
+    }
+    return total;
+}
+--- app.cpp
+#include <iostream>
+#include "geometry.h"
+
+int f(int a) {
+    std::vector<Point> path = {{0, 0}, {a, 0}, {a, 3}};
+    std::cout << "périmètre " << perimeter(path) << std::endl;
+    return perimeter(path);
+}
+
+int main() {
+    return f(2) == 5 ? 0 : 1;
+}
+#### cmath_library | modules | same | |
+#include <cmath>
+
+double f(double x) {
+    return std::sqrt(std::fabs(x)) + pow(x, 2.0) + std::floor(x) + ceil(x / 3.0) + std::fmod(x, 2.0) + std::abs(x);
+}
+#### using_namespace_required | modules | blocked | UNDEFINED_SYMBOL |
+#include <iostream>
+
+int f(int a) {
+    cout << a << endl;
+    return a;
+}
+#### namespace_definition | modules | blocked | NAMESPACE_UNSUPPORTED |
+namespace geo {
+int twice(int x) { return x * 2; }
+}
+
+int f(int a) {
+    return geo::twice(a);
+}
+#### program_main | modules | same | |
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int square(int x) {
+    return x * x;
+}
+
+int f(int a) {
+    return square(a) + 1;
+}
+
+int main() {
+    vector<int> values = {1, 2, 3};
+    for (int v : values) {
+        cout << square(v) << " ";
+    }
+    cout << endl;
+    return f(2) == 5 ? 0 : 3;
+}
+#### threads | async | blocked | INCLUDE_UNSUPPORTED |
+#include <thread>
+
+int f(int a) {
+    return a;
+}
+#### static_local_state | generateurs | blocked | STATIC_LOCAL_UNSUPPORTED |
+int f(int a) {
+    static int next = 0;
+    next += a;
+    return next;
+}
+#### algorithm_library | comprehensions | blocked | LIBRARY_UNSUPPORTED |
+#include <algorithm>
+#include <vector>
+
+int f(int a) {
+    std::vector<int> v = {a, 1, a};
+    return static_cast<int>(std::count(v.begin(), v.end(), a));
+}
+#### attribute | decorateurs | blocked | PARSE_ERROR |
+[[nodiscard]] int f(int a) {
+    return a;
+}
+#### templates | types_complexes | blocked | TEMPLATE_UNSUPPORTED |
+template <typename T>
+T twice(T x) {
+    return x * 2;
+}
+
+int f(int a) {
+    return twice(a);
+}
+#### enum_class | types_complexes | blocked | ENUM_UNSUPPORTED |
+enum class Color { Red, Green };
+
+int f(int a) {
+    Color c = Color::Green;
+    return c == Color::Green ? a : 0;
+}
+#### pointers | types_complexes | blocked | POINTER_UNSUPPORTED |
+int f(int a) {
+    int* p = &a;
+    *p += 1;
+    return a;
+}
+#### new_delete | types_complexes | blocked | POINTER_UNSUPPORTED |
+int f(int a) {
+    int* p = new int(a);
+    int v = *p;
+    delete p;
+    return v;
+}

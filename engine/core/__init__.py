@@ -15,7 +15,7 @@ from engine.validation.semantics import check_module_semantics
 from sandbox import select_runner
 from languages.registry import LanguageRegistry
 
-ENGINE_VERSION = "0.10.0-phase5"
+ENGINE_VERSION = "0.11.0-phase5"
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,7 @@ class TranslationEngine:
         return EngineCapabilities(
             engine_version=ENGINE_VERSION,
             ir_schema_version=CURRENT_IR_VERSION,
-            phase="Phase 5 — Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript et C → Rust : sous-ensembles vérifiés par la suite de conformité, validation en sandbox, assistance IA facultative",
+            phase="Phase 5 — Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust et C++ → Rust : sous-ensembles vérifiés par la suite de conformité, validation en sandbox, assistance IA facultative",
             supports_syntax_analysis=has_to_ir,
             supports_semantic_analysis=False,
             supports_translation_preview=has_to_ir and has_from_ir,

@@ -1007,7 +1007,7 @@ api.post('/validation/snippet', async (req: Request, res: Response, next: NextFu
   if (refuseExecution(req, res)) return;
   const parsed = validateSchema
     .extend({
-      source_language: z.enum(['python', 'typescript', 'javascript', 'c']),
+      source_language: z.enum(['python', 'typescript', 'javascript', 'c', 'cpp']),
       target_language: z.enum(['python', 'typescript', 'javascript', 'java', 'cpp', 'rust']),
       content: z.string().min(1).max(500_000),
     })

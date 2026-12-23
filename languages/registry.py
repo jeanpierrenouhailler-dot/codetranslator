@@ -38,7 +38,7 @@ class CompatibilityEntry:
 # a generator is only trusted for the sources its conformance catalogue covers.
 TRANSLATION_PAIRS = frozenset({
     ("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java"), ("python", "cpp"), ("javascript", "typescript"),
-    ("c", "rust"),
+    ("c", "rust"), ("cpp", "rust"),
 })
 
 

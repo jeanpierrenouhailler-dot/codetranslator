@@ -34,10 +34,12 @@ def _pool(type_ref: IRType | None) -> list[Any] | None:
         return None
     if type_ref.name in _VALUES:
         return _VALUES[type_ref.name]
-    if type_ref.name == "array" and len(type_ref.type_args) == 1:
+    if type_ref.name in ("array", "vec") and len(type_ref.type_args) == 1:  # a slice (C) or a std::vector (C++)
         items = _pool(type_ref.type_args[0])
         if items:
             return [items[:3], [], items[:1], items[::-1]]
+    if type_ref.name == "ref" and len(type_ref.type_args) == 1:  # C++: the variable a reference designates
+        return _pool(type_ref.type_args[0])
     return None
 
 

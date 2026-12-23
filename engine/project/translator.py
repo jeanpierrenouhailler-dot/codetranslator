@@ -52,7 +52,7 @@ def analysis_report(model: ProjectModel) -> dict[str, Any]:
             item["status"] = "blocked" if path in blocked else "depends_on_blocked" if path in waiting else "translatable"
             item["target_path"] = model.layout.paths.get(path)
         elif record["category"] == "source" and path in model.headers:
-            item["status"] = "merged"  # a C header: its declarations go into each file that includes it
+            item["status"] = "merged"  # a C or C++ header: its declarations go into each file that includes it
         elif record["category"] == "source":
             item["status"] = "already_target" if record["language"] == model.target_language else "unsupported_language"
         else:

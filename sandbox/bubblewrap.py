@@ -165,7 +165,7 @@ class BubblewrapRunner(SandboxRunner):
                 found["rustc"] = (["/opt/rust/bin/rustc"], {rust: "/opt/rust", **gcc[1]})
             if python:
                 # Compile, then run each case or the program, in the same sandbox: /opt/ct/native.py drives both.
-                mounts = {python[0]: "/opt/tools/python3", **gcc[1], **({rust: "/opt/rust"} if rust else {})}
+                mounts = {python[0]: "/opt/tools/python3", **gcc[1], **(gxx[1] if gxx else {}), **({rust: "/opt/rust"} if rust else {})}
                 found["native"] = (["/opt/tools/python3", "-E", "-s", "-B", "/opt/ct/native.py"], mounts)
         compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
         if compilers:

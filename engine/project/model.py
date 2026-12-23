@@ -27,8 +27,10 @@ from .naming import TargetLayout, plan_layout
 # Targets of each source language, the default first.
 TARGETS = {
     "python": ("typescript", "javascript", "java", "cpp"), "typescript": ("python",), "javascript": ("typescript",),
-    "c": ("rust",),
+    "c": ("rust",), "cpp": ("rust",),
 }
+# Headers of C and C++: read with the files that include them, never translated on their own.
+HEADER_EXTENSIONS = {"c": (".h",), "cpp": (".h", ".hpp", ".hh")}
 BLOCKING = (DiagnosticSeverity.ERROR, DiagnosticSeverity.FATAL)
 
 
@@ -60,18 +62,20 @@ class ProjectModel:
 
     @property
     def modules(self) -> list[str]:
-        """Translated files. A C header (.h) is not one: its declarations go into each file that includes it."""
+        """Translated files. A C or C++ header is not one: its declarations go into each file that includes it."""
+        headers = HEADER_EXTENSIONS.get(self.source_language, ())
         return [
             f["path"] for f in self.files if f["category"] == "source" and f["language"] == self.source_language
-            and not (self.source_language == "c" and f["path"].endswith(".h"))
+            and not f["path"].endswith(headers)
         ]
 
     @property
     def headers(self) -> dict[str, str]:
-        """C headers of the project, with their text."""
-        if self.source_language != "c":
+        """C and C++ headers of the project, with their text."""
+        headers = HEADER_EXTENSIONS.get(self.source_language)
+        if not headers:
             return {}
-        return {p: t for p, t in self.texts.items() if p.endswith(".h")}
+        return {p: t for p, t in self.texts.items() if p.endswith(headers)}
 
     def report(self, path: str, code: str, message: str, severity: DiagnosticSeverity, hint: str | None = None) -> None:
         self.diagnostics.setdefault(path, []).append(Diagnostic(code, message, severity, "project", hint=hint))
@@ -123,7 +127,9 @@ class ProjectModel:
 
 
 def choose_languages(files: list[dict[str, Any]], target: str | None) -> tuple[str, str]:
-    counts = {lang: sum(1 for f in files if f["category"] == "source" and f["language"] == lang) for lang in TARGETS}
+    headers = (".h", ".hpp", ".hh")  # a header is not a module: it does not choose the language of the project
+    counts = {lang: sum(1 for f in files if f["category"] == "source" and f["language"] == lang and not f["path"].endswith(headers))
+              for lang in TARGETS}
     if target:
         sources = [lang for lang, targets in TARGETS.items() if target in targets]
         if not sources:
@@ -161,13 +167,15 @@ def build_model(
         analyzed[path] = text
         model.analyses[path] = engine.analyze(AnalysisRequest(source_language, path, text))
 
+    if source_language == "cpp":
+        _header_structures(model, adapter)
     resolver = ModuleResolver(source_language, set(model.modules), _tsconfig_aliases(model.configs), frozenset(model.headers))
     together = getattr(adapter, "parse_project_to_ir", None)
     if callable(together):  # a language whose modules are typed together (JavaScript: calls between modules)
         def internal(importer: str, specifier: str) -> str | None:
             found = resolver.resolve(importer, specifier)
             return found.path if found.status == "internal" else None
-        if source_language == "c":
+        if source_language in ("c", "cpp"):
             model.analyses.update(together(analyzed, internal, headers=model.headers))
         else:
             model.analyses.update(together(analyzed, internal))
@@ -199,6 +207,20 @@ def build_model(
     return model
 
 
+def _header_structures(model: ProjectModel, adapter: Any) -> None:
+    """C++: a structure of a header is defined, in Rust, by the .cpp file of the same name; other files import it from there."""
+    for header, text in model.headers.items():
+        stem = posixpath.splitext(header)[0]
+        owner = next((stem + e for e in (".cpp", ".cc", ".cxx") if stem + e in model.outlines), None)
+        if owner is None:
+            continue
+        found = [s for s in adapter.outline(header, text).symbols if s.kind == "class"]
+        known = {s.name for s in model.outlines[owner].symbols}
+        added = tuple(s for s in found if s.name not in known)
+        if added:
+            model.outlines[owner] = replace(model.outlines[owner], symbols=(*model.outlines[owner].symbols, *added))
+
+
 def _load(model: ProjectModel, source_dir: Path) -> None:
     for record in model.files:
         path, language = record["path"], record["language"]
@@ -219,8 +241,8 @@ def _load(model: ProjectModel, source_dir: Path) -> None:
         if record["category"] == "config":
             model.configs[path] = text
             continue
-        if language == model.source_language:
-            model.texts[path] = text
+        if language == model.source_language or language == "c" and path.endswith(HEADER_EXTENSIONS.get(model.source_language, ())):
+            model.texts[path] = text  # a C++ project may include a C-style header (.h)
             if encoding not in ("utf-8", "utf-8-sig"):
                 model.report(path, "ENCODING_CONVERTED", f"Encodage {encoding} converti en UTF-8.", DiagnosticSeverity.INFO)
         elif language != model.target_language:

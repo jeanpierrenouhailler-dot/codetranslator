@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import posixpath
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from engine.analysis import AnalysisResult
 from engine.analysis.outline import ModuleOutline, OutlineSymbol, RawImport
@@ -18,22 +18,26 @@ from .parser import N, ParseFailure, Parser
 _MAX_PASSES = 50
 
 
-def _failure(path: str, code: str, message: str, line: int, col: int, hint: str | None = None) -> AnalysisResult:
+def _failure(path: str, code: str, message: str, line: int, col: int, hint: str | None = None, language: str = "c",
+             label: str = PARSER_LABEL) -> AnalysisResult:
     position = SourcePosition(max(1, line), max(1, col))
-    location = SourceLocation(path, position, SourcePosition(position.line, position.column + 1), "c")
+    location = SourceLocation(path, position, SourcePosition(position.line, position.column + 1), language)
     return AnalysisResult(
-        status="error", source_language="c", file_path=path, message=f"{code} ligne {line} : {message}",
-        diagnostics=(Diagnostic(code, message, DiagnosticSeverity.ERROR, "c", location, hint),),
-        metadata={"parser_backend": PARSER_LABEL, "blocked": True},
+        status="error", source_language=language, file_path=path, message=f"{code} ligne {line} : {message}",
+        diagnostics=(Diagnostic(code, message, DiagnosticSeverity.ERROR, language, location, hint),),
+        metadata={"parser_backend": label, "blocked": True},
     )
 
 
-def read_header(path: str, source: str) -> Header:
-    """Prototypes and constants of a project header; anything else is recorded as its problem."""
+def read_header(path: str, source: str, parse: Callable[[str], tuple[list[N], list]] | None = None) -> Header:
+    """Prototypes and constants of a project header (C++: and structures); anything else is recorded as its problem."""
     header = Header(path)
     try:
-        tokens, directives, _ = tokenize(source)
-        items = Parser(tokens).unit()
+        if parse is None:
+            tokens, directives, _ = tokenize(source)
+            items = Parser(tokens).unit()
+        else:
+            items, directives = parse(source)
     except LexError as exc:
         header.problem = ("PARSE_ERROR", exc.message, exc.line)
         return header
@@ -62,6 +66,12 @@ def read_header(path: str, source: str) -> Header:
                               f"(seuls la garde d'inclusion{' ' + guard if guard else ''}, #include, #define et #pragma once le sont).", directive.line)
             return header
     for item in items:
+        if item.kind == "struct":
+            header.structs.append(item)
+            continue
+        if item.kind == "using":
+            header.using = True
+            continue
         if item.kind != "prototype":
             what = "une définition de fonction" if item.kind == "function" else "une variable"
             header.problem = ("HEADER_UNSUPPORTED", f"{what} dans un en-tête : seuls les prototypes et les #define y sont pris en charge.", item.line)
@@ -83,26 +93,30 @@ def _trees(sources: Mapping[str, str]) -> tuple[dict[str, tuple], dict[str, Anal
     return trees, failed
 
 
-def _lower_all(trees: dict[str, tuple], headers: dict[str, Header], shared: Shared, project: bool) -> dict[str, AnalysisResult]:
+def _lower_all(trees: dict[str, tuple], headers: dict[str, Header], shared: Shared, project: bool,
+               lowerer_class: type[Lowerer] = Lowerer) -> dict[str, AnalysisResult]:
     results: dict[str, AnalysisResult] = {}
+    language = lowerer_class.language
+    shown = {"c": "C", "cpp": "C++"}.get(language, language)
     for _ in range(_MAX_PASSES):
         shared.changed = False
         results = {}
         for path, (items, directives, comments, used) in trees.items():
-            lowerer = Lowerer(path, items, directives, comments, set(used), headers, shared, project)
+            lowerer = lowerer_class(path, items, directives, comments, set(used), headers, shared, project)
+            label = lowerer.parser_label()
             try:
                 module = lowerer.module()
             except Refused as exc:
                 at = exc.at
-                results[path] = _failure(path, exc.code, exc.message, at.line if at else 1, at.col if at else 1, exc.hint)
+                results[path] = _failure(path, exc.code, exc.message, at.line if at else 1, at.col if at else 1, exc.hint, language, label)
                 continue
             blocked = any(d.severity in (DiagnosticSeverity.ERROR, DiagnosticSeverity.FATAL) for d in lowerer.diagnostics)
             results[path] = AnalysisResult(
-                status="error" if blocked else "completed", source_language="c", file_path=path,
+                status="error" if blocked else "completed", source_language=language, file_path=path,
                 message="Constructions non prises en charge détectées — traduction bloquée." if blocked
-                else f"Analyse C vers IR v{CURRENT_IR_VERSION} réussie.",
+                else f"Analyse {shown} vers IR v{CURRENT_IR_VERSION} réussie.",
                 ir_module=module, diagnostics=tuple(lowerer.diagnostics),
-                metadata={"parser_backend": PARSER_LABEL, "blocked": blocked},
+                metadata={"parser_backend": label, "blocked": blocked},
             )
         if not shared.changed:
             break

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.0 — Non publiée (Phase 5 : C++ → Rust)
+
+### Ajouté
+- C++ → Rust, pour un fichier ou un projet. C++ devient aussi un langage source (C++17 de Linux x86-64). L'analyseur C++ (`languages/cpp/source/`) prolonge celui du C : même lexique (avec les mots du C++, `::` et `and`/`or`/`not`), mêmes types et mêmes conversions explicites, par des points d'extension de l'abaissement C (aucune deuxième implémentation du C).
+- Traduits : références en paramètre (`int&` → `&mut i32`, `const T&` → `&T`, lecture `*x`, appel `f(&mut a)`) ; `std::vector<T>` (y compris imbriqués) → `Vec<T>` : `push_back`, `pop_back`, `back`, `front`, `size`, `empty`, `clear`, `resize`, `at`, `[]`, `==`/`!=`, constructeurs `(n)` et `(n, valeur)`, listes `{…}` ; structures et classes sans héritage → `struct` + `impl` : champs publics ou privés, valeurs par défaut des champs, un constructeur avec liste d'initialisation → `fn new`, méthodes (`const` → `&self`, sinon `&mut self`), `this->`, initialisation `{a, b}` ; boucles `for (auto& v : c)`, `for (const auto& v : c)`, `for (int v : c)` sur un vecteur ou un tableau ; `auto` ; initialisation `{}` ; arguments par défaut ; `static_cast` et conversions fonctionnelles ; `constexpr` ; `std::cout`/`std::cerr` avec `<<`, `std::endl`, `'\n'` → `print!`/`eprint!` au texte identique (nombres décimaux au format du flux C++ par une fonction `fmt_g` : 6 chiffres significatifs, `-0`, `inf`, `nan`) ; `std::sort` (y compris de nombres décimaux), `std::reverse`, `std::swap`, `std::min`, `std::max`, `<cmath>`, `printf` ; `using namespace std;`.
+- La sémantique de valeur du C++ est gardée : une copie d'un vecteur ou d'une structure devient `.clone()`, un vecteur passé par valeur est cloné à l'appel, les structures sans vecteur dérivent `Copy`.
+- Bloqué ce que Rust refuserait : une même variable passée à deux références dont l'une modifiable (`REFERENCE_ALIASING`), un élément d'un vecteur lu pendant qu'un autre élément du même vecteur est modifié (`BORROW_CONFLICT`), une boucle `for` sur un conteneur que son corps modifie (`RANGE_FOR_MODIFIES_CONTAINER`), une conversion qui perd de l'information dans `{}` (`NARROWING_CONVERSION`, erreur en C++ aussi).
+- Bloqués, avec un diagnostic : modèles (`template`), héritage, méthodes virtuelles, surcharges de fonctions, plusieurs constructeurs, destructeurs, opérateurs surchargés, méthodes définies hors de la classe, espaces de noms déclarés, pointeurs, `new`/`delete`, références locales ou rendues, lambdas, exceptions, `std::string`, `std::map` et les autres conteneurs, itérateurs (`v.begin()` hors de `sort`/`reverse`), `std::vector<bool>`, vecteurs globaux, manipulateurs de flux (`std::fixed`, `std::setprecision`), variables `static` locales, attributs `[[…]]`, `enum class`, noms de `std` sans `std::` ni `using namespace std;` (`UNDEFINED_SYMBOL`). Avertissement `EVALUATION_ORDER` quand deux opérandes appellent des fonctions à effets.
+- Projets C++ (`.cpp`, `.cc`, `.cxx`, en-têtes `.h`, `.hpp`, `.hh`) : chaque fichier source devient un module de la bibliothèque Cargo ; une structure d'un en-tête est définie dans le module du fichier `.cpp` du même nom, les autres fichiers l'importent (`use crate::geometry::{Point, perimeter};`). Lanceur source `g++ -std=c++17 … -o programme && ./programme`.
+- Validation en sandbox : la source est compilée par `g++ -std=c++17 -D_GLIBCXX_ASSERTIONS -fsanitize=address,undefined`. Un indice hors limites, un `pop_back`/`back` sur un vecteur vide ou une taille de vecteur impossible arrêtent les deux programmes et sont comparés par leur nature (règle `UNDEFINED_BEHAVIOUR`). Le pilote C++ inclut chaque module dans une unité de compilation propre ; une référence modifiable passée à la fonction est comparée après l'appel. Une fonction qui prend une structure n'a pas de valeurs de test (vérifiée à travers ses appelants).
+- Suite de conformité : sens `cpp->rust` (99 cas, catalogue `cpp_to_rust.txt` : 63 identiques, 1 avertissement, 35 bloqués, dont 1 projet à en-tête ; chaque cas est traduit dans son propre projet). 886 cas en tout.
+- Interface : source « C++ (sous-ensemble) » et cible « Rust (depuis C ou C++) » dans Traduction, exemple C++ → Rust ; cible « Rust (depuis C ou C++) » dans Projets ; ligne C++ → Rust sur l'accueil.
+
+### Modifié
+- Un caractère calculé à l'exécution (`%c` de `printf`, `putchar`, `std::cout << c`) est écrit en Rust comme un octet brut, comme en C et en C++ : `print!` écrivait un octet au-delà de 127 sous la forme de deux octets UTF-8.
+- Le résumé d'un fichier C++ garde `const` dans les signatures.
+- Moteur `0.11.0-phase5`.
+
 ## 0.10.0 — Non publiée (Phase 5 : C → Rust)
 
 ### Ajouté

@@ -104,9 +104,10 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
         name="cpp-check", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1024, max_processes=16,
         cpu_quota_percent=100, max_stdout_bytes=MB,
     ),
-    ("cpp", "run"): ExecutionPolicy(  # cxx.py compiles (g++, cc1plus, as, ld), then the program replaces it
-        name="cpp-run", timeout_seconds=30, max_cpu_seconds=30, max_memory_mb=1024, max_processes=16,
+    ("cpp", "run"): ExecutionPolicy(  # cxx.py or native.py compile (g++, cc1plus, as, ld), then run the program or each case
+        name="cpp-run", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1024, max_processes=16,
         cpu_quota_percent=100, allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+        max_file_bytes=64 * MB, max_workspace_bytes=192 * MB,
     ),
     ("c", "check"): ExecutionPolicy(  # gcc -fsyntax-only starts cc1 for each file
         name="c-check", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=512, max_processes=16,

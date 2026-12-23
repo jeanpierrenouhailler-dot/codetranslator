@@ -90,6 +90,7 @@ class Var:
     ctype: CType
     kind: str  # local | param | global | constant
     written: bool = False
+    known: int | float | bool | None = None  # C++: value of a constant local, when it is known
 
 
 @dataclass
@@ -101,6 +102,8 @@ class Header:
     macros: list[Directive] = field(default_factory=list)
     includes: list[tuple[str, bool, int]] = field(default_factory=list)  # (name, system, line)
     problem: tuple[str, str, int] | None = None
+    structs: list[N] = field(default_factory=list)  # C++: structures defined in the header
+    using: bool = False  # C++: the header says using namespace std;
 
 
 @dataclass
@@ -111,6 +114,7 @@ class Shared:
     mutable: dict[tuple[str, str], list[bool]] = field(default_factory=dict)  # (module, function) -> written slices
     impure: set[tuple[str, str]] = field(default_factory=set)  # functions with an observable effect
     changed: bool = False
+    paths: set[str] = field(default_factory=set)  # the modules of the project (C++: owners of header structures)
 
     def mark_impure(self, module: str, name: str) -> None:
         if (module, name) not in self.impure:
@@ -141,9 +145,14 @@ def parse_tree(source: str) -> tuple[list[N], list[Directive], list[tuple[int, s
 
 
 class Lowerer:
+    language = "c"
+    char_type = I32  # type of a character constant: int in C, char in C++
+    extension = ".c"
+
     def __init__(self, path: str, items: list[N], directives: list[Directive], comments: list[tuple[int, str]],
                  used_types: set[str], headers: dict[str, Header], shared: Shared, project: bool) -> None:
         self.path, self.items, self.directives, self.comments = path, items, directives, comments
+        self.where = path  # file of the positions reported (a header, for what is lowered from it)
         self.used_types = used_types
         self.headers, self.shared, self.project = headers, shared, project
         self.diagnostics: list[Diagnostic] = []
@@ -164,10 +173,13 @@ class Lowerer:
         if at is None:
             return None
         position = SourcePosition(max(1, at.line), max(1, at.col))
-        return SourceLocation(self.path, position, SourcePosition(position.line, position.column + 1), "c")
+        return SourceLocation(self.where, position, SourcePosition(position.line, position.column + 1), self.language)
 
     def report(self, code: str, message: str, at: N | None, severity: DiagnosticSeverity = DiagnosticSeverity.ERROR, hint: str | None = None) -> None:
-        self.diagnostics.append(Diagnostic(code, message, severity, "c", self.location(at), hint))
+        self.diagnostics.append(Diagnostic(code, message, severity, self.language, self.location(at), hint))
+
+    def known_headers(self) -> frozenset[str]:
+        return SYSTEM_HEADERS
 
     def refuse(self, code: str, message: str, at: N | None, hint: str | None = None) -> NoReturn:
         raise Refused(code, message, at, hint)
@@ -180,9 +192,9 @@ class Lowerer:
                 if name is None:
                     self.refuse("PREPROCESSOR_UNSUPPORTED", f"#include illisible : {directive.rest}", _at(directive))
                 if system:
-                    if name not in SYSTEM_HEADERS:
+                    if name not in self.known_headers():
                         self.refuse("INCLUDE_UNSUPPORTED", f"<{name}> n'est pas pris en charge (en-têtes connus : "
-                                    f"{', '.join(sorted(SYSTEM_HEADERS))}).", _at(directive))
+                                    f"{', '.join(sorted(self.known_headers()))}).", _at(directive))
                     self.system.add(name)
                     continue
                 header = self.find_header(name)
@@ -194,7 +206,7 @@ class Lowerer:
                     self.refuse(code, f"{header.path} ligne {line} : {message}", _at(directive))
                 for sub, sub_system, line in header.includes:
                     if sub_system:
-                        if sub not in SYSTEM_HEADERS:
+                        if sub not in self.known_headers():
                             self.refuse("INCLUDE_UNSUPPORTED", f"{header.path} inclut <{sub}>, non pris en charge.", _at(directive))
                         self.system.add(sub)
                     else:
@@ -202,13 +214,17 @@ class Lowerer:
                 self.local_headers.append(header)
                 for macro in header.macros:
                     self.define(macro, header.path)
+                self.header_included(header)
             elif directive.name == "define":
                 self.define(directive, None)
             elif directive.name == "pragma" and directive.rest.strip() == "once":
                 continue
             else:
-                self.refuse("PREPROCESSOR_UNSUPPORTED", f"#{directive.name} n'est pas pris en charge dans un fichier .c "
+                self.refuse("PREPROCESSOR_UNSUPPORTED", f"#{directive.name} n'est pas pris en charge dans un fichier {self.extension} "
                             "(seuls #include et #define NOM valeur le sont).", _at(directive))
+
+    def header_included(self, header: Header) -> None:
+        """A hook for what a header brings besides prototypes and macros (C++: its structs)."""
 
     def find_header(self, name: str) -> Header | None:
         here = posixpath.dirname(self.path)
@@ -216,6 +232,12 @@ class Lowerer:
             if candidate in self.headers:
                 return self.headers[candidate]
         return None
+
+    def tokens_of(self, text: str) -> tuple[list[Token], list[Directive], list[tuple[int, str]]]:
+        return tokenize(text)
+
+    def parser_of(self, tokens: list[Token]) -> Parser:
+        return Parser(tokens)
 
     def define(self, directive: Directive, origin: str | None) -> None:
         match = re.match(r"([A-Za-z_]\w*)(\()?", directive.rest)
@@ -231,8 +253,8 @@ class Lowerer:
         if name in self.macros:
             self.refuse("MACRO_UNSUPPORTED", f"La macro '{name}' est définie deux fois.", _at(directive))
         try:
-            tokens, inner, _ = tokenize(body)
-            parser = Parser(tokens)
+            tokens, inner, _ = self.tokens_of(body)
+            parser = self.parser_of(tokens)
             expr = parser.expression()
             if parser.tok.kind != "eof" or inner:
                 raise ParseFailure("MACRO_UNSUPPORTED", "", 0, 0)
@@ -283,14 +305,25 @@ class Lowerer:
             self.refuse("UNDEFINED_SYMBOL", f"'{what}' est utilisé sans #include <{header}>.", at)
 
     # -- module ----------------------------------------------------------------------------
-    def module(self) -> IRModule:
-        self.directives_of_module()
+    def check_used_types(self) -> None:
         for name in sorted(self.used_types):
             header = "stdbool.h" if name == "bool" else STANDARD_TYPES.get(name, ("", ""))[1]
             if name == "size_t" and not self.system & {"stdio.h", "stdlib.h", "stddef.h"}:
                 self.refuse("UNDEFINED_SYMBOL", "'size_t' est utilisé sans #include <stddef.h>.", None)
             if header and header not in self.system:
                 self.refuse("UNDEFINED_SYMBOL", f"'{name}' est utilisé sans #include <{header}>.", None)
+
+    def declare_types(self) -> None:
+        """A hook: the types a module defines (C++ structs), declared before its functions."""
+
+    def lower_types(self) -> tuple:
+        """A hook: the IR classes of the module (C++ structs)."""
+        return ()
+
+    def module(self) -> IRModule:
+        self.directives_of_module()
+        self.check_used_types()
+        self.declare_types()
         for included in self.local_headers:
             for proto in included.prototypes:
                 self.declare(proto, included.path)
@@ -304,6 +337,7 @@ class Lowerer:
         for item in self.items:
             if item.kind == "function":
                 functions.append(self.function(item))
+        classes = self.lower_types()
         for name, signature in self.functions.items():
             if not signature.defined:
                 found = self.shared.signatures.get(name)
@@ -325,14 +359,20 @@ class Lowerer:
             )
             for module, names in sorted(self.imports.items())
         )
-        stem = posixpath.basename(self.path).removesuffix(".c") or "module"
+        stem = posixpath.splitext(posixpath.basename(self.path))[0] or "module"
         return IRModule(
             id=generate_stable_id("module", stem, self.path), name=stem, path=self.path,
-            provenance=ProvenanceMetadata("c", "c-subset", ADAPTER_VERSION, PARSER_LABEL),
+            provenance=ProvenanceMetadata(self.language, f"{self.language}-subset", self.adapter_version(), self.parser_label()),
             schema_version=CURRENT_IR_VERSION, imports=imports, constants=tuple(constants), variables=tuple(variables),
-            functions=tuple(functions), comments=self.header_comments(),
+            functions=tuple(functions), classes=classes, comments=self.header_comments(),
             diagnostics=tuple(self.diagnostics),
         )
+
+    def adapter_version(self) -> str:
+        return ADAPTER_VERSION
+
+    def parser_label(self) -> str:
+        return PARSER_LABEL
 
     def header_comments(self) -> tuple[str, ...]:
         """Comments at the top of the file, before its first directive or declaration."""
@@ -838,7 +878,8 @@ class Lowerer:
                 return self.refuse("PARSE_ERROR", f"Caractère invalide : {exc}.", node)
             if len(text) != 1 or ord(text) > 127:
                 self.refuse("CHAR_UNSUPPORTED", "Seuls les caractères ASCII simples sont pris en charge entre apostrophes.", node)
-            return IRExpression(_id("expr"), "literal", raw=text, value_type=ir_type(I32), literal_type="char", location=loc), I32
+            char = self.char_type
+            return IRExpression(_id("expr"), "literal", raw=text, value_type=ir_type(char), literal_type="char", location=loc), char
         if kind == "bool":
             self.require("stdbool.h", "true" if node.value else "false", node)
             return _bool(node.value), BOOL

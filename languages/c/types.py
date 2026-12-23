@@ -23,13 +23,19 @@ C_NAMES = {
 
 @dataclass(frozen=True)
 class CType:
-    """A scalar (`name`), or an array of `element` (`size` None: a parameter, which C passes as a pointer)."""
+    """A scalar (`name`), or an array of `element` (`size` None: a parameter, which C passes as a pointer).
+
+    C++ adds `vec` (std::vector of `element`), `struct` (named by `tag`) and references (`ref`:
+    "mut" for T&, "const" for const T&, on a parameter only).
+    """
 
     name: str
     element: CType | None = None
     size: int | None = None
     size_text: str | None = None  # the size as written, when it is a constant's name
     const: bool = False
+    ref: str | None = None
+    tag: str | None = None
 
     @property
     def is_array(self) -> bool:
@@ -51,10 +57,33 @@ class CType:
     def is_unsigned(self) -> bool:
         return self.name.startswith("u")
 
+    @property
+    def is_vector(self) -> bool:
+        return self.name == "vec"
+
+    @property
+    def is_struct(self) -> bool:
+        return self.name == "struct"
+
+    @property
+    def is_scalar(self) -> bool:
+        return self.is_arithmetic
+
     def plain(self) -> CType:
-        return CType(self.name, self.element, self.size, self.size_text) if self.const else self
+        return CType(self.name, self.element, self.size, self.size_text, ref=self.ref, tag=self.tag) if self.const else self
+
+    def referent(self) -> CType:
+        """The type a reference designates (the type itself when it is not a reference)."""
+        return CType(self.name, self.element, self.size, self.size_text, tag=self.tag) if self.ref or self.const else self
 
     def describe(self) -> str:
+        if self.ref:
+            return f"{'const ' if self.ref == 'const' else ''}{self.referent().describe()}&"
+        if self.is_vector:
+            assert self.element is not None
+            return f"std::vector<{self.element.describe()}>"
+        if self.is_struct:
+            return self.tag or "struct"
         if self.is_array:
             assert self.element is not None
             return f"{self.element.describe()}[{'' if self.size is None else self.size}]"
@@ -120,7 +149,20 @@ def literal_type(value: int, suffix: str, decimal: bool) -> CType | None:
 
 
 def ir_type(t: CType, mutable: bool = False) -> IRType:
-    """IR form. An array parameter is a slice: `type:slice_mut` marks one the function writes through."""
+    """IR form. An array parameter is a slice: `type:slice_mut` marks one the function writes through.
+
+    C++: `type:vec` (generic over its element), `type:struct` (named by the struct), and a reference
+    `type:ref_mut` or `type:ref` around the type it designates.
+    """
+    if t.ref:
+        inner = ir_type(t.referent())
+        return IRType("type:ref_mut" if t.ref == "mut" else "type:ref", "ref", "generic", (inner,))
+    if t.is_vector:
+        assert t.element is not None
+        return IRType("type:vec", "vec", "generic", (ir_type(t.element),))
+    if t.is_struct:
+        assert t.tag is not None
+        return IRType("type:struct", t.tag, "named")
     if t.is_array:
         assert t.element is not None
         args: tuple[IRType, ...] = (ir_type(t.element),)
@@ -136,6 +178,16 @@ def from_ir(t: IRType | None) -> CType | None:
     """Back from the IR form (other modules of the project are read through their IR)."""
     if t is None:
         return None
+    if t.name == "ref" and t.type_args:
+        inner = from_ir(t.type_args[0])
+        if inner is None:
+            return None
+        return CType(inner.name, inner.element, inner.size, inner.size_text, ref="mut" if t.id == "type:ref_mut" else "const", tag=inner.tag)
+    if t.name == "vec" and t.type_args:
+        element = from_ir(t.type_args[0])
+        return CType("vec", element) if element is not None else None
+    if t.id == "type:struct":
+        return CType("struct", tag=t.name)
     if t.name == "array" and t.type_args:
         element = from_ir(t.type_args[0])
         if element is None:

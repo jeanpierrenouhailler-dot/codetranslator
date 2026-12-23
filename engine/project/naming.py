@@ -57,7 +57,7 @@ def plan_layout(paths: list[str], source: str, occupied: set[str], target_langua
             _claim(layout, taken, path, target)
         return layout
 
-    if source == "c" and target_language == "rust":
+    if source in ("c", "cpp") and target_language == "rust":
         from languages.rust.naming import rust_paths
 
         targets, layout.renamed = rust_paths(paths)

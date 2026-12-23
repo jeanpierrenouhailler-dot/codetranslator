@@ -42,8 +42,9 @@ DIRECTIONS = {
     "python->cpp": ("python", "cpp", "python_to_typescript.txt+python_to_cpp.txt"),
     "javascript->typescript": ("javascript", "typescript", "javascript_to_typescript.txt"),
     "c->rust": ("c", "rust", "c_to_rust.txt"),
+    "cpp->rust": ("cpp", "rust", "cpp_to_rust.txt"),
 }
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c", "cpp": ".cpp"}
 CONSTRUCTS = {
     "variables": "Variables et constantes",
     "primitifs": "Types primitifs et opérateurs",
@@ -72,7 +73,8 @@ _FINGERPRINTED = (
     "languages/java", "languages/cpp", "languages/c", "languages/rust", "engine/families.py", "engine/ir", "engine/validation",
     "engine/core", "engine/project", "engine/analysis", "engine/translation", "engine/conformance/catalog",
     "engine/conformance/harness", "engine/conformance/cases.py", "engine/conformance/compare.py",
-    "engine/conformance/validator.py", "engine/conformance/suite.py",
+    "engine/conformance/validator.py", "engine/conformance/suite.py", "engine/conformance/native_driver.py",
+    "engine/conformance/cpp_driver.py", "sandbox",
 )
 
 
@@ -212,10 +214,10 @@ _CHUNK = 12  # single-file cases per project: projects run side by side, one pro
 def _units(direction: str) -> list[list[str]]:
     """Split a direction into projects: single-file cases together by chunks, each multi-file case alone.
 
-    C cases are always alone: their functions (f, main) would be defined twice in one program.
+    C and C++ cases are always alone: their functions (f, main) would be defined twice in one program.
     """
     cases = load_catalog(direction)
-    if DIRECTIONS[direction][0] == "c":
+    if DIRECTIONS[direction][0] in ("c", "cpp"):
         return [[c.id] for c in cases]
     single = [c.id for c in cases if len(c.files) == 1]
     return [single[i : i + _CHUNK] for i in range(0, len(single), _CHUNK)] + [[c.id] for c in cases if len(c.files) > 1]

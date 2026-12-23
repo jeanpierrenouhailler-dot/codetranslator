@@ -117,6 +117,9 @@ def compare_calls(source: dict[str, Any], target: dict[str, Any]) -> dict[str, A
     for before, after in zip(source["args_after"], target["args_after"], strict=True):
         if before["t"] in ("array", "object") and same_value(before, after, rules) is False and "arguments" not in differences:
             differences.append("arguments")
+        elif before["t"] == "ref" and "arguments" not in differences:  # C++: a variable passed by reference, after the call
+            if after.get("t") != "ref" or same_value(before["v"], after["v"], rules) is False:
+                differences.append("arguments")
     return _outcome(differences, unknown, rules)
 
 
