@@ -108,6 +108,24 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
         name="cpp-run", timeout_seconds=30, max_cpu_seconds=30, max_memory_mb=1024, max_processes=16,
         cpu_quota_percent=100, allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
     ),
+    ("c", "check"): ExecutionPolicy(  # gcc -fsyntax-only starts cc1 for each file
+        name="c-check", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=512, max_processes=16,
+        cpu_quota_percent=100, max_stdout_bytes=MB,
+    ),
+    ("c", "run"): ExecutionPolicy(  # native.py compiles with the sanitizers (gcc, cc1, as, ld), then runs each case
+        name="c-run", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1024, max_processes=16,
+        cpu_quota_percent=100, allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+        max_file_bytes=64 * MB, max_workspace_bytes=192 * MB,
+    ),
+    ("rust", "check"): ExecutionPolicy(  # rustc --emit=metadata: no code generated, nothing linked
+        name="rust-check", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1024, max_processes=64,
+        cpu_quota_percent=200, max_stdout_bytes=MB, max_file_bytes=64 * MB, max_workspace_bytes=192 * MB,
+    ),
+    ("rust", "run"): ExecutionPolicy(  # native.py compiles the library and the program (rustc, cc, ld), then runs them
+        name="rust-run", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1536, max_processes=64,
+        cpu_quota_percent=200, allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+        max_file_bytes=64 * MB, max_workspace_bytes=192 * MB,
+    ),
 }
 
 

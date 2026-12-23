@@ -1,0 +1,511 @@
+# Catalogue de conformité C -> Rust.
+# Chaque cas est traduit seul (un projet par cas), puis la source (gcc avec -fsanitize=address,undefined)
+# et sa traduction (rustc) sont exécutées dans la sandbox avec les mêmes entrées.
+# Format : #### id | construction | same/warned/blocked | CODES | [["fonction", [arguments]], ...]
+#### locals_and_constants | variables | same | |
+#define SCALE 3
+const int OFFSET = 7;
+
+int f(int a) {
+    int b = a * SCALE;
+    int c;
+    c = b + OFFSET;
+    return c;
+}
+#### mutable_global | variables | same | | [["f", [1]], ["f", [5]]]
+static int counter = 0;
+int total = 10;
+
+int f(int step) {
+    counter += step;
+    total = total + counter;
+    return total;
+}
+#### several_declarators | variables | same | |
+int f(int a) {
+    int x = a, y = 2, z;
+    z = x * y;
+    return x + y + z;
+}
+#### shadowing_global | variables | blocked | NAME_SHADOWING |
+int value = 3;
+
+int f(int a) {
+    int value = a;
+    return value;
+}
+#### integer_arithmetic | primitifs | same | |
+int f(int a, int b) {
+    return a * 3 + b - (a % 4) + (b / 3);
+}
+#### negative_division | primitifs | same | | [["f", [-7, 2]], ["f", [7, -2]], ["f", [-7, -2]]]
+int f(int a, int b) {
+    return a / b * 100 + a % b;
+}
+#### signed_overflow | primitifs | same | | [["f", [2147483647]], ["f", [-2147483647]]]
+int f(int a) {
+    return a + 1;
+}
+#### unsigned_wraparound | primitifs | same | | [["f", [0]], ["f", [4294967295]]]
+unsigned int f(unsigned int a) {
+    unsigned int b = a - 1;
+    b *= 3u;
+    return b + 2u;
+}
+#### bitwise_and_shifts | primitifs | same | |
+int f(int a, int b) {
+    return (a & 0xff) | (b ^ 5) | (~a & 3) | ((a & 7) << 2) | ((b & 0x7f) >> 1);
+}
+#### char_arithmetic | primitifs | same | | [["f", [97]], ["f", [65]], ["f", [122]]]
+char f(char c) {
+    if (c >= 'a' && c <= 'z') {
+        return c - 'a' + 'A';
+    }
+    return c;
+}
+#### mixed_int_double | primitifs | same | |
+double f(int a, double x) {
+    return a / 2 + x * a - 1.5f;
+}
+#### long_and_short | primitifs | same | |
+long f(short s, long l) {
+    long long big = 3000000000LL;
+    return s * 2 + l + big / 1000;
+}
+#### bool_values | primitifs | same | |
+#include <stdbool.h>
+
+bool f(int a, bool flag) {
+    bool positive = a > 0;
+    return positive != flag || !a;
+}
+#### fixed_width_types | primitifs | same | |
+#include <stdint.h>
+
+int64_t f(int32_t a, uint8_t b) {
+    uint8_t c = b + 200;
+    return (int64_t) a * 1000000 + c;
+}
+#### float_precision | primitifs | same | |
+float f(float x) {
+    float y = x * 0.1f + 1.0f;
+    return y / 3.0f;
+}
+#### limits_constants | primitifs | same | |
+#include <limits.h>
+
+long f(int a) {
+    if (a > 0) return INT_MAX;
+    if (a < 0) return LONG_MIN;
+    return CHAR_BIT + UCHAR_MAX;
+}
+#### printf_string_literal | chaines | same | |
+#include <stdio.h>
+
+void f(int n) {
+    printf("%s : %d\n", "valeur", n);
+    puts("fin");
+}
+#### string_variable | chaines | blocked | STRING_UNSUPPORTED,POINTER_UNSUPPORTED |
+const char *f(int a) {
+    const char *name = "abc";
+    return name;
+}
+#### char_array_text | chaines | blocked | STRING_UNSUPPORTED |
+int f(int a) {
+    char text[] = "abc";
+    return text[0] + a;
+}
+#### explicit_casts | conversions | same | |
+int f(double x, int a) {
+    int t = (int) x;
+    unsigned char c = (unsigned char) a;
+    return t + c + (int) (x * 10.0) % 7;
+}
+#### printf_formats | conversions | same | |
+#include <stdio.h>
+
+void f(int a, double x) {
+    printf("[%d] [%5d] [%-5d] [%05d] [%+d]\n", a, a, a, a, a);
+    printf("[%x] [%X] [%o] [%u]\n", a & 0xfff, a & 0xfff, a & 0777, (unsigned) a);
+    printf("[%.2f] [%8.3f] [%-8.1f] [%f] [%.0f]\n", x, x, x, x, x);
+    printf("[%c] [%%] [%ld]\n", 'A' + (a & 7), (long) a * 3);
+}
+#### printf_program | conversions | same | |
+#include <stdio.h>
+
+int square(int x) {
+    return x * x;
+}
+
+int main(void) {
+    for (int i = 1; i <= 3; i++) {
+        printf("%d^2 = %d\n", i, square(i));
+    }
+    putchar('!');
+    putchar('\n');
+    return 0;
+}
+#### printf_scientific | conversions | blocked | FORMAT_UNSUPPORTED |
+#include <stdio.h>
+
+void f(double x) {
+    printf("%e\n", x);
+}
+#### printf_mismatch | conversions | blocked | FORMAT_MISMATCH |
+#include <stdio.h>
+
+void f(double x) {
+    printf("%d\n", x);
+}
+#### recursion | fonctions | same | | [["f", [10]], ["f", [0]], ["f", [1]]]
+long f(int n) {
+    if (n > 30) return -1;
+    if (n < 2) return n;
+    return f(n - 1) + f(n - 2);
+}
+#### static_helper | fonctions | same | |
+static int twice(int x) {
+    return x * 2;
+}
+
+int f(int a) {
+    return twice(a) + twice(twice(a));
+}
+#### prototype_before_definition | fonctions | same | |
+static int helper(int x);
+
+int f(int a) {
+    return helper(a) - 1;
+}
+
+static int helper(int x) {
+    return x * x;
+}
+#### void_function_output | fonctions | same | |
+#include <stdio.h>
+
+void f(int a) {
+    if (a < 0) {
+        printf("négatif\n");
+        return;
+    }
+    printf("%d\n", a);
+}
+#### missing_return | fonctions | blocked | MISSING_RETURN |
+int f(int a) {
+    if (a > 0) {
+        return 1;
+    }
+}
+#### variadic_function | fonctions | blocked | PARSE_ERROR,UNSUPPORTED_CONSTRUCT |
+int f(int count, ...) {
+    return count;
+}
+#### default_parameter | parametres_defaut | blocked | PARSE_ERROR |
+int f(int a, int b = 2) {
+    return a + b;
+}
+#### function_pointer | fonctions_anonymes | blocked | FUNCTION_POINTER_UNSUPPORTED |
+static int twice(int x) { return x * 2; }
+
+int f(int a) {
+    int (*op)(int) = twice;
+    return op(a);
+}
+#### if_else_chain | conditions | same | |
+int f(int score) {
+    if (score >= 90) {
+        return 4;
+    } else if (score >= 70) {
+        return 3;
+    } else if (score >= 0) {
+        return 1;
+    } else {
+        return -1;
+    }
+}
+#### integer_truthiness | conditions | same | |
+int f(int a, int b) {
+    if (a && !b) return 1;
+    if (a || b) return 2;
+    return 0;
+}
+#### ternary | conditions | same | |
+int f(int a, int b) {
+    int m = a > b ? a : b;
+    return m < 0 ? -m : m;
+}
+#### switch_statement | conditions | same | | [["f", [0]], ["f", [1]], ["f", [2]], ["f", [3]], ["f", [9]]]
+int f(int day) {
+    int kind;
+    switch (day) {
+    case 0:
+    case 6:
+        kind = 2;
+        break;
+    case 1:
+        kind = 1;
+        break;
+    default:
+        kind = 0;
+        break;
+    }
+    return kind;
+}
+#### switch_fallthrough | conditions | blocked | SWITCH_FALLTHROUGH |
+int f(int a) {
+    int r = 0;
+    switch (a) {
+    case 1:
+        r += 1;
+    case 2:
+        r += 2;
+        break;
+    }
+    return r;
+}
+#### for_loop | boucles | same | |
+long f(int n) {
+    long total = 0;
+    for (int i = 0; i < n; i++) {
+        total += i * i;
+    }
+    return total;
+}
+#### loop_break_continue | boucles | same | |
+int f(int n) {
+    int found = 0;
+    for (int i = 0; i < 100; i++) {
+        if (i % 3 == 0) continue;
+        if (i > n) break;
+        found += i;
+    }
+    return found;
+}
+#### while_loop | boucles | same | | [["f", [27]], ["f", [1]], ["f", [7]]]
+int f(int n) {
+    int steps = 0;
+    while (n > 1 && steps < 1000) {
+        n = n % 2 == 0 ? n / 2 : 3 * n + 1;
+        steps++;
+    }
+    return steps;
+}
+#### do_while_continue | boucles | same | |
+int f(int n) {
+    int total = 0;
+    int i = 0;
+    do {
+        i++;
+        if (i % 2 == 0) continue;
+        total += i;
+    } while (i < n);
+    return total;
+}
+#### countdown_loop | boucles | same | |
+#include <stdio.h>
+
+void f(int n) {
+    for (int i = n; i >= 0; i--) {
+        printf("%d ", i);
+    }
+    printf("\n");
+}
+#### unusual_for | boucles | same | |
+int f(int n) {
+    int a = 0, b = 1;
+    int i;
+    for (i = 0; i < n && b < 1000; i += 2) {
+        if (i == 4) continue;
+        a = a + b;
+        b = a + b;
+    }
+    return a + b + i;
+}
+#### goto_loop | boucles | blocked | GOTO_UNSUPPORTED |
+int f(int n) {
+    int i = 0;
+again:
+    i++;
+    if (i < n) goto again;
+    return i;
+}
+#### array_parameter | listes | same | |
+long f(const int values[], int n) {
+    long total = 0;
+    for (int i = 0; i < n; i++) total += values[i];
+    return total;
+}
+#### array_written_through | listes | same | |
+void f(int values[], int n) {
+    for (int i = 0; i < n; i++) {
+        values[i] = values[i] * 2 + 1;
+    }
+}
+#### local_array_and_sizeof | listes | same | |
+int f(int a) {
+    int table[] = {4, 8, 15, 16, 23, 42};
+    int n = sizeof(table) / sizeof(table[0]);
+    int total = 0;
+    for (int i = 0; i < n; i++) total += table[i] * a;
+    return total;
+}
+#### array_out_of_bounds | listes | same | | [["f", [2]], ["f", [3]], ["f", [-1]]]
+int f(int i) {
+    int table[3] = {1, 2, 3};
+    return table[i];
+}
+#### two_dimensional_array | listes | same | |
+#define ROWS 3
+#define COLS 4
+
+int f(int a) {
+    int grid[ROWS][COLS];
+    for (int r = 0; r < ROWS; r++)
+        for (int c = 0; c < COLS; c++)
+            grid[r][c] = r * a + c;
+    return grid[2][3] + grid[1][0];
+}
+#### variable_length_array | listes | blocked | VLA_UNSUPPORTED |
+int f(int n) {
+    int table[n];
+    table[0] = 1;
+    return table[0];
+}
+#### pointer_parameter | listes | blocked | POINTER_UNSUPPORTED |
+int f(int *p) {
+    return *p;
+}
+#### struct_as_record | dictionnaires | blocked | STRUCT_UNSUPPORTED |
+struct point { int x; int y; };
+
+int f(int a) {
+    struct point p = {a, 2};
+    return p.x + p.y;
+}
+#### struct_with_operations | classes | blocked | STRUCT_UNSUPPORTED,TYPEDEF_UNSUPPORTED |
+typedef struct { int count; } counter_t;
+
+int f(int a) {
+    counter_t c = {a};
+    c.count++;
+    return c.count;
+}
+#### embedded_struct | heritage | blocked | STRUCT_UNSUPPORTED |
+struct base { int id; };
+struct derived { struct base base; int extra; };
+
+int f(int a) {
+    struct derived d = {{a}, 1};
+    return d.base.id + d.extra;
+}
+#### division_by_zero | exceptions | same | | [["f", [7, 0]], ["f", [7, 2]], ["f", [-2147483647, -1]]]
+int f(int a, int b) {
+    return a / b;
+}
+#### exit_status | exceptions | same | | [["f", [-3]], ["f", [4]]]
+#include <stdio.h>
+#include <stdlib.h>
+
+int f(int a) {
+    if (a < 0) {
+        printf("erreur\n");
+        exit(EXIT_FAILURE);
+    }
+    return a * 2;
+}
+#### setjmp_longjmp | exceptions | blocked | INCLUDE_UNSUPPORTED,HEADER_UNSUPPORTED,LIBRARY_UNSUPPORTED |
+#include <setjmp.h>
+
+int f(int a) {
+    return a;
+}
+#### header_and_two_files | modules | same | |
+--- stats.h
+#ifndef STATS_H
+#define STATS_H
+#define WEIGHT 2
+int weighted(int value);
+double mean3(int a, int b, int c);
+#endif
+--- stats.c
+#include "stats.h"
+
+int weighted(int value) {
+    return value * WEIGHT;
+}
+
+double mean3(int a, int b, int c) {
+    return (weighted(a) + weighted(b) + weighted(c)) / (3.0 * WEIGHT);
+}
+--- app.c
+#include <stdio.h>
+#include "stats.h"
+
+int report(int a) {
+    printf("moyenne %.3f\n", mean3(a, a + 1, a + 5));
+    return weighted(a) + WEIGHT;
+}
+
+int main(void) {
+    return report(4) == 10 ? 0 : 1;
+}
+#### math_library | modules | same | |
+#include <math.h>
+
+double f(double x) {
+    return sqrt(fabs(x)) + pow(x, 2.0) + floor(x) + ceil(x / 3.0) + fmod(x, 2.0);
+}
+#### unsupported_library | modules | blocked | INCLUDE_UNSUPPORTED,HEADER_UNSUPPORTED,LIBRARY_UNSUPPORTED |
+#include <string.h>
+
+int f(int a) {
+    return a;
+}
+#### threads | async | blocked | INCLUDE_UNSUPPORTED,HEADER_UNSUPPORTED,LIBRARY_UNSUPPORTED |
+#include <threads.h>
+
+int f(int a) {
+    return a;
+}
+#### static_local_state | generateurs | blocked | STATIC_LOCAL_UNSUPPORTED |
+int f(int a) {
+    static int next = 0;
+    next += a;
+    return next;
+}
+#### compound_literal | comprehensions | blocked | PARSE_ERROR,UNSUPPORTED_CONSTRUCT |
+int f(int a) {
+    int total = 0;
+    for (int i = 0; i < 3; i++) total += ((int[]){a, a * 2, a * 3})[i];
+    return total;
+}
+#### function_like_macro | fonctions | blocked | MACRO_UNSUPPORTED |
+#define SQUARE(x) ((x) * (x))
+
+int f(int a) {
+    return SQUARE(a);
+}
+#### attribute_annotation | decorateurs | blocked | PARSE_ERROR,UNSUPPORTED_CONSTRUCT |
+__attribute__((noinline)) int f(int a) {
+    return a;
+}
+#### enum_type | types_complexes | blocked | ENUM_UNSUPPORTED |
+enum color { RED, GREEN };
+
+int f(int a) {
+    enum color c = GREEN;
+    return c + a;
+}
+#### evaluation_order | fonctions | warned | EVALUATION_ORDER |
+#include <stdio.h>
+
+static int show(int x) {
+    printf("%d\n", x);
+    return x;
+}
+
+int f(int a) {
+    return show(a) - show(a + 1);
+}

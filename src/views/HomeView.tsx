@@ -37,10 +37,10 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     <div className="mx-auto max-w-5xl space-y-10">
       <section className="space-y-5 pt-2">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Phase 5 · Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript (sous-ensembles déterministes) · Licence MIT
+          Phase 5 · Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust (sous-ensembles déterministes) · Licence MIT
         </p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
-          CodeTranslator traduit un sous-ensemble réel entre Python et TypeScript, de Python vers JavaScript, Java et C++, et de JavaScript vers TypeScript.
+          CodeTranslator traduit un sous-ensemble réel entre Python et TypeScript, de Python vers JavaScript, Java et C++, de JavaScript vers TypeScript et de C vers Rust.
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
           Les deux directions passent par une source de vérité Python unique (analyse AST, IR
@@ -137,6 +137,13 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
                   Le code reste celui de JavaScript ; les types viennent de la JSDoc, des valeurs et des appels, vérifiés par tsc --strict.
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">C → Rust</td>
+                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Un fichier C devient un module d’une bibliothèque Cargo, vérifié par rustc ; les conversions implicites du C deviennent explicites.
                 </td>
               </tr>
               <tr>

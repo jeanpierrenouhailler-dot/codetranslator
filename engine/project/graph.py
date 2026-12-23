@@ -14,23 +14,48 @@ from .dependencies import is_stdlib, package_name
 
 @dataclass(frozen=True)
 class Resolution:
-    status: str  # internal | package | stdlib | external | unresolved
+    status: str  # internal | package | stdlib | external | unresolved | header (C: a header of the project, no module)
     path: str | None = None  # internal module path, or directory for a bare package
 
 
 class ModuleResolver:
     """Resolve import specifiers to project files without running the project."""
 
-    def __init__(self, language: str, paths: set[str], aliases: tuple[str, ...] = ()) -> None:
+    def __init__(self, language: str, paths: set[str], aliases: tuple[str, ...] = (), headers: frozenset[str] = frozenset()) -> None:
         self.language = language
         self.paths = paths
+        self.headers = headers  # C: headers (.h) of the project, which are not modules
         self.aliases = aliases  # tsconfig `paths` prefixes, which are recognized but not followed
         self.dirs = {"" if d == "." else d for p in paths for d in _ancestors(p)}
 
     def resolve(self, importer: str, specifier: str, level: int = 0) -> Resolution:
         if self.language == "python":
             return self._python(importer, specifier, level)
+        if self.language == "c":
+            return self._c(importer, specifier)
         return self._typescript(importer, specifier)
+
+    def _c(self, importer: str, specifier: str) -> Resolution:
+        """`<stdio.h>`: a system header. `"util.h"`: from the folder of the file, then from the root (-I .).
+
+        A header is paired with the .c file of the same name, which defines what it declares. The
+        IR of a C file imports the .c files whose functions it calls (`util.c`).
+        """
+        if specifier.startswith("<"):
+            return Resolution("stdlib" if is_stdlib("c", specifier) else "external")
+        for base in (posixpath.join(posixpath.dirname(importer), specifier), specifier):
+            path = posixpath.normpath(base)
+            if path.startswith(".."):
+                continue
+            if path in self.paths:
+                return Resolution("internal", path)
+            if path.endswith(".h"):
+                paired = path.removesuffix(".h") + ".c"
+                if paired in self.paths and paired != importer:
+                    return Resolution("internal", paired)
+                if path in self.headers:
+                    return Resolution("header", path)
+        return Resolution("unresolved")
 
     def _python_module(self, base: str) -> Resolution | None:
         for candidate in (f"{base}/__init__.py" if base else "__init__.py", f"{base}.py"):
@@ -216,6 +241,8 @@ def _import_targets(resolver: ModuleResolver, importer: str, imp: RawImport) -> 
     names = tuple(n for n, _ in imp.names)
     if res.status in ("stdlib", "external"):
         return [(res.status, package_name(resolver.language, imp.specifier), names)]
+    if res.status == "header":  # its prototypes are defined elsewhere: the IR imports name the files
+        return []
     if res.status == "unresolved" or res.path is None:
         return [("unresolved", imp.display, names)]
     targets: list[tuple[str, str, tuple[str, ...]]] = []
@@ -262,7 +289,8 @@ def build_graph(
         if declared_entries and path in declared_entries:
             entries.append({"path": path, "reason": declared_entries[path]})
         elif outline.has_main_guard:
-            entries.append({"path": path, "reason": 'Bloc if __name__ == "__main__"'})
+            reason = "Fonction main()" if resolver.language == "c" else 'Bloc if __name__ == "__main__"'
+            entries.append({"path": path, "reason": reason})
         elif path.endswith("__main__.py"):
             entries.append({"path": path, "reason": "Module __main__.py"})
         elif outline.has_top_level_code and path not in imported and not is_test_file(path):

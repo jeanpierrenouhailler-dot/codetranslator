@@ -1,6 +1,6 @@
 # 📌 Contexte du projet et reste à faire
 
-Point d'étape au **2026-12-22**, pour reprendre le travail sans rien perdre. À tenir à jour en fin de session.
+Point d'étape au **2026-12-23**, pour reprendre le travail sans rien perdre. À tenir à jour en fin de session.
 
 ---
 
@@ -8,14 +8,14 @@ Point d'étape au **2026-12-22**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.9.0** (non publiée), JavaScript → TypeScript dans l'arbre de travail, **pas encore commité**. Dernier commit poussé : `cc6d1dc` (0.8.0 et documentation). |
+| **Version des sources** | **0.10.0** (non publiée), C → Rust dans l'arbre de travail, **pas encore commité**. Dernier commit poussé : `4249054` (0.9.0, JavaScript → TypeScript). |
 | **Dernière préversion publiée** | **0.5.1**, le 2026-12-21 (`v0.5.1` sur GitHub), avec `codetranslator_0.5.1_amd64.deb` et `SHA256SUMS`. Elle ne contient que Python ↔ TypeScript. |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
-| **Moteur** | `0.9.0-phase5`, IR v0.3.0. Moteur Python, bibliothèque standard seule. |
-| **Sens disponibles** | 6, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript. |
-| **Conformité** | 720/720 cas conformes à l'attendu, 42 s, enregistrés le 2026-12-23 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 211 tests (2026-12-23), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, g++ 14.2, Bubblewrap 0.12.0). |
+| **Moteur** | `0.10.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées). Moteur Python, bibliothèque standard seule. |
+| **Sens disponibles** | 7, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust. |
+| **Conformité** | 787/787 cas conformes à l'attendu, 44,5 s, enregistrés le 2026-12-23 (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 225 tests (2026-12-23), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` 0.5.1 (service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -28,13 +28,14 @@ Point d'étape au **2026-12-22**, pour reprendre le travail sans rien perdre. À
 | Python → Java | 135 | 63 | 5 | 67 | 447 | `python_to_typescript.txt` + `python_to_java.txt` |
 | Python → C++ | 142 | 75 | 4 | 63 | 571 | `python_to_typescript.txt` + `python_to_cpp.txt` |
 | JavaScript → TypeScript | 68 | 41 | 0 | 27 | 293 | `javascript_to_typescript.txt` |
+| C → Rust | 67 | 42 | 1 | 24 | 351 | `c_to_rust.txt` (un projet par cas) |
 
 Un catalogue de couche (`python_to_java.txt`, `python_to_cpp.txt`) garde le **même code** que le catalogue Python et ne
 change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la cible.
 
 ### Connecteurs enregistrés
 
-`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 · `cpp` 0.1.0 · `demo-exp` 0.1.0-exp.
+`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 · `cpp` 0.1.0 · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C) · `demo-exp` 0.1.0-exp.
 
 ---
 
@@ -115,7 +116,7 @@ un couple l'exige.
     un résultat, aussi en TypeScript et JavaScript).
   - Essayé dans l'application : exemple C++ (13 cas identiques), démo `03-commerce` vers C++ (9 modules, 61 cas
     identiques, tests 3/3, programme identique).
-- **JavaScript → TypeScript (0.9.0, non commité)** — premier nouveau langage **source** :
+- **JavaScript → TypeScript (0.9.0, commit `4249054`)** — premier nouveau langage **source** :
   - Principe : TypeScript n'ajoute que des types, effacés à l'exécution. Le générateur TypeScript réécrit l'IR
     JavaScript **telle quelle** (aucune fonction `__py*`, `==` gardé, `var` gardé via `scope="function"`, `i++` via
     l'opérateur `"++"`, `throw valeur` et `throw new X(...)` tels quels, appels inchangés, ordre du fichier gardé,
@@ -142,9 +143,37 @@ un couple l'exige.
     exportée vérifiée via ses appelants) ; projet de deux modules sans JSDoc (types déduits des appels entre modules,
     `tsc --strict` accepté, programme et 15 appels identiques).
 
+- **C → Rust (0.10.0, non commité)** — premier langage source qui ne dérive pas du parseur TypeScript :
+  - Analyseur (`languages/c/`) : `lexer.py` (jetons, directives, commentaires), `parser.py` (déclarations,
+    instructions, expressions avec la précédence du C), `types.py` (types de taille fixe, promotions, conversions
+    arithmétiques usuelles), `lower.py` (abaissement vers l'IR, toutes les conversions rendues explicites ; point fixe
+    sur le projet pour savoir quels paramètres tableaux sont écrits et quelles fonctions ont des effets),
+    `frontend.py` (fichier seul, projet avec en-têtes, plan), `adapter.py` (source seulement).
+  - Conventions d'IR : types nommés `i8`…`u64`, `usize`, `f32`, `f64` ; tableau `array` avec une taille
+    (`type:array`) ou tranche (`type:slice`, `type:slice_mut`) ; conversion = opérateur unaire `as` ; `printf` = appel
+    `io.print` de morceaux (`format` porte la spécification Rust) ; `math.<f>`, `limits.<NOM>`, `process.exit` ; bloc C =
+    condition `block_…` toujours vraie ; `switch` = chaîne de `if` ; ternaire = expression `conditional` (ajoutée à
+    `VALID_EXPR_KINDS`).
+  - Générateur (`languages/rust/generator.py`) : `Cell` local au thread pour une globale modifiée, `wrapping_*` pour
+    le non signé, `for … in a..b` ou `while` (avec la mise à jour répétée avant `continue`), `do … while` en `loop` avec
+    bloc étiqueté si `continue`, `exit()` qui vide la sortie standard, `mut` seulement nécessaire.
+  - Projets : `.h` hors des modules (`ProjectModel.headers`, statut `merged`), résolveur `ModuleResolver._c`
+    (`<x.h>` système, `"x.h"` → `x.c` du même nom, sinon `header`), chemins Rust (`languages/rust/naming.py`),
+    `use crate::…` (`ModuleLinker.specifier`), Cargo (`scaffold._rust`), vérification rustc du projet entier.
+  - Sandbox : outils `gcc`, `rustc` (chaîne rustup montée sur `/opt/rust`) et `native` (Python + `native.py` + gcc +
+    Rust) ; ASan et UBSan fonctionnent dans la sandbox (aucune limite d'espace d'adressage n'y est posée).
+  - Validation : `native.py` (`check`, `calls`, `program`) et `native_driver.py` ; erreurs normalisées
+    (dépassement, division par zéro, indice hors limites, décalage, pile) ; règle `UNDEFINED_BEHAVIOUR` dans
+    `compare.py` ; `tool_versions(only=…)` ne lance que les outils du projet.
+  - Suite : catalogue `c_to_rust.txt` (67 cas, dont 1 projet à en-tête) ; tests `tests/test_phase5_c_to_rust.py` (14).
+  - Essayé dans l'application : exemple C → Rust (compilation ok, 15 cas, aucune différence, dont 2 normalisés) ;
+    projet `util.h`/`util.c`/`main.c` détecté C → Rust automatiquement (2 modules traduits, en-tête intégré, rustc
+    accepte le projet, programme et 43 appels identiques ou normalisés). `cargo run` sur le projet exporté : même
+    sortie, aucun avertissement.
+
 ---
 
-## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++ et JavaScript → TypeScript)
+## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript et C → Rust)
 
 1. **Sandbox** : outil dans `BubblewrapRunner.tools` (`sandbox/bubblewrap.py`), version dans `tool_versions`,
    politiques `(langage, "check")` et `(langage, "run")` dans `sandbox/policy.py`.
@@ -199,12 +228,13 @@ un couple l'exige.
 
 ### 5.1 📦 Paquet et release (priorité)
 
-1. **Nouvelle release** : les versions 0.6.0 à 0.9.0 ne sont pas publiées. Construire le paquet
-   (`npm run build:deb` → `release/codetranslator_0.9.0_amd64.deb`), l'installer
-   (`sudo apt install ./release/codetranslator_0.9.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
-   (`v0.9.0`) sur demande.
-   - Vérifier que le paquet trouve `javac`/`java` et `g++` (sinon Java et C++ restent « non vérifiés ») et que la
-     sandbox monte bien leurs chemins hors de l'arbre de développement. **Pas encore essayé.**
+1. **Nouvelle release** : les versions 0.6.0 à 0.10.0 ne sont pas publiées. Construire le paquet
+   (`npm run build:deb` → `release/codetranslator_0.10.0_amd64.deb`), l'installer
+   (`sudo apt install ./release/codetranslator_0.10.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
+   (`v0.10.0`) sur demande.
+   - Vérifier que le paquet trouve `javac`/`java`, `g++`, `gcc` et `rustc` (sinon le sens concerné reste « non
+     vérifié ») et que la sandbox monte bien leurs chemins hors de l'arbre de développement ; `rustc` de rustup est
+     dans le dossier personnel (`~/.rustup`), trouvé par `rustc --print sysroot`. **Pas encore essayé.**
    - Le correctif du lanceur (le navigateur écrivait dans le terminal) n'est pas dans le `.deb` 0.5.1.
 2. **Finir l'essai du paquet installé** : `codetranslator`, `status`, le service et le dossier de données
    fonctionnent ; restent l'entrée de menu, `stop`, la désinstallation et la réinstallation.
@@ -228,8 +258,8 @@ un couple l'exige.
 11. **Divers** : la traduction d'un projet refait l'analyse de l'import ; le message d'une division décimale par zéro
     diffère entre langages (avertissement) ; `bun.lock` est obsolète (`package-lock.json` fait référence) ; le
     workflow GitHub n'a jamais tourné.
-12. **Durée de la suite** : 42 s pour 720 cas (environ 31 s avant C++ ; les 68 cas JavaScript → TypeScript coûtent
-    environ 4 s). Une unité C++ passe par `g++ -fsyntax-only`
+12. **Durée de la suite** : 44,5 s pour 787 cas (environ 31 s avant C++ ; les 68 cas JavaScript → TypeScript coûtent
+    environ 4 s, les 67 cas C → Rust environ 8 s seuls, un projet par cas, en parallèle). Une unité C++ passe par `g++ -fsyntax-only`
     puis deux passages qui compilent chacun le programme de comparaison ; un en-tête `pyrt` précompilé ou une
     compilation unique réutilisée par les deux passages pourrait réduire ce temps.
 
@@ -240,22 +270,21 @@ un couple l'exige.
 14. `docs/architecture/overview.md`, `projects.md` (lanceurs Java et C++), `security.md` (politiques `java-*`,
     `cpp-*`, montage de `g++`, `as`, `ld`) ne parlent pas de Java ni de C++.
 15. `docs/audit/phase-4.1-conformance.md` décrit la suite à 245 cas (état de l'audit, à garder) : ajouter une page
-    ou une section pour la suite actuelle (six sens, 720 cas, catalogues de couche).
+    ou une section pour la suite actuelle (sept sens, 787 cas, catalogues de couche).
 
 ### 5.4 🔤 Langages (Phase 5)
 
-16. **Prochain proposé : C → Rust** (rustc/cargo 1.100.1, présents). Premier langage source **non dérivé** du
-    parseur TypeScript :
-    - analyseur C (sous-ensemble : fonctions, `int`/`long`/`double`/`char`, tableaux de taille fixe, `for`/`while`/
-      `if`, `printf` simple ; pointeurs et `malloc` d'abord refusés) ;
-    - IR : types entiers de taille fixe, tableaux de taille fixe ; règles : débordement signé (indéfini en C, panique
-      ou enroulement en Rust), division entière tronquée (identique), `printf` → `println!` ;
-    - générateur Rust, vérification `rustc --edition 2021` (politiques sandbox `rust-check`/`rust-run` à créer,
-      montage de `rustc` et de sa bibliothèque standard) ; harnais C (compilé par `gcc`) et Rust ;
-    - catalogue `c_to_rust.txt`, tests, projets (`Cargo.toml`), interface.
+16. **Prochain proposé : C++ → Rust** (g++ et rustc présents). Réutilise l'analyseur C (lexique, préprocesseur,
+    types, abaissement) et le générateur Rust :
+    - analyseur C++ étendu : références (`int&` → `&mut i32`), `std::vector<T>` → `Vec<T>`, `std::string` →
+      `String`, `cout <<` → `print!`, espaces de noms ; classes simples (champs et méthodes) → `struct` + `impl` ;
+    - règles : copie implicite d'un objet (Rust déplace), durée de vie des références, exceptions (refusées d'abord) ;
+    - harnais : même `native.py`, côté source `g++ -fsanitize=address,undefined` ;
+    - catalogue `cpp_to_rust.txt`, tests, interface.
 17. **Ensuite, possibles sur cette machine** :
-    - **C++ → Rust** (après C → Rust) : demande l'analyseur C étendu (classes, références, `std::vector`).
     - **Ruby → Python** (ruby 3.3.14) : analyseur Ruby, harnais Ruby.
+    - Étendre C → Rust : `struct` → `struct`, `enum` → constantes ou `enum`, pointeurs en paramètre de sortie →
+      `&mut`, chaînes `const char *` → `&str`.
 18. **Demandent une installation (avec accord)** : Java → Kotlin (`kotlinc`), PHP → Python (`php`), R → Python
     (`Rscript`), MATLAB → Python (Octave), C# → Java (.NET). Windows 11 et macOS sont disponibles si un couple l'exige.
 19. **Constructions encore bloquées partout** (prochaines extensions du sous-ensemble) : classes et héritage,
@@ -293,6 +322,14 @@ un couple l'exige.
     exportée sans appel interne demande de la JSDoc) ; un paramètre `unknown` reste `unknown` (aucune opération typée
     possible dessus) ; une fonction non exportée n'est vérifiée qu'à travers ses appelants.
 
+24 ter. **C → Rust** : sous-ensemble sans pointeurs, `struct`, `enum`, `typedef`, chaînes hors de `printf` ni
+    macros à paramètres ; `printf` sans `%e`/`%g`, sans drapeaux espace et `#`, sans précision sur un entier ; un
+    comportement indéfini du C devient un arrêt (panic) en Rust : c'est voulu, mais un programme C qui « marchait »
+    malgré un dépassement s'arrêtera ; une variable lue avant d'être affectée sur un chemin est refusée par rustc
+    (le projet est alors « rejeté par la validation ») ; une globale modifiée est locale au thread (le sous-ensemble
+    n'a pas de threads) ; pas de valeurs de test pour un tableau à deux dimensions en paramètre (fonction vérifiée
+    seulement à travers ses appelants) ; les nombres hexadécimaux du source sont écrits en décimal.
+
 ### 5.6 🖥️ Fonctionnalités et plateformes
 
 25. **Fenêtre de bureau** : `apps/desktop` (Tauri 2) n'est qu'un squelette, ni construit ni testé ; il faut
@@ -309,5 +346,5 @@ un couple l'exige.
 - ✅ Validation : `npm run validate` (environ 55 s). Conformité seule : `python3 -m engine.conformance.suite`
   (`--write` pour enregistrer).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
-  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`).
+  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C et Rust).
 - 📚 Audits : `docs/audit/phase-4.1-*.md`. Feuille de route : `docs/roadmap.md`. Historique : `CHANGELOG.md`.

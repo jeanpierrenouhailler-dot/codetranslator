@@ -10,7 +10,7 @@ from engine.diagnostics.models import DiagnosticBag
 from .schema import CURRENT_IR_VERSION, IRModule, IRStatement
 
 VALID_TYPE_KINDS = {"primitive", "named", "generic", "union", "optional", "callable", "unknown"}
-VALID_EXPR_KINDS = {"literal", "identifier", "call", "binary", "unary", "member", "array", "index", "raw"}
+VALID_EXPR_KINDS = {"literal", "identifier", "call", "binary", "unary", "member", "array", "index", "conditional", "raw"}
 VALID_STMT_KINDS = {
     "expression",
     "assignment",

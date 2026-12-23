@@ -57,6 +57,14 @@ def plan_layout(paths: list[str], source: str, occupied: set[str], target_langua
             _claim(layout, taken, path, target)
         return layout
 
+    if source == "c" and target_language == "rust":
+        from languages.rust.naming import rust_paths
+
+        targets, layout.renamed = rust_paths(paths)
+        for path, target in targets.items():
+            _claim(layout, taken, path, target)
+        return layout
+
     if source == "javascript":  # same folders and names; only the extension changes
         for path in sorted(paths):
             _claim(layout, taken, path, re.sub(r"\.m?js$", ".ts", path))

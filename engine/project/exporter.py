@@ -117,7 +117,7 @@ def markdown_table(headers: list[str], rows: list[list[Any]]) -> list[str]:
 STATUS_LABELS = {
     "translated": "Traduit", "incomplete": "Traduit, dépend d'un module bloqué", "blocked": "Bloqué",
     "invalid": "Rejeté par la validation", "copied": "Copié tel quel", "replaced": "Remplacé par une configuration générée",
-    "unsupported": "Langage non pris en charge", "excluded": "Exclu",
+    "unsupported": "Langage non pris en charge", "excluded": "Exclu", "merged": "En-tête C intégré aux modules qui l'incluent",
 }
 LIMITATIONS = [
     "Sous-ensemble de la Phase 1 : fonctions, types primitifs, listes, conditions, boucles, exceptions simples. "

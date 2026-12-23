@@ -134,6 +134,10 @@ class ModuleLinker:
         target = self.layout.get(imported, imported)
         if self.target == "python":
             return target.removesuffix(".py").removesuffix("/__init__").replace("/", ".")
+        if self.target == "rust":  # a path from the root of the crate
+            from languages.rust.generator import module_path
+
+            return "crate::" + module_path(target)
         relative = posixpath.relpath(target, posixpath.dirname(self.layout.get(importer, importer)) or ".")
         return relative if relative.startswith(".") else f"./{relative}"
 

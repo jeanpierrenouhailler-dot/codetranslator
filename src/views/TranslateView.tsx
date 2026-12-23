@@ -86,6 +86,32 @@ export function report(a) {
 }
 `;
 
+const C_SAMPLE = `// Exemple : C -> Rust ; chaque conversion implicite du C devient explicite
+#include <stdio.h>
+
+#define N 5
+
+/* Somme des éléments d'un tableau. */
+long sum(const int values[], int n) {
+    long total = 0;
+    for (int i = 0; i < n; i++) {
+        total += values[i];
+    }
+    return total;
+}
+
+unsigned int hash(unsigned int x) {
+    return x * 2654435761u;
+}
+
+int main(void) {
+    int data[N] = {3, 1, 4, 1, 5};
+    printf("somme = %ld, moyenne = %.2f\\n", sum(data, N), (double) sum(data, N) / N);
+    printf("hash = %u\\n", hash(42));
+    return 0;
+}
+`;
+
 export function TranslateView({ isDark }: { isDark: boolean }) {
   const [tab, setTab] = useState<'workspace' | 'ir'>('workspace');
   const [sourceLang, setSourceLang] = useState('python');
@@ -127,7 +153,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
   }, []);
 
   // Only Python and TypeScript translate into each other: other directions have no way back.
-  const canSwap = sourceLang !== 'javascript' && !['javascript', 'java', 'cpp'].includes(targetLang);
+  const canSwap = !['javascript', 'c'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust'].includes(targetLang);
 
   const handleSwapDirection = () => {
     if (!canSwap) return;
@@ -148,11 +174,13 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
 
   const handleSourceLangChange = (val: string) => {
     setSourceLang(val);
-    if (val === 'python' && targetLang === 'python') setTargetLang('typescript');
-    if (val === 'typescript' && ['typescript', 'javascript', 'java', 'cpp'].includes(targetLang)) setTargetLang('python');
+    if (val === 'python' && ['python', 'rust'].includes(targetLang)) setTargetLang('typescript');
+    if (val === 'typescript' && ['typescript', 'javascript', 'java', 'cpp', 'rust'].includes(targetLang)) setTargetLang('python');
     if (val === 'javascript') setTargetLang('typescript');
+    if (val === 'c') setTargetLang('rust');
     setFilePath(
-      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js' }[val] ?? 'examples/sample.ctdemo',
+      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c' }[val] ??
+        'examples/sample.ctdemo',
     );
     setOutcome(null);
   };
@@ -234,8 +262,8 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     }
   };
 
-  const monacoSourceLang = ['typescript', 'javascript'].includes(sourceLang) ? sourceLang : 'python';
-  const monacoTargetLang = ['typescript', 'javascript', 'java', 'cpp'].includes(targetLang) ? targetLang : 'python';
+  const monacoSourceLang = ['typescript', 'javascript', 'c'].includes(sourceLang) ? sourceLang : 'python';
+  const monacoTargetLang = ['typescript', 'javascript', 'java', 'cpp', 'rust'].includes(targetLang) ? targetLang : 'python';
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -245,7 +273,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++ et JavaScript → TypeScript (sans IA), avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript et C → Rust (sans IA), avec validation cible réelle.
           </p>
         </div>
         <div
@@ -295,6 +323,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 <option value="python">Python (sous-ensemble)</option>
                 <option value="typescript">TypeScript (sous-ensemble)</option>
                 <option value="javascript">JavaScript (sous-ensemble)</option>
+                <option value="c">C (sous-ensemble)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -320,11 +349,12 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 }}
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="typescript">TypeScript (sous-ensemble)</option>
+                <option value="typescript" disabled={sourceLang === 'c'}>TypeScript (sous-ensemble)</option>
                 <option value="javascript" disabled={sourceLang !== 'python'}>JavaScript (depuis Python)</option>
                 <option value="java" disabled={sourceLang !== 'python'}>Java (depuis Python)</option>
                 <option value="cpp" disabled={sourceLang !== 'python'}>C++ (depuis Python)</option>
-                <option value="python" disabled={sourceLang === 'javascript'}>Python (sous-ensemble)</option>
+                <option value="rust" disabled={sourceLang !== 'c'}>Rust (depuis C)</option>
+                <option value="python" disabled={['javascript', 'c'].includes(sourceLang)}>Python (sous-ensemble)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -445,6 +475,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
               className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
             >
               JavaScript → TypeScript
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('c');
+                setTargetLang('rust');
+                setFilePath('examples/stats.c');
+                setSourceCode(C_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              C → Rust
             </button>
             <span aria-hidden="true">·</span>
             <button

@@ -34,6 +34,16 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
         "typing": {"List": "List<T>"},  # annotations only: nothing runs
         "__future__": {"annotations": "(sans effet à l'exécution)"},
     },
+    ("c", "rust"): {  # what the C subset uses of each header; anything else is refused by the C front end
+        "<stdio.h>": {"printf": "print!", "puts": "println!", "putchar": "print!"},
+        "<stdlib.h>": {"abs": "i32::abs", "labs": "i64::abs", "exit": "std::process::exit", "EXIT_SUCCESS": "0", "EXIT_FAILURE": "1"},
+        "<math.h>": {"sqrt": "f64::sqrt", "pow": "f64::powf", "fabs": "f64::abs", "floor": "f64::floor", "ceil": "f64::ceil",
+                     "M_PI": "std::f64::consts::PI"},
+        "<limits.h>": {"INT_MAX": "i32::MAX", "INT_MIN": "i32::MIN"},
+        "<stdbool.h>": {"bool": "bool"},
+        "<stdint.h>": {"int32_t": "i32", "int64_t": "i64", "uint8_t": "u8"},
+        "<stddef.h>": {"size_t": "usize"},
+    },
     ("python", "cpp"): {  # pyrt raises Python's exceptions where <cmath> would return NaN
         "math": {"sqrt": "pyrt::sqrt", "floor": "pyrt::floor", "ceil": "pyrt::ceil"},
         "typing": {"List": "pyrt::list<T>"},  # annotations only: nothing runs
@@ -55,9 +65,19 @@ CANDIDATES: dict[tuple[str, str], dict[str, str]] = {
 }
 
 
+# Headers of the C17 standard library.
+C_STANDARD_HEADERS = frozenset({
+    "assert.h", "complex.h", "ctype.h", "errno.h", "fenv.h", "float.h", "inttypes.h", "iso646.h", "limits.h", "locale.h",
+    "math.h", "setjmp.h", "signal.h", "stdalign.h", "stdarg.h", "stdatomic.h", "stdbool.h", "stddef.h", "stdint.h", "stdio.h",
+    "stdlib.h", "stdnoreturn.h", "string.h", "tgmath.h", "threads.h", "time.h", "uchar.h", "wchar.h", "wctype.h",
+})
+
+
 def package_name(language: str, specifier: str) -> str:
     if language == "python":
         return specifier.split(".")[0]
+    if language == "c":
+        return specifier
     parts = specifier.split("/")
     return "/".join(parts[:2]) if specifier.startswith("@") else parts[0]
 
@@ -66,6 +86,8 @@ def is_stdlib(language: str, specifier: str) -> bool:
     name = package_name(language, specifier)
     if language == "python":
         return name in sys.stdlib_module_names
+    if language == "c":
+        return specifier.strip("<>") in C_STANDARD_HEADERS
     return specifier.startswith("node:") or name in _NODE_BUILTINS
 
 

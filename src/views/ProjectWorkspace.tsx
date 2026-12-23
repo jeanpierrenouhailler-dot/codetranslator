@@ -45,7 +45,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'validation', label: 'Validation' },
   { id: 'export', label: 'Export' },
 ];
-const LANGUAGE: Record<string, string> = { python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript', java: 'Java', cpp: 'C++' };
+const LANGUAGE: Record<string, string> = { python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript', java: 'Java', cpp: 'C++', c: 'C', rust: 'Rust' };
 const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'muted' }> = {
   translatable: { label: 'Traduisible', tone: 'ok' },
   translated: { label: 'Traduit', tone: 'ok' },
@@ -59,6 +59,7 @@ const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'mut
   already_target: { label: 'Déjà dans le langage cible', tone: 'muted' },
   copied: { label: 'Copié', tone: 'muted' },
   replaced: { label: 'Configuration remplacée', tone: 'muted' },
+  merged: { label: 'En-tête intégré aux modules', tone: 'muted' },
   excluded: { label: 'Exclu', tone: 'muted' },
   generated: { label: 'Généré', tone: 'muted' },
 };

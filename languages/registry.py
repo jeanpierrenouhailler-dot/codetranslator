@@ -36,7 +36,10 @@ class CompatibilityEntry:
 
 # Directions with a translator. Any other pair is unavailable, even when both adapters exist:
 # a generator is only trusted for the sources its conformance catalogue covers.
-TRANSLATION_PAIRS = frozenset({("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java"), ("python", "cpp"), ("javascript", "typescript")})
+TRANSLATION_PAIRS = frozenset({
+    ("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java"), ("python", "cpp"), ("javascript", "typescript"),
+    ("c", "rust"),
+})
 
 
 class CompatibilityMatrix:
@@ -141,12 +144,14 @@ class LanguageRegistry:
 
 
 def create_default_registry() -> LanguageRegistry:
-    """Create the default registry: Python, TypeScript, JavaScript, Java and C++ (targets only) and demo-exp."""
+    """Create the default registry: Python, TypeScript, JavaScript, Java, C++ and Rust (targets), C (source) and demo-exp."""
+    from languages.c.adapter import CAdapter
     from languages.cpp.adapter import CppAdapter
     from languages.experimental_demo.adapter import ExperimentalDemoAdapter
     from languages.java.adapter import JavaAdapter
     from languages.javascript.adapter import JavaScriptAdapter
     from languages.python.adapter import PythonAdapter
+    from languages.rust.adapter import RustAdapter
     from languages.typescript.adapter import TypeScriptAdapter
 
     registry = LanguageRegistry()
@@ -155,5 +160,7 @@ def create_default_registry() -> LanguageRegistry:
     registry.register(JavaScriptAdapter())
     registry.register(JavaAdapter())
     registry.register(CppAdapter())
+    registry.register(CAdapter())
+    registry.register(RustAdapter())
     registry.register(ExperimentalDemoAdapter())
     return registry

@@ -13,7 +13,7 @@ import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -77,12 +77,12 @@ def _system_jdk() -> tuple[str, str | None] | None:
     return str(home), str(config) if config and config.is_dir() else None
 
 
-def _system_gxx() -> tuple[str, dict[str, str]] | None:
-    """g++ and what it starts: cc1plus and collect2 (libexec), the assembler and the linker, the C++ headers.
+def _system_gxx(name: str = "g++") -> tuple[str, dict[str, str]] | None:
+    """g++ (or gcc) and what it starts: cc1plus or cc1 and collect2 (libexec), the assembler and the linker, the headers.
 
     The driver keeps its own path, from which it finds its programs; `as` and `ld` are found through PATH.
     """
-    driver = shutil.which("g++")
+    driver = shutil.which(name)
     if not driver:
         return None
     real = Path(driver).resolve()
@@ -94,6 +94,26 @@ def _system_gxx() -> tuple[str, dict[str, str]] | None:
         if os.path.isdir(folder):
             mounts[folder] = folder
     return str(real), mounts
+
+
+def _rust_toolchain() -> str | None:
+    """Folder of the Rust toolchain (bin/rustc, lib/rustlib): mounted read-only at /opt/rust.
+
+    rustup installs it in the home folder, which the sandbox hides: only this folder is shown.
+    """
+    rustc = shutil.which("rustc")
+    if not rustc:
+        return None
+    try:
+        sysroot = subprocess.run(
+            [rustc, "--print", "sysroot"], capture_output=True, text=True, timeout=30, check=False, stdin=subprocess.DEVNULL,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    root = Path(sysroot)
+    if not sysroot or not (root / "bin" / "rustc").is_file() or not (root / "lib" / "rustlib").is_dir():
+        return None
+    return str(root.resolve())
 
 
 def _system_python() -> tuple[str, dict[str, str]] | None:
@@ -136,15 +156,29 @@ class BubblewrapRunner(SandboxRunner):
             if python:
                 # Compile, then run the program, in the same sandbox: /opt/ct/cxx.py drives both.
                 found["c++"] = (["/opt/tools/python3", "-E", "-s", "-B", "/opt/ct/cxx.py"], {python[0]: "/opt/tools/python3", **gxx[1]})
+        gcc = _system_gxx("gcc")
+        if gcc:
+            found["gcc"] = ([gcc[0]], gcc[1])
+            rust = _rust_toolchain()
+            if rust:
+                # rustc links through gcc (-C linker): the toolchain and gcc are both mounted.
+                found["rustc"] = (["/opt/rust/bin/rustc"], {rust: "/opt/rust", **gcc[1]})
+            if python:
+                # Compile, then run each case or the program, in the same sandbox: /opt/ct/native.py drives both.
+                mounts = {python[0]: "/opt/tools/python3", **gcc[1], **({rust: "/opt/rust"} if rust else {})}
+                found["native"] = (["/opt/tools/python3", "-E", "-s", "-B", "/opt/ct/native.py"], mounts)
         compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
         if compilers:
             found["tsc"] = (["/opt/tsc/tsc"], {str(compilers[0].resolve().parent): "/opt/tsc"})
         return found
 
-    def tool_versions(self) -> dict[str, str]:
+    def tool_versions(self, only: Iterable[str] | None = None) -> dict[str, str]:
         versions = {}
-        for tool, flag in (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version"), ("g++", "--version")):
-            if tool in self.tools:
+        tools = (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version"), ("g++", "--version"),
+                 ("gcc", "--version"), ("rustc", "--version"))
+        wanted = set(only) if only is not None else None
+        for tool, flag in tools:
+            if tool in self.tools and (wanted is None or tool in wanted):
                 with tempfile.TemporaryDirectory() as empty:
                     result = self._run(ExecutionRequest(tool, empty, flag, ExecutionPolicy(max_memory_mb=512, max_processes=64)))
                 versions[tool] = (result.stdout.strip().splitlines() or [""])[0] if result.exit_code == 0 else "indisponible"

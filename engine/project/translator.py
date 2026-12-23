@@ -51,6 +51,8 @@ def analysis_report(model: ProjectModel) -> dict[str, Any]:
         if path in generated:
             item["status"] = "blocked" if path in blocked else "depends_on_blocked" if path in waiting else "translatable"
             item["target_path"] = model.layout.paths.get(path)
+        elif record["category"] == "source" and path in model.headers:
+            item["status"] = "merged"  # a C header: its declarations go into each file that includes it
         elif record["category"] == "source":
             item["status"] = "already_target" if record["language"] == model.target_language else "unsupported_language"
         else:
@@ -223,6 +225,9 @@ def translate_project(
                 item["rejected_code"] = modules[targets[path]]
         elif path in taken:
             item.update(status="copied", target_path=path)
+        elif path in model.headers:
+            item["status"] = "merged"
+            item["diagnostics"] = [d.to_dict() for d in model.diagnostics.get(path, [])]
         else:
             item["status"] = "replaced" if record["category"] == "config" else (
                 "unsupported" if record["category"] == "source" else "excluded"
@@ -293,6 +298,12 @@ def _validate(
             # A header that includes a blocked module's header cannot compile: already reported.
             return ProjectCheck("passed", f"Code valide, hormis {expected} erreur(s) dues à des modules bloqués.", {}, check.isolation)
         return replace(check, diagnostics=found)
+    if model.target_language == "rust":
+        from languages.rust.validator import validate_rust_project
+
+        # Only the modules listed in src/lib.rs are compiled: those of blocked modules are left out.
+        check = validate_rust_project(files)
+        return replace(check, diagnostics={k: v for k, v in check.diagnostics.items() if k not in incomplete})
     if model.target_language in ECMASCRIPT:
         check = validate_typescript_project(files, model.target_language)
         found = dict(check.diagnostics)

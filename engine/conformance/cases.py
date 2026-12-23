@@ -20,6 +20,12 @@ _VALUES: dict[str, list[Any]] = {
     "bool": [True, False],
     # A JavaScript parameter typed unknown accepts any value: several kinds are tried.
     "unknown": [1, "abc", True, 0, "", -2.5, [1, 2]],
+    # C (to Rust): fixed-size integers, each pool within its type; char values are letters and digits.
+    "i8": [97, 65, 0, 48, -1, 122, 127], "u8": [97, 65, 0, 48, 255, 122],
+    "i16": [1, 0, -1, 7, 2, -8, 1000], "u16": [1, 0, 7, 2, 100, 65535],
+    "i32": [1, 0, -1, 7, 2, -8, 100], "u32": [1, 0, 7, 2, 100, 4294967295],
+    "i64": [1, 0, -1, 7, 2, -8, 100, 3000000000], "u64": [1, 0, 7, 2, 100, 3000000000], "usize": [1, 0, 7, 2, 100],
+    "f64": [1.5, 0.0, -2.25, 3.0, 0.1, 100.0], "f32": [1.5, 0.0, -2.25, 3.0, 0.5, 100.0],
 }
 
 

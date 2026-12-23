@@ -25,7 +25,10 @@ from .linker import LinkedModule, ProjectIndex, link_project
 from .naming import TargetLayout, plan_layout
 
 # Targets of each source language, the default first.
-TARGETS = {"python": ("typescript", "javascript", "java", "cpp"), "typescript": ("python",), "javascript": ("typescript",)}
+TARGETS = {
+    "python": ("typescript", "javascript", "java", "cpp"), "typescript": ("python",), "javascript": ("typescript",),
+    "c": ("rust",),
+}
 BLOCKING = (DiagnosticSeverity.ERROR, DiagnosticSeverity.FATAL)
 
 
@@ -57,7 +60,18 @@ class ProjectModel:
 
     @property
     def modules(self) -> list[str]:
-        return [f["path"] for f in self.files if f["category"] == "source" and f["language"] == self.source_language]
+        """Translated files. A C header (.h) is not one: its declarations go into each file that includes it."""
+        return [
+            f["path"] for f in self.files if f["category"] == "source" and f["language"] == self.source_language
+            and not (self.source_language == "c" and f["path"].endswith(".h"))
+        ]
+
+    @property
+    def headers(self) -> dict[str, str]:
+        """C headers of the project, with their text."""
+        if self.source_language != "c":
+            return {}
+        return {p: t for p, t in self.texts.items() if p.endswith(".h")}
 
     def report(self, path: str, code: str, message: str, severity: DiagnosticSeverity, hint: str | None = None) -> None:
         self.diagnostics.setdefault(path, []).append(Diagnostic(code, message, severity, "project", hint=hint))
@@ -147,13 +161,16 @@ def build_model(
         analyzed[path] = text
         model.analyses[path] = engine.analyze(AnalysisRequest(source_language, path, text))
 
-    resolver = ModuleResolver(source_language, set(model.modules), _tsconfig_aliases(model.configs))
+    resolver = ModuleResolver(source_language, set(model.modules), _tsconfig_aliases(model.configs), frozenset(model.headers))
     together = getattr(adapter, "parse_project_to_ir", None)
     if callable(together):  # a language whose modules are typed together (JavaScript: calls between modules)
         def internal(importer: str, specifier: str) -> str | None:
             found = resolver.resolve(importer, specifier)
             return found.path if found.status == "internal" else None
-        model.analyses.update(together(analyzed, internal))
+        if source_language == "c":
+            model.analyses.update(together(analyzed, internal, headers=model.headers))
+        else:
+            model.analyses.update(together(analyzed, internal))
     for path, result in model.analyses.items():
         if result.ir_module is None or result.metadata.get("blocked"):
             model.diagnostics.setdefault(path, []).extend(

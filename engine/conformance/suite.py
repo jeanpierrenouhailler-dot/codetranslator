@@ -41,8 +41,9 @@ DIRECTIONS = {
     # C++: the Python catalogue, with the expectations and cases of python_to_cpp.txt on top.
     "python->cpp": ("python", "cpp", "python_to_typescript.txt+python_to_cpp.txt"),
     "javascript->typescript": ("javascript", "typescript", "javascript_to_typescript.txt"),
+    "c->rust": ("c", "rust", "c_to_rust.txt"),
 }
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c"}
 CONSTRUCTS = {
     "variables": "Variables et constantes",
     "primitifs": "Types primitifs et opérateurs",
@@ -68,7 +69,7 @@ CONSTRUCTS = {
 # Everything whose change can change a result. Line endings are normalized.
 _FINGERPRINTED = (
     "languages/base.py", "languages/registry.py", "languages/python", "languages/typescript", "languages/javascript",
-    "languages/java", "languages/cpp", "engine/families.py", "engine/ir", "engine/validation",
+    "languages/java", "languages/cpp", "languages/c", "languages/rust", "engine/families.py", "engine/ir", "engine/validation",
     "engine/core", "engine/project", "engine/analysis", "engine/translation", "engine/conformance/catalog",
     "engine/conformance/harness", "engine/conformance/cases.py", "engine/conformance/compare.py",
     "engine/conformance/validator.py", "engine/conformance/suite.py",
@@ -167,8 +168,9 @@ def _run_project(cases: list[Case], target: str, service: Any, folder: Path) -> 
         diagnostics = [d for f in files for d in f["diagnostics"]]
         outcomes = Counter(f["outcome"] for f in behaviour)
         observed[case.id] = {
-            "status": "translated" if all(f["status"] == "translated" for f in files) else
-            next(f["status"] for f in files if f["status"] != "translated"),
+            # A C header is not translated on its own: it goes into the files that include it.
+            "status": "translated" if all(f["status"] in ("translated", "merged") for f in files) else
+            next(f["status"] for f in files if f["status"] not in ("translated", "merged")),
             "errors": sorted({d["code"] for d in diagnostics if d["severity"] in ("error", "fatal")}),
             "warnings": sorted({d["code"] for d in diagnostics if d["severity"] == "warning"}),
             "compared": sum(outcomes[k] for k in ("identical", "normalized", "different")),
@@ -208,8 +210,13 @@ _CHUNK = 12  # single-file cases per project: projects run side by side, one pro
 
 
 def _units(direction: str) -> list[list[str]]:
-    """Split a direction into projects: single-file cases together by chunks, each multi-file case alone."""
+    """Split a direction into projects: single-file cases together by chunks, each multi-file case alone.
+
+    C cases are always alone: their functions (f, main) would be defined twice in one program.
+    """
     cases = load_catalog(direction)
+    if DIRECTIONS[direction][0] == "c":
+        return [[c.id] for c in cases]
     single = [c.id for c in cases if len(c.files) == 1]
     return [single[i : i + _CHUNK] for i in range(0, len(single), _CHUNK)] + [[c.id] for c in cases if len(c.files) > 1]
 

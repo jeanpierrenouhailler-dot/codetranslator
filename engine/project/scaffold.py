@@ -34,6 +34,8 @@ def scaffold(model: ProjectModel, ready: set[str], taken: set[str], name: str) -
         return _java(model, ready, set(taken))
     if model.target_language == "cpp":
         return _cpp(model, ready, set(taken))
+    if model.target_language == "rust":
+        return _rust(model, ready, set(taken), name)
     if model.target_language in ("typescript", "javascript"):
         return _typescript(model, ready, set(taken), _slug(name), model.target_language == "javascript")
     return _python(model, ready, set(taken), _slug(name))
@@ -387,4 +389,51 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
         f'[project]\nname = "{name}"\nversion = "0.0.0"\nrequires-python = ">=3.11"\n'
         "# Aucune dépendance ajoutée : voir _codetranslator/dependencies.md\ndependencies = []\n"
     )
+    return files, launches
+
+
+def _rust(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """A Cargo project: one library (src/lib.rs and a module per C file) and one program per main() in src/bin/."""
+    from languages.rust.generator import bin_wrapper, lib_root
+    from languages.rust.naming import _segment
+
+    crate = _segment(_slug(name).replace("-", "_"))
+    files: dict[str, str] = {}
+    launches: list[dict[str, Any]] = []
+    modules = [model.layout.paths[p] for p in model.modules if p in ready and p in model.layout.paths]
+    files["src/lib.rs"] = lib_root(modules)
+    programs: list[tuple[str, str]] = []
+    used = {t.lower() for t in taken}
+    for entry in model.graph.entry_points:
+        path = entry["path"]
+        command = f"gcc -std=c17 {' '.join(p for p in model.modules)} -lm -o programme && ./programme"
+        if path not in ready or path not in model.layout.paths:
+            launches.append(_launch_record({"name": path, "origin": path, "command": command}, None, "Programme non traduit."))
+            continue
+        stem = re.sub(r"\W", "_", posixpath.basename(path).removesuffix(".c")) or "programme"  # a program keeps the name of its file
+        program, n = stem, 2
+        while f"src/bin/{program}.rs" in used | set(files) or program in {p for p, _ in programs}:
+            program, n = f"{stem}_{n}", n + 1
+        files[f"src/bin/{program}.rs"] = bin_wrapper(crate, model.layout.paths[path])
+        programs.append((program, path))
+        launches.append(_launch_record({"name": path, "origin": path, "command": command}, f"cargo run --release --bin {program}"))
+    cargo = [
+        "[package]", f'name = "{crate}"', 'version = "0.1.0"', 'edition = "2021"', "autobins = false", "",
+        "[lib]", f'name = "{crate}"', 'path = "src/lib.rs"', "",
+    ]
+    for program, path in programs:
+        cargo += ["[[bin]]", f'name = "{program}"', f'path = "src/bin/{program}.rs"', ""]
+    cargo += [
+        "# Un dépassement de capacité d'un entier signé arrête le programme, aussi en mode release :",
+        "# en C, ce serait un comportement indéfini.",
+        "[profile.release]", "overflow-checks = true", "",
+    ]
+    files[model.layout.unique("Cargo.toml", taken | set(files))] = "\n".join(cargo)
+    lines = [
+        "# Projet Rust généré par CodeTranslator", "",
+        "Rust 2021 (rustc 1.73 ou plus récent). Chaque fichier C est un module de la bibliothèque (src/) ; "
+        "chaque fichier qui définit main() est un programme de src/bin/.", "",
+        "```bash", "cargo build --release", *(f"cargo run --release --bin {p}" for p, _ in programs), "```", "",
+    ]
+    files[model.layout.unique("BUILD-rust.md", taken | set(files))] = "\n".join(lines)
     return files, launches

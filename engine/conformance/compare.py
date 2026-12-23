@@ -22,6 +22,10 @@ RULES = {
     "NULL_TEXT": "print affiche None en Python, console.log affiche null ou undefined.",
     "INTEGRAL_FLOAT_TEXT": "Le même nombre entier s'écrit 5 d'un côté et 5.0 de l'autre (console.log écrit 5 ; Java écrit 5.0 pour un double).",
     "EXCEPTION_TYPE": "Les types d'exception n'ont pas de correspondance exacte ; seul le message est comparé.",
+    "UNDEFINED_BEHAVIOUR": (
+        "Le C a un comportement indéfini (arrêté par les sanitizers de gcc) là où Rust s'arrête par un panic : "
+        "la nature de l'erreur (dépassement, division par zéro, indice hors limites) est comparée."
+    ),
 }
 
 
@@ -98,6 +102,8 @@ def compare_calls(source: dict[str, Any], target: dict[str, Any]) -> dict[str, A
     elif "error" in source:
         if source["error"]["message"] != target["error"]["message"]:
             differences.append("exception_message")
+        elif (source["error"]["name"], target["error"]["name"]) == ("UndefinedBehaviour", "Panic"):
+            rules.add("UNDEFINED_BEHAVIOUR")
         elif source["error"]["name"] != target["error"]["name"]:
             rules.add("EXCEPTION_TYPE")
     else:

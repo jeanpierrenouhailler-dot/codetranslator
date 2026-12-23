@@ -26,7 +26,13 @@ REPEAT = 2  # each side runs twice: a result that varies on its own cannot be co
 _HARNESS = Path(__file__).with_name("harness")
 _LOG_LIMIT = 20_000
 _SIDE = {"source": "source", "target": "cible"}
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs"}
+# Tools of each language, whose versions go into the report.
+_TOOLS = {
+    "python": ("python",), "typescript": ("node", "tsc"), "javascript": ("node", "tsc"), "java": ("java",), "cpp": ("g++",),
+    "c": ("gcc",), "rust": ("rustc",),
+}
+_GCC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:\s][^:]*\.[ch]):(?P<line>\d+):(?:\d+:)? (?:fatal )?error: (?P<message>.*)$")
 _JAVAC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:]+\.java):(?P<line>\d+): error: (?P<message>.*)$")
 # The JVM is started without the source launcher's own compilation of the files of /work: Harness.java compiles them itself.
 _JAVA_HARNESS = "/opt/ct/Harness.java"
@@ -118,9 +124,32 @@ def _cpp_support() -> dict[str, str]:
     return {name: (_HARNESS / name).read_text(encoding="utf-8") for name in ("cxx.py", "harness.hpp")}
 
 
+def _native_support() -> dict[str, str]:
+    return {"native.py": (_HARNESS / "native.py").read_text(encoding="utf-8")}
+
+
+def _crate(folder: Path) -> str:
+    """Name of the library of a generated Cargo project."""
+    from languages.rust.validator import crate_name
+
+    try:
+        return crate_name({"Cargo.toml": (folder / "Cargo.toml").read_text(encoding="utf-8")})
+    except OSError:
+        return crate_name({})
+
+
+def _c_files(folder: Path, without_main: bool = False) -> list[str]:
+    files = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*.c") if p.is_file())
+    if without_main:
+        from languages.c.frontend import outline_c
+
+        files = [f for f in files if not outline_c(f, (folder / f).read_text(encoding="utf-8", errors="replace")).has_main_guard]
+    return files
+
+
 # -- syntax and compilation ------------------------------------------------------------
 def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
-    extensions = (".hpp", ".cpp") if language == "cpp" else (_EXTENSION[language],)
+    extensions = {"cpp": (".hpp", ".cpp"), "c": (".c", ".h")}.get(language, (_EXTENSION[language],))
     files = sorted(
         p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.suffix in extensions and p.is_file() and "node_modules" not in p.parts
     )
@@ -165,6 +194,33 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
                 (syntax if problem.metadata.get("syntax") else build).append(item)
         complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
         messages = ("Erreurs de syntaxe signalées par g++", "Types vérifiés par g++ -fsyntax-only (C++20)")
+    elif language == "c":
+        from languages.cpp.validator import SYNTAX
+
+        sources = [f for f in files if f.endswith(".c")]
+        result = session.run(
+            label, side, language, "check", folder, "gcc", "-std=gnu17",
+            ("-fsyntax-only", "-fdiagnostics-plain-output", "-fmax-errors=200", "-I", ".", *sources),
+        )
+        for line in (result.stdout + "\n" + result.stderr).splitlines():
+            if match := _GCC_LINE.match(line):
+                item = {"path": match["path"], "message": f"Ligne {match['line']} : {match['message']}"}
+                (syntax if any(m in match["message"] for m in SYNTAX) else build).append(item)
+        complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
+        messages = ("Erreurs de syntaxe signalées par gcc", "Types vérifiés par gcc -fsyntax-only (C17)")
+    elif language == "rust":
+        from languages.rust.validator import parse as parse_rust
+
+        bins = sorted(f for f in files if f.startswith("src/bin/"))
+        support = {**_native_support(), "plan.json": json.dumps({"crate": _crate(folder), "bins": bins})}
+        result = session.run(label, side, language, "check", folder, "native", "check", ("rust",), support)
+        for path, problems in parse_rust(result.stdout + "\n" + result.stderr).items():
+            for problem in problems:
+                where = problem.location.start.line if problem.location else "?"
+                item = {"path": path, "message": f"Ligne {where} : {problem.message.removeprefix('rustc')}".replace(" :  : ", " : ")}
+                (syntax if problem.metadata.get("syntax") else build).append(item)
+        complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
+        messages = ("Erreurs de syntaxe signalées par rustc", "Types et emprunts vérifiés par rustc (édition 2021, sans génération de code)")
     else:
         strict = side == "target"
         # JavaScript produced from Python is checked through its JSDoc types; a JavaScript source only for its syntax.
@@ -209,6 +265,22 @@ def _observe(session: _Session, side: str, language: str, folder: Path, mode: st
         support["driver.cpp"] = driver(mode, plan, folder)
         result = session.run(label, side, language, "run", folder, tool, mode, (), support)
         return _events(result), result.status
+    if language in ("c", "rust"):  # native.py compiles a driver written for this plan, then runs each case in its own process
+        from .native_driver import c_driver, rust_driver
+
+        plan = {**plan, "cases": [dict(c) for c in plan.get("cases", [])]}
+        support = _native_support()
+        if language == "c":
+            plan["sources"] = _c_files(folder)
+            support["driver.c"] = c_driver(plan)
+        else:
+            from languages.rust.generator import module_path
+
+            plan["crate"] = _crate(folder)
+            support["driver.rs"] = rust_driver(plan, {c["module"]: module_path(c["module"]) for c in plan["cases"]})
+        support["plan.json"] = json.dumps(plan)
+        result = session.run(label, side, language, "run", folder, "native", mode, (language,), support)
+        return _events(result), result.status
     result = session.run(label, side, language, "run", folder, tool, entry, (*lead, mode), support)
     return _events(result), result.status
 
@@ -250,11 +322,19 @@ def _compare_functions(
                 unverified.append({"path": path, "element": function.name, "reason": "Fonction non exportée : vérifiée seulement à travers ses appelants."})
     for number, case in enumerate(cases):
         case["id"] = str(number)
+    if model.source_language == "c":  # a compiled driver needs the types of each call
+        from .native_driver import describe
+
+        signatures = {(p, f.name): f for p, items in functions.items() for f in items}
+        for case in cases:
+            function = signatures[(case["path"], case["function"])]
+            case["params"] = [describe(p.type_ref) for p in function.parameters]
+            case["returns"] = describe(function.return_type)
 
     results = []
     paths = list(dict.fromkeys(c["path"] for c in cases))
     # One run per module isolates a module that hangs. C++ compiles a program for each run: one run for all modules.
-    groups = [paths] if model.target_language == "cpp" and paths else [[p] for p in paths]
+    groups = [paths] if model.target_language in ("cpp", "rust") and paths else [[p] for p in paths]
     for members in groups:
         group = [c for c in cases if c["path"] in members]
         ids = [c["id"] for c in group]
@@ -262,7 +342,8 @@ def _compare_functions(
         observed: dict[str, list[dict[str, dict[str, Any]]]] = {"source": [], "target": []}
         for side, language in (("source", model.source_language), ("target", model.target_language)):
             plan = {"cases": [
-                {"id": c["id"], "module": c["path"] if side == "source" else targets[c["path"]], "function": c["function"], "args": c["args"]}
+                {"id": c["id"], "module": c["path"] if side == "source" else targets[c["path"]], "function": c["function"], "args": c["args"],
+                 **({"params": c["params"], "returns": c["returns"]} if "params" in c else {})}
                 for c in group
             ]}
             for attempt in range(REPEAT):
@@ -331,7 +412,9 @@ def _run_tests(session: _Session, model: ProjectModel, folders: dict[str, Path],
 
 
 # -- programs --------------------------------------------------------------------------------
-def _entry_commands(model: ProjectModel, translation: dict[str, Any], path: str) -> tuple[tuple[str, ...], tuple[str, ...] | None]:
+def _entry_commands(
+    model: ProjectModel, translation: dict[str, Any], path: str, source_folder: Path | None = None,
+) -> tuple[tuple[str, ...], tuple[str, ...] | None]:
     if model.source_language == "python":
         source: tuple[str, ...] = (path,)
         if path.endswith("/__main__.py"):
@@ -343,6 +426,11 @@ def _entry_commands(model: ProjectModel, translation: dict[str, Any], path: str)
             launcher = next((part for part in command.split() if part.startswith("launch/") and part.endswith(".cpp")), None)
             return source, ("program", launcher) if launcher else None
         return source, (command.removeprefix("node "),) if command else None
+    if model.source_language == "c":  # gcc with the sanitizers, then the Cargo program src/bin/x.rs, compiled by rustc
+        command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
+        others = [f for f in _c_files(source_folder, without_main=True) if f != path] if source_folder else []
+        target = ("program", "rust", f"src/bin/{command.split()[-1]}.rs") if command else None
+        return ("program", "c", path, *others), target
     if model.source_language == "javascript":  # node x.js, then node x.ts (Node removes the types)
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         return (path,), (command.removeprefix("node "),) if command else None
@@ -358,13 +446,13 @@ def _compare_programs(
     session: _Session, model: ProjectModel, folders: dict[str, Path], translation: dict[str, Any], targets: dict[str, str], unverified: list[dict[str, str]]
 ) -> list[dict[str, Any]]:
     results = []
-    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++"}
+    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++", "c": "native", "rust": "native"}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in targets:
             unverified.append({"path": path, "element": "(programme)", "reason": "Point d'entrée non traduit ou dépendant d'un module bloqué."})
             continue
-        source, target = _entry_commands(model, translation, path)
+        source, target = _entry_commands(model, translation, path, folders["source"])
         if target is None:
             unverified.append({"path": path, "element": "(programme)", "reason": "Aucun lanceur cible équivalent."})
             continue
@@ -375,6 +463,8 @@ def _compare_programs(
                 support = {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8"), "plan.json": "{}"}
             if language == "cpp":
                 support = _cpp_support()
+            if language in ("c", "rust"):
+                support = {**_native_support(), "plan.json": json.dumps({"crate": _crate(folders[side])})}
             for attempt in range(REPEAT):
                 result = session.run(
                     f"Exécution de {path} ({_SIDE[side]}, passage {attempt + 1})", side, language, "run", folders[side], tool[language],
@@ -469,7 +559,7 @@ def validate_translation(
         folders = {"source": source, "target": ready}
         try:
             on_progress("Versions des outils")
-            report["environment"]["runtimes"] = runner.tool_versions()
+            report["environment"]["runtimes"] = runner.tool_versions(_TOOLS[model.source_language] + _TOOLS[model.target_language])
             checks = {
                 side: _check(session, side, language, folders[side])
                 for side, language in (("source", model.source_language), ("target", model.target_language))

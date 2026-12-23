@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -89,7 +89,8 @@ class SandboxRunner(ABC):
     def status(self) -> BackendStatus:
         return BackendStatus("none", False, "Aucun backend d'exécution isolée n'est disponible.")
 
-    def tool_versions(self) -> dict[str, str]:
+    def tool_versions(self, only: Iterable[str] | None = None) -> dict[str, str]:
+        """Version of each tool (of those named in `only`, when given)."""
         return {}
 
 
