@@ -18,6 +18,15 @@
 - Le résumé d'un fichier C++ garde `const` dans les signatures.
 - Moteur `0.11.0-phase5`.
 
+### Documentation
+- README : tableau « En bref », schéma du pipeline (Mermaid), matrice source × cible tirée du registre, exemple réel
+  C++ → Rust côte à côte, constructions traduites et bloquées par famille de langages (Python, TypeScript,
+  JavaScript d'un côté ; C et C++ de l'autre), feuille de route de la Phase 5 en tableau avec les outils à installer,
+  `rustc` ajouté à `CODETRANSLATOR_REQUIRE_SANDBOX`, chiffres à jour (huit sens, 886 cas, 238 tests).
+- CONTEXT : commits de la Phase 5 en tableau, méthode pour un nouveau langage source (§3 bis, avec les pièges déjà
+  rencontrés), plan détaillé de Ruby → Python, documentation d'architecture à rattraper pour C, C++ et Rust, points de
+  la release propres aux sanitizers, ordre conseillé des prochaines étapes (§5.7).
+
 ## 0.10.0 — Non publiée (Phase 5 : C → Rust)
 
 ### Ajouté

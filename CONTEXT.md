@@ -8,7 +8,7 @@ Point d'étape au **2026-12-23**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.11.0** (non publiée), C++ → Rust dans l'arbre de travail, **pas encore commité**. Dernier commit poussé : `644b018` (0.10.0, C → Rust). |
+| **Version des sources** | **0.11.0** (non publiée), C++ → Rust commité et poussé sur `main` : `73ed603`, suivi de ce point d'étape de la documentation. Arbre de travail propre (hors `.claude/`, jamais commité). |
 | **Dernière préversion publiée** | **0.5.1**, le 2026-12-21 (`v0.5.1` sur GitHub), avec `codetranslator_0.5.1_amd64.deb` et `SHA256SUMS`. Elle ne contient que Python ↔ TypeScript. |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
@@ -88,6 +88,16 @@ change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la ci
 Demande de l'utilisateur (2026-12-22) : traduire **à terme tout ce que la machine permet**, un couple à la fois, en
 proposant chaque fois le suivant ; installer des paquets si besoin (avec accord) ; Windows 11 et macOS disponibles si
 un couple l'exige.
+
+| Version | Couple | Commit | Cas du catalogue | Tests propres |
+| --- | --- | --- | ---: | --- |
+| 0.6.0 | Python → JavaScript | `7dab09d` | 130 (catalogue Python) | `test_phase5_javascript.py` |
+| 0.7.0 | Python → Java | `b99e790` | 135 | `test_phase5_java.py` |
+| 0.8.0 | Python → C++ | `9d1f8cd` | 142 | `test_phase5_cpp.py` |
+| — | Documentation complète | `cc6d1dc` | — | — |
+| 0.9.0 | JavaScript → TypeScript | `4249054` | 68 | `test_phase5_js_to_ts.py` |
+| 0.10.0 | C → Rust | `644b018` | 67 | `test_phase5_c_to_rust.py` |
+| 0.11.0 | C++ → Rust | `73ed603` | 99 | `test_phase5_cpp_to_rust.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -172,7 +182,7 @@ un couple l'exige.
     accepte le projet, programme et 43 appels identiques ou normalisés). `cargo run` sur le projet exporté : même
     sortie, aucun avertissement.
 
-- **C++ → Rust (0.11.0, non commité)** — deuxième langage source natif, construit sur l'analyseur C :
+- **C++ → Rust (0.11.0, commit `73ed603`)** — deuxième langage source natif, construit sur l'analyseur C :
   - Analyseur (`languages/cpp/source/`) : `parser.py` (`CppParser`, prolonge le parseur C : `using`, `struct`/`class`
     avec champs, méthodes et constructeur, références, `for` sur un conteneur, `this`, `a.b`, `T{…}`, `static_cast`,
     noms `std::x`), `lower.py` (`CppLowerer`, sous-classe de l'abaissement C), `frontend.py` (fichier, projet,
@@ -233,14 +243,39 @@ un couple l'exige.
    (`package.json`, `package-lock.json` ×2, `pyproject.toml`, `ENGINE_VERSION` et textes de phase dans
    `engine/core/__init__.py`), README, CHANGELOG, CONTEXT, `docs/roadmap.md`, puis proposer le couple suivant.
 
+### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C et C++)
+
+1. **Analyseur** `languages/<source>/` (ou `languages/<langage>/source/` si le langage est déjà une cible) : lexique,
+   analyse syntaxique, abaissement vers l'IR où **toutes les règles implicites deviennent explicites** ; une
+   construction hors du sous-ensemble lève un diagnostic précis (jamais une traduction approximative). Réutiliser un
+   analyseur voisin par sous-classe et points d'extension, jamais par copie (C++ prolonge le C, JavaScript le
+   TypeScript).
+2. **Connecteur** : capacités `detection`, `syntax`, `to_ir` ; `parse_to_ir`, `parse_project_to_ir` (si l'analyse
+   d'un fichier dépend des autres : types inférés, en-têtes), `analyze_semantics`, `outline` (résumé lu sans les
+   règles du sous-ensemble, pour le graphe et l'interface).
+3. **Projets** : extensions dans `engine/project/importer.py`, `TARGETS` et `HEADER_EXTENSIONS` dans
+   `engine/project/model.py`, résolveur d'imports dans `engine/project/graph.py` (`ModuleResolver`), bibliothèque
+   standard dans `engine/project/dependencies.py` (`DEMONSTRATED`, `is_stdlib`), lanceur source dans
+   `engine/project/scaffold.py`, fichier d'exemple dans `engine/project/service.py`.
+4. **Validation de la source** : `_check` (syntaxe de la source) et `_observe` (exécution) dans
+   `engine/conformance/validator.py`, pilote d'appels écrit à partir des signatures (`native_driver.py` pour les
+   langages compilés), erreurs normalisées dans le harnais.
+5. **Interface** : option source de `TranslateView.tsx` (et `handleSourceLangChange`, `canSwap`, langage Monaco,
+   cibles désactivées), exemple, enum `source_language` de `/validation/snippet` dans `server.ts`.
+6. **Pièges déjà rencontrés** : le lieur de projet (`engine/project/linker.py`) recalcule `callee` à partir de
+   l'opérande d'un appel, donc la nature d'un appel (méthode, champ) doit être portée par le nœud `member`
+   (`operator`), pas par le nom ; un en-tête d'un langage voisin (`.h` dans un projet C++) doit être lu comme en-tête
+   du projet ; l'empreinte de conformité doit couvrir les nouveaux fichiers (`suite.py`, `fingerprint`).
+
 ---
 
 ## 4. 📏 Règles de travail en vigueur
 
 - 🚫 **Pas de CI distante** : la facturation GitHub n'est pas activée, par choix. `npm run validate` avant chaque
   commit ; seul `VALIDÉ` compte (`INCOMPLET` = des tests ont été ignorés). Le workflow GitHub ne se lance qu'à la main.
-- 🔁 Tout changement dans `engine/`, `languages/` ou un catalogue impose `python3 -m engine.conformance.suite --write`
-  (environ 45 s), sinon la matrice est « périmée » et un test échoue.
+- 🔁 Tout changement dans `engine/`, `languages/`, `sandbox/` ou un catalogue impose
+  `python3 -m engine.conformance.suite --write` (environ 60 s), sinon la matrice est « périmée » et un test échoue.
+  Le relancer **après** la dernière modification du moteur, juste avant `npm run validate`.
 - 📝 Commit et push **seulement sur demande** ; on travaille sur `main` ; `.claude/` reste hors des commits.
 - 📥 Aucun téléchargement ni installation sans accord explicite (demander avant chacun) ; pas de `sudo` sans demande.
 - 🤖 Aucun appel à une IA distante sans accord explicite ; les modèles « cloud » d'Ollama sont distants. Modèles
@@ -268,7 +303,10 @@ un couple l'exige.
    (`v0.11.0`) sur demande.
    - Vérifier que le paquet trouve `javac`/`java`, `g++`, `gcc` et `rustc` (sinon le sens concerné reste « non
      vérifié ») et que la sandbox monte bien leurs chemins hors de l'arbre de développement ; `rustc` de rustup est
-     dans le dossier personnel (`~/.rustup`), trouvé par `rustc --print sysroot`. **Pas encore essayé.**
+     dans le dossier personnel (`~/.rustup`), trouvé par `rustc --print sysroot`. Les sens C → Rust et C++ → Rust
+     demandent aussi les bibliothèques des sanitizers de gcc (`libasan`, `libubsan`) : à vérifier sur une machine
+     sans outils de développement. **Pas encore essayé.**
+   - Le paquet devra mentionner dans sa description les huit sens et les outils qu'ils demandent.
    - Le correctif du lanceur (le navigateur écrivait dans le terminal) n'est pas dans le `.deb` 0.5.1.
 2. **Finir l'essai du paquet installé** : `codetranslator`, `status`, le service et le dossier de données
    fonctionnent ; restent l'entrée de menu, `stop`, la désinstallation et la réinstallation.
@@ -287,7 +325,7 @@ un couple l'exige.
 8. **Compilateurs hors sandbox** : sans sandbox, `tsc`, `javac` et `g++` tournent sur la machine avec un environnement
    réduit ; risque diminué, pas supprimé (`CODETRANSLATOR_REQUIRE_SANDBOX=1` l'interdit).
 9. **A21, partiel** : la référence FastAPI n'expose ni projets importés, ni validation, ni assistance IA, ni les
-   sens JavaScript, Java et C++ (non vérifié).
+    sens JavaScript, Java, C++, C → Rust et C++ → Rust (non vérifié).
 10. **`mypy` non strict** : le corps des fonctions sans annotation n'est pas vérifié.
 11. **Divers** : la traduction d'un projet refait l'analyse de l'import ; le message d'une division décimale par zéro
     diffère entre langages (avertissement) ; `bun.lock` est obsolète (`package-lock.json` fait référence) ; le
@@ -301,22 +339,50 @@ un couple l'exige.
 ### 5.3 📚 Documentation à rattraper
 
 13. `docs/architecture/language-adapters.md` dit encore « en Phase 0, seul `demo-exp` est enregistré » : décrire les
-    connecteurs, `pyrt`, les fonctions `__py*`, les catalogues de couche, le dialecte JavaScript et l'inférence.
-14. `docs/architecture/overview.md`, `projects.md` (lanceurs Java et C++), `security.md` (politiques `java-*`,
-    `cpp-*`, montage de `g++`, `as`, `ld`) ne parlent pas de Java ni de C++.
+    connecteurs, `pyrt`, les fonctions `__py*`, les catalogues de couche, le dialecte JavaScript et l'inférence,
+    l'analyseur C (`languages/c/`), l'analyseur C++ qui le prolonge (`languages/cpp/source/`) et le générateur Rust
+    (`languages/rust/`), avec les conventions d'IR qu'ils ajoutent.
+14. `docs/architecture/overview.md`, `projects.md` (lanceurs Java, C++, Cargo ; en-têtes `merged` ; structure d'un
+    en-tête rattachée au `.cpp` du même nom), `security.md` (politiques `java-*`, `cpp-*`, `c-*`, `rust-*`, outil
+    `native`, montage de `g++`, `gcc`, `as`, `ld` et de la chaîne rustup sur `/opt/rust`, sanitizers) ne parlent ni
+    de Java, ni de C++, ni de C, ni de Rust. Aucun document de `docs/` ne mentionne encore Rust.
 15. `docs/audit/phase-4.1-conformance.md` décrit la suite à 245 cas (état de l'audit, à garder) : ajouter une page
     ou une section pour la suite actuelle (huit sens, 886 cas, catalogues de couche).
 
 ### 5.4 🔤 Langages (Phase 5)
 
-16. **Prochain proposé : Ruby → Python** (ruby 3.3.14 présent) : premier langage dynamique en source depuis
-    JavaScript. Analyseur Ruby écrit à la main (sous-ensemble : méthodes, `if`/`unless`, `while`, `each` et
-    `times` sur des blocs simples, tableaux, `puts`/`print`), harnais Ruby dans la sandbox, catalogue
-    `ruby_to_python.txt`. Points durs : tout est objet et expression, `nil` et la véracité (seuls `nil` et `false`
-    sont faux), entiers sans limite (comme Python), division entière arrondie vers −∞ (comme Python).
+16. **Prochain proposé : Ruby → Python** (ruby 3.3.14 présent, rien à installer) : premier langage dynamique en
+    source depuis JavaScript, et premier analyseur d'un langage sans accolades ni points-virgules obligatoires.
+    Étapes prévues, dans l'ordre de la méthode (§3 et §3 bis) :
+    - **Sandbox** : outil `ruby` dans `BubblewrapRunner.tools` (chemins de l'interpréteur et de sa bibliothèque
+      standard montés en lecture seule), version dans `tool_versions`, politiques `ruby-check` (`ruby -c`) et
+      `ruby-run`.
+    - **Analyseur** `languages/ruby/` : lexique (fins de ligne significatives, `end`, symboles `:x`, chaînes `'…'`
+      et `"…#{…}"`, commentaires `#`), analyse syntaxique, abaissement vers l'IR. Sous-ensemble de départ : `def`
+      avec paramètres et valeurs par défaut, `return` implicite (dernière expression), `if`/`elsif`/`else`,
+      `unless`, modificateurs `x if c`, `while`, `until`, `n.times do |i|`, `tableau.each do |x|`, `a..b` et
+      `a...b` dans `each`, tableaux, `puts`/`print`/`p`, `Integer`/`Float`, opérateurs, `require_relative` entre
+      fichiers du projet.
+    - **Règles à rendre explicites** : seuls `nil` et `false` sont faux (`0` et `""` sont vrais, contrairement à
+      Python) ; entiers sans limite et division entière arrondie vers −∞ (comme Python : à vérifier par la suite) ;
+      `puts` d'un tableau écrit un élément par ligne, `puts nil` une ligne vide ; `p` écrit la forme inspectée ;
+      affichage des flottants (`1.0e+20` en Ruby, `1e+20` en Python) ; une méthode sans `return` rend sa dernière
+      expression ; `nil` → `None`.
+    - **Bloqué d'abord** : classes et modules, blocs autres que `each`/`times`, `yield`, `proc`/`lambda`, hachages,
+      symboles hors de cas simples, chaînes modifiables (`<<`), monkey patching, `method_missing`, exceptions
+      (`begin`/`rescue`), gems.
+    - **Harnais** : un harnais Ruby dans `engine/conformance/harness/` (appel d'une fonction par son nom, valeurs en
+      JSON, exceptions rapportées), branché dans `_observe` et `_check` ; comparaison avec le harnais Python existant.
+    - **Catalogue** `ruby_to_python.txt` couvrant toutes les constructions de `suite.CONSTRUCTS` (identiques,
+      avertis, bloqués), tests `tests/test_phase5_ruby_to_python.py`, interface (source « Ruby (sous-ensemble) »,
+      exemple), version 0.12.0.
 17. **Ensuite, possibles sur cette machine** :
     - Étendre C++ → Rust : `std::string` → `String`, `std::map` → `BTreeMap`, plusieurs constructeurs, `enum class`
-      → `enum`, valeurs de test pour les structures, références locales.
+      → `enum`, références locales, exceptions → `Result`. Valeurs de test pour les structures et les vecteurs de
+      structures (aujourd'hui `rust_driver` les déclare « sans valeur de test » : une fonction comme `perimeter` de
+      l'essai n'est vérifiée qu'à travers ses appelants). Écrire un caractère avec une largeur (`%3c`, `setw`) en
+      octet brut. Simplifier `let this: T = T { … }; this` en expression directe quand le constructeur n'a pas de
+      corps.
     - Étendre C → Rust : `struct` → `struct`, `enum` → constantes ou `enum`, pointeurs en paramètre de sortie →
       `&mut`, chaînes `const char *` → `&str`.
 18. **Demandent une installation (avec accord)** : Java → Kotlin (`kotlinc`), PHP → Python (`php`), R → Python
@@ -377,6 +443,16 @@ un couple l'exige.
     télécharger les crates Rust (à autoriser). L'application s'ouvre aujourd'hui dans le navigateur.
 26. **Sandbox** : uniquement Linux x86-64 (Bubblewrap). Backend Podman sans privilège, puis macOS et Windows.
 
+### 5.7 🧭 Ordre conseillé des prochaines étapes
+
+1. 💎 **Ruby → Python** (0.12.0), selon le plan du point 16 — sur demande de l'utilisateur.
+2. 📦 **Release 0.12.0** (ou 0.11.0 si l'on veut publier avant Ruby) : paquet, essai du paquet installé avec tous
+   les sens, préversion GitHub (point 1), sur demande.
+3. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant la release.
+4. 📥 **Couples qui demandent une installation** (point 18), un à la fois, en demandant l'accord avant chaque
+   téléchargement : Java → Kotlin semble le plus proche de l'existant (Java est déjà une cible).
+5. 🔧 **Extensions des sous-ensembles** (points 17 et 19) quand un projet réel en a besoin.
+
 ---
 
 ## 6. 🔖 Repères
@@ -384,8 +460,8 @@ un couple l'exige.
 - 🧪 Développement : `npm run dev` (port 3000, configuration `codetranslator-dev` de `.claude/launch.json`).
   Paquet installé : `codetranslator` (port 3210).
 - 📦 Paquet : `npm run build:deb` → `release/` (ignoré par git) ; le build déballe, lance et teste le paquet.
-- ✅ Validation : `npm run validate` (environ 55 s). Conformité seule : `python3 -m engine.conformance.suite`
-  (`--write` pour enregistrer).
+- ✅ Validation : `npm run validate` (environ 72 s, 238 tests). Conformité seule : `python3 -m engine.conformance.suite`
+  (`--write` pour enregistrer, environ 60 s).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
-  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C et Rust).
+  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust).
 - 📚 Audits : `docs/audit/phase-4.1-*.md`. Feuille de route : `docs/roadmap.md`. Historique : `CHANGELOG.md`.

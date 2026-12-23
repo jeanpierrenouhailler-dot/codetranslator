@@ -23,12 +23,24 @@ déterministe, sans IA obligatoire et sans service distant.
 📍 **Version 0.11.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
+### 🚀 En bref
+
+| | |
+| --- | --- |
+| 🔀 **Sens de traduction** | 8, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust |
+| 🧪 **Conformité** | 886/886 cas conformes à l'attendu, exécutés en sandbox (environ 60 s) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 238 tests, aucun ignoré |
+| 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
+| 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
+
 ---
 
 ## 📑 Sommaire
 
 - [✨ Fonctionnalités](#-fonctionnalités)
+- [⚙️ Comment ça marche](#️-comment-ça-marche)
 - [🔀 Sens de traduction](#-sens-de-traduction)
+- [🔍 Exemple : C++ → Rust](#-exemple--c--rust)
 - [🧩 Ce qui est traduit, ce qui est bloqué](#-ce-qui-est-traduit-ce-qui-est-bloqué)
 - [🛡️ Sandbox et validation](#️-sandbox-et-validation)
 - [🤖 Assistance IA facultative](#-assistance-ia-facultative)
@@ -54,9 +66,43 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 | 💾 | **Local-first** | Projets, réglages et historiques dans SQLite, sur votre machine. |
 | 🌗 | **Interface** | React 19, Tailwind v4, modes clair et sombre. |
 
+## ⚙️ Comment ça marche
+
+```mermaid
+flowchart LR
+    S["📄 Code source"] --> A["🔎 Analyseur<br/>écrit pour chaque langage"]
+    A --> IR["📐 IR v0.3.0<br/>typée et versionnée"]
+    IR --> R["⚖️ Règles d'équivalence<br/>bloquer plutôt que deviner"]
+    R --> G["🏗️ Générateur déterministe"]
+    G --> C["🧰 Vrai compilateur<br/>tsc · javac · g++ · rustc"]
+    C --> X["🛡️ Sandbox<br/>source et cible exécutées<br/>avec les mêmes entrées"]
+    X --> V["📊 Rapport<br/>identique · normalisé · différent"]
+```
+
+1. 🔎 **Analyse** : chaque langage source a son analyseur (module `ast` pour Python, analyseurs écrits à la main pour
+   TypeScript, JavaScript, C et C++). Une construction hors du sous-ensemble est **bloquée** avec un diagnostic.
+2. 📐 **IR** : une représentation intermédiaire unique, où les règles implicites du langage source deviennent
+   explicites (conversions du C, références du C++, véracité de Python…).
+3. 🏗️ **Génération** : un générateur déterministe par langage cible ; le même code donne toujours la même sortie.
+4. 🧰 **Compilation** : le code produit est vérifié par le compilateur du langage cible, dans la sandbox.
+5. 🛡️ **Comparaison** : source et cible sont exécutées avec les mêmes appels, tests et programmes ; les écarts sont
+   signalés. Un rapport n'est **jamais** une preuve d'équivalence.
+
+### 🧭 Matrice des langages
+
+| Source ↓ · Cible → | 🐍 Python | 🟦 TypeScript | 🟨 JavaScript | ☕ Java | ⚙️ C++ | 🦀 Rust |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| 🐍 **Python** | — | ✅ | ✅ | ✅ | ✅ | ⛔ |
+| 🟦 **TypeScript** | ✅ | — | ⛔ | ⛔ | ⛔ | ⛔ |
+| 🟨 **JavaScript** | ⛔ | ✅ | — | ⛔ | ⛔ | ⛔ |
+| 🔧 **C** | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
+| ⚙️ **C++** | ⛔ | ⛔ | ⛔ | ⛔ | — | ✅ |
+
+✅ disponible (expérimental, sous-ensemble) · ⛔ pas encore. Java et Rust ne sont pas encore des langages source.
+
 ## 🔀 Sens de traduction
 
-Sept sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Huit sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -101,17 +147,106 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 - Java et Rust ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
   le sont vers Rust (C++ l'est aussi comme cible depuis Python).
 
+## 🔍 Exemple : C++ → Rust
+
+Extrait de l'exemple de l'onglet « Traduction », tel que le moteur le produit (rustc l'accepte, les deux programmes
+affichent la même chose) :
+
+<table>
+<tr><th>⚙️ C++</th><th>🦀 Rust généré</th></tr>
+<tr><td>
+
+```cpp
+struct Account {
+    int balance;
+    int operations = 0;
+
+    Account(int initial) : balance(initial) {}
+
+    bool withdraw(int amount) {
+        if (amount > balance) return false;
+        balance -= amount;
+        operations++;
+        return true;
+    }
+};
+
+void normalize(vector<int>& values, int floor = 0) {
+    for (auto& v : values) {
+        v = max(v, floor);
+    }
+    sort(values.begin(), values.end());
+}
+```
+
+</td><td>
+
+```rust
+#[derive(Clone, Copy)]
+pub struct Account {
+    pub balance: i32,
+    pub operations: i32,
+}
+
+impl Account {
+    pub fn new(initial: i32) -> Account {
+        let this: Account = Account { balance: initial, operations: 0 };
+        this
+    }
+
+    pub fn withdraw(&mut self, amount: i32) -> bool {
+        if amount > self.balance {
+            return false;
+        }
+        self.balance -= amount;
+        self.operations += 1;
+        true
+    }
+}
+
+pub fn normalize(values: &mut Vec<i32>, floor: i32) {
+    for v in values.iter_mut() {
+        *v = std::cmp::max(*v, floor);
+    }
+    values.sort();
+}
+```
+
+</td></tr>
+</table>
+
 ## 🧩 Ce qui est traduit, ce qui est bloqué
 
-✅ **Traduit** (selon le sens, voir « État du moteur ») : fonctions typées et valeurs par défaut ; entiers, flottants,
-textes, booléens, listes ; `if` / `elif` / `else`, `while`, `for` sur `range()` ou sur une liste, `break`,
-`continue` ; `try` / `except` / `finally`, `raise`, `assert` ; imports entre modules du projet ; `print`, `len`,
-`str`, `int`, `float`, `round`, `abs`, `min`, `max`, `math.sqrt`, `math.floor`, `math.ceil` ; docstrings et commentaires.
+Le détail par construction est dans l'onglet **État du moteur**, calculé à partir des résultats enregistrés de la suite.
+
+### 🐍 Depuis Python, TypeScript et JavaScript
+
+✅ **Traduit** (selon le sens) : fonctions typées et valeurs par défaut ; entiers, flottants, textes, booléens,
+listes ; `if` / `elif` / `else`, `while`, `for` sur `range()` ou sur une liste, `break`, `continue` ; `try` /
+`except` / `finally`, `raise`, `assert` ; imports entre modules du projet ; `print`, `len`, `str`, `int`, `float`,
+`round`, `abs`, `min`, `max`, `math.sqrt`, `math.floor`, `math.ceil` ; docstrings et commentaires. Depuis
+JavaScript : types déduits de la JSDoc, des valeurs, des usages et des appels.
 
 ⛔ **Bloqué, avec un diagnostic** : classes et héritage, dictionnaires et ensembles, compréhensions, lambdas,
 générateurs, `async`, décorateurs, f-strings et méthodes de texte, tranches, plusieurs blocs `except`, `global`,
 affectations multiples, `match`, `with`, bibliothèques externes, noms réservés du langage cible, et toute construction
 dont le comportement changerait dans la cible.
+
+### 🔧 Depuis C et C++ (vers Rust)
+
+✅ **Traduit** : fonctions et prototypes, récursion ; entiers de taille fixe, `char`, `bool`, flottants ; variables
+locales et globales, constantes, `#define` de valeurs ; `if`, `switch`, ternaire, `while`, `do … while`, `for`,
+`break`, `continue` ; tableaux fixes (une ou deux dimensions) ; `printf`, `puts`, `putchar`, `math.h` / `<cmath>`,
+`exit`. En C++ en plus : références en paramètre, `std::vector` (imbriqués compris), structures et classes avec
+champs, méthodes et un constructeur, `for` sur un conteneur, `auto`, initialisation `{}`, arguments par défaut,
+`static_cast`, `std::cout` / `std::cerr`, `std::sort`, `std::reverse`, `std::swap`, `std::min`, `std::max`.
+
+⛔ **Bloqué, avec un diagnostic** : pointeurs, `new` / `delete`, `union`, `enum`, `typedef`, `goto`, macros à
+paramètres, tableaux de taille variable, chaînes hors de l'affichage, `std::string`, `std::map` et les autres
+conteneurs, itérateurs, modèles, héritage et méthodes virtuelles, surcharges, plusieurs constructeurs, destructeurs,
+opérateurs surchargés, lambdas, exceptions, espaces de noms déclarés, manipulateurs de flux, et ce que Rust
+refuserait (deux références à une même variable dont l'une modifiable, emprunts en conflit, conteneur modifié pendant
+son parcours).
 
 ## 🛡️ Sandbox et validation
 
@@ -172,8 +307,9 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | g++, rustc | Sens C++ → Rust (g++ avec les sanitizers et `-D_GLIBCXX_ASSERTIONS`) | 14.2, 1.100.1 |
 | ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
 
-Sans JDK, sans g++, sans gcc ou sans rustc, le sens concerné ne peut pas être vérifié : le résultat le dit, il n'est jamais présenté comme
-vérifié.
+> [!NOTE]
+> Sans JDK, sans g++, sans gcc ou sans rustc, le sens concerné ne peut pas être vérifié : le résultat le dit, il n'est
+> jamais présenté comme vérifié. `rustc` installé par rustup est trouvé dans `~/.rustup`.
 
 ### Commandes
 
@@ -204,7 +340,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité : cinq sens, projets d'une douzaine de cas en parallèle (environ 45 s, sandbox requise)
+# Suite de conformité : huit sens, 886 cas, projets traduits en parallèle (environ 60 s, sandbox requise)
 # --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
 python3 -m engine.conformance.suite --write
@@ -255,7 +391,7 @@ Le serveur écoute sur `127.0.0.1` : il n'est accessible que depuis cette machin
 | --- | --- |
 | `CODETRANSLATOR_HOST` | Adresse d'écoute. Une adresse non locale (`0.0.0.0`, adresse du réseau) exige un jeton. |
 | `CODETRANSLATOR_ACCESS_TOKEN` | Jeton d'accès (24 à 200 caractères `A-Z a-z 0-9 . _ ~ -`). Sans lui, un jeton aléatoire est affiché au démarrage. |
-| `CODETRANSLATOR_REQUIRE_SANDBOX=1` | Sans sandbox, ne lance pas les compilateurs (`tsc`, `javac`, `g++`) sur la machine : la compilation reste « non vérifiée ». |
+| `CODETRANSLATOR_REQUIRE_SANDBOX=1` | Sans sandbox, ne lance pas les compilateurs (`tsc`, `javac`, `g++`, `rustc`) sur la machine : la compilation reste « non vérifiée ». |
 
 Même avec le jeton, l'import d'un dossier local et l'exécution restent réservés à la machine elle-même. Voir
 [SECURITY.md](SECURITY.md) et [l'audit de sécurité](docs/audit/phase-4.1-security.md).
@@ -278,7 +414,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 ## 🗺️ Feuille de route
 
 | Phase | État |
-| --- | --- |
+| :--- | :--- |
 | 0 · Fondations (IR, contrats, SQLite, API, interface) | ✅ terminée |
 | 1 · Moteur réel Python ↔ TypeScript | ✅ terminée |
 | 2 · Projets multi-fichiers | ✅ terminée |
@@ -287,9 +423,24 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 4.1 · Consolidation, conformité, paquet Debian, préversion 0.5.1 | ✅ terminée, validée sous réserve |
 | 5 · Tous les couples de langages que la machine permet, un à la fois | 🚧 en cours |
 
-**Phase 5** — ✅ Python → JavaScript (0.6.0) · ✅ Python → Java (0.7.0) · ✅ Python → C++ (0.8.0) ·
-✅ JavaScript → TypeScript (0.9.0) · ✅ C → Rust (0.10.0) · ✅ C++ → Rust (0.11.0) · ⏭️ prochain proposé : **Ruby → Python** · après installation
-d'outils : Java → Kotlin, PHP → Python, R → Python, MATLAB → Python (Octave), C# → Java (.NET).
+**Phase 5** — un couple à la fois, chacun avec son catalogue de conformité :
+
+| Couple | Version | État |
+| --- | --- | --- |
+| 🐍 Python → 🟨 JavaScript | 0.6.0 | ✅ fait |
+| 🐍 Python → ☕ Java | 0.7.0 | ✅ fait |
+| 🐍 Python → ⚙️ C++ | 0.8.0 | ✅ fait |
+| 🟨 JavaScript → 🟦 TypeScript | 0.9.0 | ✅ fait |
+| 🔧 C → 🦀 Rust | 0.10.0 | ✅ fait |
+| ⚙️ C++ → 🦀 Rust | 0.11.0 | ✅ fait |
+| 💎 Ruby → 🐍 Python | — | ⏭️ prochain proposé (ruby 3.3.14 présent) |
+| ☕ Java → 🟣 Kotlin | — | 📥 demande `kotlinc` |
+| 🐘 PHP → 🐍 Python | — | 📥 demande `php` |
+| 📈 R → 🐍 Python | — | 📥 demande `Rscript` |
+| 🧮 MATLAB → 🐍 Python | — | 📥 demande Octave |
+| 🟪 C# → ☕ Java | — | 📥 demande .NET |
+
+📥 = installation à autoriser d'abord. Windows 11 et macOS sont disponibles si un couple l'exige.
 
 Détails : [docs/roadmap.md](docs/roadmap.md) et [CONTEXT.md](CONTEXT.md).
 
