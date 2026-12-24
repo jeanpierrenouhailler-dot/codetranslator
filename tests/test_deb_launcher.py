@@ -46,6 +46,13 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(environment["CODETRANSLATOR_DB_PATH"], str(data / "codetranslator.sqlite"))
         self.assertEqual(data.stat().st_mode & 0o777, 0o700)
         self.assertFalse({"NODE_OPTIONS", "PYTHONPATH"} & set(environment))
+        self.assertEqual(environment["PATH"], "/usr/local/bin:/usr/bin:/bin")
+
+    def test_tools_of_the_home_folder_are_found_after_those_of_the_system(self) -> None:
+        for name in (".cargo/bin", ".local/bin"):
+            (self.home / name).mkdir(parents=True)
+        self.assertEqual(launcher.search_path(),
+                         f"/usr/local/bin:/usr/bin:/bin:{self.home / '.cargo/bin'}:{self.home / '.local/bin'}")
 
     def test_the_browser_neither_waits_nor_writes_in_the_terminal(self) -> None:
         with mock.patch("subprocess.Popen") as popen:

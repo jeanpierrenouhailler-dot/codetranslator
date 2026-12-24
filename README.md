@@ -1,7 +1,7 @@
 # 🔁 CodeTranslator
 
 ![Version](https://img.shields.io/badge/version-0.13.0-blue)
-![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.5.1-lightgrey)
+![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.14.0-lightgrey)
 ![Conformité](https://img.shields.io/badge/conformit%C3%A9-1117%2F1117%20cas-brightgreen)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
@@ -20,7 +20,7 @@ déterministe, sans IA obligatoire et sans service distant.
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.14.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
+📍 **Version 0.14.0**, préversion publiée le 2026-12-24 avec un paquet Debian (précédente : 0.5.1, 2026-12-21).
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
@@ -29,7 +29,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 | --- | --- |
 | 🔀 **Sens de traduction** | 11, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin |
 | 🧪 **Conformité** | 1234/1234 cas conformes à l'attendu, exécutés en sandbox (environ 211 s, dont 140 s pour `kotlinc`) |
-| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 300 tests, aucun ignoré (environ 4 min) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 301 tests, aucun ignoré (environ 4 min) |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
 
@@ -354,11 +354,11 @@ les tests. Voir [l'assistance IA](docs/architecture/ai.md).
 ## 📦 Installation sous Debian (paquet .deb)
 
 Le paquet `codetranslator_<version>_amd64.deb` est joint aux
-[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : 0.5.1).
+[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : 0.14.0).
 Il demande **Node.js >= 22.18**, plus récent que celui de Debian 13 : installez-le d'abord, par exemple depuis NodeSource.
 
 ```bash
-sudo apt install ./codetranslator_0.5.1_amd64.deb
+sudo apt install ./codetranslator_0.14.0_amd64.deb
 ```
 
 Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un terminal :
@@ -374,9 +374,10 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - 💾 Données : `~/.local/share/codetranslator`. `sudo apt remove codetranslator` ne les supprime pas.
 - 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
-- ⚠️ Le paquet 0.5.1 ne contient que Python ↔ TypeScript : les sens vers JavaScript, Java et C++,
-  JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python et Java → Kotlin arriveront avec le
-  prochain paquet.
+- 🧰 Le paquet contient les onze sens. Chacun demande les outils de ses deux langages, que le paquet ne fournit pas :
+  JDK 21 (Java, Kotlin), `g++` et `gcc` (C, C++), `rustc` (Rust, par rustup), `ruby`, `perl` et `kotlinc`. Ils sont
+  cherchés dans les dossiers du système, puis dans `~/.cargo/bin` et `~/.local/bin` ; `kotlinc` aussi dans
+  `~/.local/opt/kotlinc`. Sans eux, la traduction reste possible mais n'est pas vérifiée, et le résultat le dit.
 
 ## 🧑‍💻 Développement
 
@@ -442,7 +443,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 300 tests, aucun ignoré, conformité 1234/1234 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 301 tests, aucun ignoré, conformité 1234/1234 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 

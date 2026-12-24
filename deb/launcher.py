@@ -45,6 +45,12 @@ def settings() -> dict[str, str]:
     return found
 
 
+def search_path() -> str:
+    """The system folders first, then those where rustup and user installs put their tools (rustc, kotlinc)."""
+    user = [str(Path.home() / f) for f in (".cargo/bin", ".local/bin") if (Path.home() / f).is_dir()]
+    return ":".join(["/usr/local/bin", "/usr/bin", "/bin", *user])
+
+
 def serve() -> None:
     """Replace this process with the server. Data stays in the user's own folders."""
     data = folder("XDG_DATA_HOME", ".local/share")
@@ -57,7 +63,7 @@ def serve() -> None:
             "CODETRANSLATOR_WORKSPACE": str(data / "workspaces"),
             **settings(),
             "NODE_ENV": "production",
-            "PATH": "/usr/local/bin:/usr/bin:/bin",
+            "PATH": search_path(),
             # The application folder is read-only: without this, Python would compile the engine at every call.
             "PYTHONPYCACHEPREFIX": str(folder("XDG_CACHE_HOME", ".cache") / "pycache"),
         }

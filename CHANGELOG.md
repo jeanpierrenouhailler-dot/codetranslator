@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0 — Non publiée (Phase 5 : Java → Kotlin)
+## 0.14.0 — 2026-12-24, préversion (Phase 5 : Java → Kotlin)
 
 ### Ajouté
 - Java → Kotlin, pour un fichier ou un projet. Java devient un langage source (sous-ensemble de Java 21) : `languages/java/source/` (`lexer.py`, `parser.py`, `types.py`, `lower.py`, `frontend.py`) ; le connecteur `java` est désormais source et cible. Nouveau connecteur cible `languages/kotlin/` (`naming.py`, `generator.py`, `validator.py`, `adapter.py`).
@@ -16,10 +16,12 @@
 - Tests `tests/test_phase5_java_to_kotlin.py` (17) : sorties de Java et du Kotlin produit comparées sur l'exemple et sur 300 expressions et affectations tirées au hasard (tous les types primitifs, deux jeux d'entrées) ; conversions, boucles, refus, mots réservés, matrice, projet, sandbox, catalogue.
 
 ### Corrigé
+- Paquet Debian : le lanceur imposait `PATH=/usr/local/bin:/usr/bin:/bin`, si bien que le service installé ne trouvait ni le `rustc` de rustup (`~/.cargo/bin`) ni `kotlinc` lié dans `~/.local/bin` : C → Rust et C++ → Rust restaient « non vérifiés ». Ces deux dossiers sont ajoutés, s'ils existent, après ceux du système.
 - `ProjectWorkspace.tsx` n'affichait pas le nom de Ruby, Perl et Kotlin (« Java vers , depuis … »).
 - Les classes Java n'apparaissaient pas dans les « Structures principales » d'un projet.
 
 ### Modifié
+- `npm run build:deb` vérifie désormais les onze sens depuis le paquet déballé : un petit fichier par sens est traduit, compilé et exécuté des deux côtés dans la sandbox, avec les outils vus comme le service installé les verrait. La description du paquet cite les onze sens et les outils qu'ils demandent (`Suggests: openjdk-21-jdk-headless, g++, gcc, ruby, perl`).
 - Le lieur de projet ne réécrit plus les appels d'un module Java (le front end les résout déjà).
 - Moteur `0.14.0-phase5`.
 

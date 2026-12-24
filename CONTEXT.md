@@ -8,15 +8,15 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.14.0** (non publiée), Java → Kotlin **pas encore commité** (arbre de travail ; dernier commit `63c5f26`, Perl → Python, poussé). `.claude/` n'est jamais commité. |
-| **Dernière préversion publiée** | **0.5.1**, le 2026-12-21 (`v0.5.1` sur GitHub), avec `codetranslator_0.5.1_amd64.deb` et `SHA256SUMS`. Elle ne contient que Python ↔ TypeScript. |
+| **Version des sources** | **0.14.0**, publiée en préversion (`v0.14.0`). Java → Kotlin commité en `2b62871` ; correctifs du paquet dans le commit de la release. `.claude/` n'est jamais commité. |
+| **Dernière préversion publiée** | **0.14.0**, le 2026-12-24 (`v0.14.0` sur GitHub), avec `codetranslator_0.14.0_amd64.deb` et `SHA256SUMS` : les onze sens, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté en sandbox). Précédente : 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
 | **Moteur** | `0.14.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 11, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin. |
 | **Conformité** | 1234/1234 cas conformes à l'attendu, 211,2 s, enregistrés le 2026-12-24 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 300 tests en 236 s (2026-12-24), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, Bubblewrap 0.12.0). |
-| **Paquet installé sur la machine** | `codetranslator` 0.5.1 (service sur le port 3210). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 301 tests en 223 s (2026-12-24), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, Bubblewrap 0.12.0). |
+| **Paquet installé sur la machine** | `codetranslator` 0.5.1 (service sur le port 3210) ; 0.14.0 à installer par l'utilisateur (`sudo`). |
 
 ### Détail de la suite de conformité (dernière exécution)
 
@@ -104,7 +104,7 @@ un couple l'exige.
 | — | Documentation | `e24b972` | — | — |
 | 0.12.0 | Ruby → Python | `ecee737` | 113 | `test_phase5_ruby_to_python.py` |
 | 0.13.0 | Perl → Python | `63c5f26` | 118 | `test_phase5_perl_to_python.py` |
-| 0.14.0 | Java → Kotlin | à commiter | 117 | `test_phase5_java_to_kotlin.py` |
+| 0.14.0 | Java → Kotlin | `2b62871` | 117 | `test_phase5_java_to_kotlin.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -278,7 +278,7 @@ un couple l'exige.
     Python » (2 modules traduits sans diagnostic, `perl -c` et `compile` réussis, programme et 19 appels identiques en
     sandbox, aucun élément non vérifié).
 
-- **Java → Kotlin (0.14.0, pas encore commité)** — Java devient un langage source ; premier couple qui a demandé une
+- **Java → Kotlin (0.14.0, commit `2b62871`)** — Java devient un langage source ; premier couple qui a demandé une
   installation (`kotlinc` 2.5.0, archive officielle déballée dans `~/.local/opt/kotlinc`, liens `~/.local/bin/kotlinc`
   et `kotlin`, sans sudo) :
   - Analyseur (`languages/java/source/`) : `lexer.py`, `parser.py` (Java 21 : classes, champs, constructeurs,
@@ -415,19 +415,17 @@ un couple l'exige.
 
 ### 5.1 📦 Paquet et release (priorité)
 
-1. **Nouvelle release** : les versions 0.6.0 à 0.14.0 ne sont pas publiées. Construire le paquet
-   (`npm run build:deb` → `release/codetranslator_0.14.0_amd64.deb`), l'installer
-   (`sudo apt install ./release/codetranslator_0.14.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
-   (`v0.14.0`) sur demande.
-   - Vérifier que le paquet trouve `javac`/`java`, `g++`, `gcc` et `rustc` (sinon le sens concerné reste « non
-     vérifié ») et que la sandbox monte bien leurs chemins hors de l'arbre de développement ; `rustc` de rustup est
-     dans le dossier personnel (`~/.rustup`), trouvé par `rustc --print sysroot`. Les sens C → Rust et C++ → Rust
-     demandent aussi les bibliothèques des sanitizers de gcc (`libasan`, `libubsan`) : à vérifier sur une machine
-     sans outils de développement. **Pas encore essayé.**
-   - Le paquet devra mentionner dans sa description les onze sens et les outils qu'ils demandent (dont `ruby` et
-     `perl` ; Perl → Python a besoin des modules du cœur `JSON::PP`, `List::Util`, `POSIX` dans `/usr/share/perl/5.*` ;
-     Java → Kotlin a besoin de `kotlinc`, qui n'est pas un paquet Debian : à documenter ou à embarquer).
-   - Le correctif du lanceur (le navigateur écrivait dans le terminal) n'est pas dans le `.deb` 0.5.1.
+1. **Préversion 0.14.0 : publiée** le 2026-12-24 (`v0.14.0`). `npm run build:deb` vérifie maintenant les onze sens
+   depuis le paquet déballé (un fichier par sens traduit, compilé et exécuté des deux côtés en sandbox : tous
+   `no_difference` sur cette machine) ; installation simulée par `apt-get -s` (mise à jour de 0.5.1 acceptée).
+   Corrigé à cette occasion : le lanceur imposait un `PATH` système, le service installé ne trouvait pas le `rustc`
+   de rustup ; `~/.cargo/bin` et `~/.local/bin` sont ajoutés après les dossiers du système.
+   - **Reste à faire** : l'installation réelle (`codetranslator stop`, puis
+     `sudo apt install ./release/codetranslator_0.14.0_amd64.deb`, demande `sudo`, donc l'utilisateur) et l'essai du
+     service installé dans les onze sens.
+   - Les sens C → Rust et C++ → Rust demandent les bibliothèques des sanitizers de gcc (`libasan`, `libubsan`) : à
+     vérifier sur une machine sans outils de développement. `kotlinc` n'est pas un paquet Debian : documenté dans le
+     README (cherché dans `~/.local/opt/kotlinc`, `~/.local/bin`, `/opt/kotlinc`…), pas embarqué.
 2. **Finir l'essai du paquet installé** : `codetranslator`, `status`, le service et le dossier de données
    fonctionnent ; restent l'entrée de menu, `stop`, la désinstallation et la réinstallation.
 3. **Node.js** : le paquet demande Node >= 22.18, absent de Debian 13 (Node 20). Choisir entre embarquer Node et
@@ -596,10 +594,8 @@ un couple l'exige.
 
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 
-1. ✅ **Java → Kotlin** (0.14.0) fait ; à commiter et pousser sur demande.
-2. 📦 **Release 0.14.0** : paquet (vérifier que `ruby`, `perl` avec ses modules du cœur et `kotlinc` sont trouvés
-   dans la sandbox du paquet installé), essai du paquet installé avec tous les sens, préversion GitHub (point 1),
-   sur demande.
+1. ✅ **Java → Kotlin** (0.14.0) fait, commité (`2b62871`) et poussé.
+2. 📦 **Release 0.14.0** : préversion publiée ; reste l'installation réelle et l'essai du paquet installé (point 1).
 3. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant la release.
 4. 📥 **Couples qui demandent une installation** (point 18), un à la fois, en demandant l'accord avant chaque
    téléchargement : PHP → Python semble le plus proche de l'existant (même méthode que Ruby et Perl).
@@ -612,7 +608,7 @@ un couple l'exige.
 - 🧪 Développement : `npm run dev` (port 3000, configuration `codetranslator-dev` de `.claude/launch.json`).
   Paquet installé : `codetranslator` (port 3210).
 - 📦 Paquet : `npm run build:deb` → `release/` (ignoré par git) ; le build déballe, lance et teste le paquet.
-- ✅ Validation : `npm run validate` (environ 4 min, 300 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
+- ✅ Validation : `npm run validate` (environ 4 min, 301 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
   Conformité seule : `python3 -m engine.conformance.suite` (`--write` pour enregistrer, environ 3 min 30).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
   harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl ; `Harness.java` sert aussi à Kotlin).

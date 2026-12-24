@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -34,13 +35,21 @@ Maintainer: CodeTranslator Contributors <noreply@codetranslator.invalid>
 Installed-Size: {size}
 Depends: nodejs (>= 22.18), python3 (>= 3.11), bubblewrap, systemd, util-linux, xdg-utils
 Recommends: git, libnotify-bin
+Suggests: openjdk-21-jdk-headless, g++, gcc, ruby, perl
 Section: devel
 Priority: optional
-Description: traduction de code entre Python et TypeScript, en local
- CodeTranslator traduit un sous-ensemble vérifié de Python et de TypeScript,
- migre des projets et compare le comportement des deux versions dans une
+Description: traduction de code entre langages, en local
+ CodeTranslator traduit un sous-ensemble vérifié de onze sens : Python vers et
+ depuis TypeScript, Python vers JavaScript, Java et C++, JavaScript vers
+ TypeScript, C et C++ vers Rust, Ruby et Perl vers Python, Java vers Kotlin.
+ Il migre des projets et compare le comportement des deux versions dans une
  sandbox. L'interface s'ouvre dans le navigateur ; le serveur n'écoute que
  sur cette machine.
+ .
+ Chaque sens demande les outils de ses deux langages : JDK 21 (Java, Kotlin),
+ g++ et gcc (C, C++), rustc (Rust, par rustup), ruby, perl et kotlinc. Sans
+ eux, la traduction reste possible mais n'est pas vérifiée, et le résultat le
+ dit.
  .
  Version expérimentale : relisez le code produit.
 """
@@ -123,10 +132,30 @@ def assemble(tree: Path, work: Path, version: str) -> None:
             item.chmod(0o644)
 
 
-def ask(url: str, body: dict[str, Any] | None = None) -> Any:
+# One small file per translation direction, run on both sides in the sandbox of the unpacked package: each
+# compiler and interpreter must be found, and mounted, from the package and not from the development tree.
+SNIPPETS: dict[tuple[str, str], str] = {
+    ("python", "typescript"): "def twice(n: int) -> int:\n    return n * 2\n",
+    ("python", "javascript"): "def twice(n: int) -> int:\n    return n * 2\n",
+    ("python", "java"): "def twice(n: int) -> int:\n    return n * 2\n",
+    ("python", "cpp"): "def twice(n: int) -> int:\n    return n * 2\n",
+    ("typescript", "python"): "export function twice(n: number): number {\n  return n * 2;\n}\n",
+    ("javascript", "typescript"): "/**\n * @param {number} n\n * @returns {number}\n */\nexport function twice(n) {\n  return n * 2;\n}\n",
+    ("c", "rust"): "int twice(int n) {\n    return n * 2;\n}\n",
+    ("cpp", "rust"): "int twice(int n) {\n    return n * 2;\n}\n",
+    ("ruby", "python"): "def twice(n)\n  n * 2\nend\n",
+    ("perl", "python"): "use strict;\nuse warnings;\n\nsub twice {\n    my ($n) = @_;\n    return $n * 2;\n}\n\n1;\n",
+    ("java", "kotlin"): "public class Main {\n    static int twice(int n) {\n        return n * 2;\n    }\n}\n",
+}
+
+
+def ask(url: str, body: dict[str, Any] | None = None, timeout: int = 60) -> Any:
     request = urllib.request.Request(url, json.dumps(body).encode() if body else None, {"Content-Type": "application/json"})
-    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=60) as reply:
-        text = reply.read().decode()
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=timeout) as reply:
+            text = reply.read().decode()
+    except urllib.error.HTTPError as error:
+        raise SystemExit(f"{url} : HTTP {error.code} {error.read().decode(errors='replace')[:500]}") from None
     return json.loads(text) if "json" in reply.headers["Content-Type"] else text
 
 
@@ -140,6 +169,14 @@ def check(package: Path, work: Path) -> None:
         port = probe.getsockname()[1]
     environment = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_CONFIG", "XDG_DATA", "XDG_CACHE", "CODETRANSLATOR_"))}
     environment |= {"HOME": str(home), "PORT": str(port), "CODETRANSLATOR_APP_DIR": str(tree / "usr/lib/codetranslator")}
+    # The tools of this user's home folder (rustup's rustc, kotlinc), seen as the installed service would see them.
+    for folder in (".cargo/bin", ".local/bin"):
+        if (Path.home() / folder).is_dir():
+            (home / folder).parent.mkdir(parents=True, exist_ok=True)
+            (home / folder).symlink_to(Path.home() / folder)
+    for variable, folder in (("RUSTUP_HOME", ".rustup"), ("CARGO_HOME", ".cargo")):
+        if variable not in environment and (Path.home() / folder).is_dir():
+            environment[variable] = str(Path.home() / folder)
     url = f"http://127.0.0.1:{port}"
     server = subprocess.Popen([str(tree / "usr/bin/codetranslator"), "serve"], cwd="/", env=environment)
     try:
@@ -166,9 +203,27 @@ def check(package: Path, work: Path) -> None:
         assert (home / ".local/share/codetranslator/codetranslator.sqlite").is_file(), "données hors du dossier de l'utilisateur"
         print(f"Paquet vérifié : moteur {health['engine_version']}, sandbox {'disponible' if health['sandbox_isolation_available'] else 'absente'}.")
         print(f"Traduction : {reply.get('message', '')}")
+        if health["sandbox_isolation_available"]:
+            directions(url)
     finally:
         server.terminate()
         server.wait(10)
+
+
+def directions(url: str) -> None:
+    """Every direction translated, compiled and run on both sides by the package. Raises on a difference."""
+    failures = []
+    for (source, target), code in SNIPPETS.items():
+        report = ask(f"{url}/api/v1/validation/snippet", {
+            "source_language": source, "target_language": target, "content": code, "confirm_execution": True, "cases": [],
+        }, timeout=300)["report"]
+        checks = {side: (report.get("syntax") or {}).get(side, {}).get("status") for side in ("source", "target")}
+        runtimes = ", ".join(sorted(report.get("environment", {}).get("runtimes", {}))) or "aucun outil"
+        print(f"  {source} → {target} : {report['verdict']} ({runtimes})")
+        if report["verdict"] != "no_difference" or set(checks.values()) != {"passed"}:
+            failures.append(f"{source} → {target} : {report.get('message', report['verdict'])}")
+    if failures:
+        raise SystemExit("Sens non vérifiés par le paquet :\n" + "\n".join(failures))
 
 
 def main() -> int:
