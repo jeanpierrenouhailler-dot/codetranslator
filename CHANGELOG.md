@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.14.0 — Non publiée (Phase 5 : Java → Kotlin)
+
+### Ajouté
+- Java → Kotlin, pour un fichier ou un projet. Java devient un langage source (sous-ensemble de Java 21) : `languages/java/source/` (`lexer.py`, `parser.py`, `types.py`, `lower.py`, `frontend.py`) ; le connecteur `java` est désormais source et cible. Nouveau connecteur cible `languages/kotlin/` (`naming.py`, `generator.py`, `validator.py`, `adapter.py`).
+- Premier couple qui demande une installation : `kotlinc` 2.5.0 (archive officielle, déballée sans sudo dans `~/.local/opt/kotlinc`). Le compilateur est cherché dans `CODETRANSLATOR_KOTLIN_HOME`, le `PATH`, `~/.local/opt/kotlinc`, `/usr/local/lib/kotlinc` et `/opt/kotlinc`.
+- Traduits : paquets et `import` entre fichiers du projet ; `java.util.List`, `ArrayList`, `Arrays`, `Collections` ; classes de membres statiques → `object` avec `@JvmStatic` ; classes à instances → `class` et `companion object` (champs, `final` affectés dans les constructeurs, constructeurs secondaires, `this(...)`, `toString`) ; exceptions du projet → `open class` qui étend l'exception Java (`super(message)`) ; types primitifs, `String`, tableaux, `List<T>` ; `if`, `while`, `do … while`, `for` à la C (intervalle `until`/`..`/`downTo … step` quand le corps ne touche ni au compteur ni à la borne, sinon `while` qui refait la mise à jour avant chaque `continue`), `for` sur un tableau ou une liste, `break`/`continue` avec étiquettes, `switch` (instruction sans chute, flèches, expression avec `yield`) → `when`, ternaire → `if`, `try`/`catch`/`finally`, `throw`, `StringBuilder`, méthodes courantes de `String` et de `Math` (→ `kotlin.math`), concaténations → gabarits, `System.out.println`, `main(String[] args)`.
+- Toutes les règles implicites de Java deviennent explicites : promotions (`byte + byte` est un `Int`), affectations composées qui rétrécissent (`b += 100` → `b = (b + 100).toByte()`), arithmétique des `char` (`c.code + 1`, `.toChar()`), conversions (`(long) a * a` → `a.toLong() * a`), décalages (`shl`, `ushr` avec un `Int`), `==` sur des objets → `===`. Une conversion d'élargissement n'est effacée que si Kotlin calcule déjà dans le type élargi.
+- Bloqués, avec un diagnostic : `null`, classes et méthodes génériques, interfaces, classes abstraites, héritage hors exceptions, surcharges de même arité, `equals`/`hashCode`, lambdas et références de méthodes, classes internes et anonymes, `enum`, `record`, `Map`/`Set`, `Optional`, flux, imports statiques, `switch` avec chute ou `break` au milieu d'un cas, expression `switch` à bloc d'instructions, `==` entre chaînes, `instanceof`, tableaux d'objets sans initialiseur, entrée standard, fichiers, threads.
+- Projets Java (`.java`) : `geo/Point.java` → `geo/Point.kt`, classe publique = nom du fichier, résolution des classes par paquet (`resolve_java`), point d'entrée « Méthode public static void main(String[]) », lanceur `java -cp out app.Main` → `kotlin -cp out app.Main`, `BUILD-kotlin.md`.
+- Sandbox : outils `kotlinc` et `kotlin` (le `java` du système avec les jars du compilateur montés sur `/opt/kotlinc`), politiques `kotlin-check` et `kotlin-run` (60 s, 1024 Mo, 96 processus). `Harness.java` compile aussi les `.kt` (par `K2JVMCompiler`) et convertit `int`, `short`, `byte`, `char`, `float` et les tableaux.
+- Comparaison stricte pour Java → Kotlin ; les méthodes d'instance et privées sont listées comme vérifiées seulement à travers leurs appelants.
+- Suite de conformité : sens `java->kotlin` (117 cas, catalogue `java_to_kotlin.txt` : 76 identiques attendus, 41 bloqués ; 722 exécutions comparées, toutes identiques). 1234 cas en tout, 211 s (71 s avant : chaque cas compile avec `kotlinc` dans la sandbox, environ 2,4 s et 365 Mo).
+- Interface : source « Java 21 (sous-ensemble) » (cible Kotlin), exemple Java → Kotlin, coloration Java et Kotlin ; cible « Kotlin (depuis Java) » dans Traduction et Projets ; ligne Java → Kotlin sur l'accueil.
+- Tests `tests/test_phase5_java_to_kotlin.py` (17) : sorties de Java et du Kotlin produit comparées sur l'exemple et sur 300 expressions et affectations tirées au hasard (tous les types primitifs, deux jeux d'entrées) ; conversions, boucles, refus, mots réservés, matrice, projet, sandbox, catalogue.
+
+### Corrigé
+- `ProjectWorkspace.tsx` n'affichait pas le nom de Ruby, Perl et Kotlin (« Java vers , depuis … »).
+- Les classes Java n'apparaissaient pas dans les « Structures principales » d'un projet.
+
+### Modifié
+- Le lieur de projet ne réécrit plus les appels d'un module Java (le front end les résout déjà).
+- Moteur `0.14.0-phase5`.
+
 ## 0.13.0 — Non publiée (Phase 5 : Perl → Python)
 
 ### Ajouté

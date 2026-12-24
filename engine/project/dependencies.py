@@ -36,6 +36,16 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
         "typing": {"List": "List<T>"},  # annotations only: nothing runs
         "__future__": {"annotations": "(sans effet à l'exécution)"},
     },
+    ("java", "kotlin"): {  # the classes of java.util the Java subset knows; any other import is refused by the front end
+        "java.util.List": {"List": "MutableList<T> (java.util.List sur la JVM)"},
+        "java.util.ArrayList": {"ArrayList": "ArrayList<T> (java.util.ArrayList)"},
+        "java.util.Arrays": {"Arrays": "fonctions des tableaux de Kotlin (contentToString, sort, fill, copyOf) ; copyOfRange et asList conservés"},
+        "java.util.Collections": {"Collections": "fonctions des listes de Kotlin (sort, reverse) ; Collections.max et min conservés"},
+        "java.util.NoSuchElementException": {"NoSuchElementException": "NoSuchElementException (classe Java)"},
+        "java.util.ConcurrentModificationException": {"ConcurrentModificationException": "ConcurrentModificationException (classe Java)"},
+        "java.util.*": {},
+        "java.lang.*": {},
+    },
     ("c", "rust"): {  # what the C subset uses of each header; anything else is refused by the C front end
         "<stdio.h>": {"printf": "print!", "puts": "println!", "putchar": "print!"},
         "<stdlib.h>": {"abs": "i32::abs", "labs": "i64::abs", "exit": "std::process::exit", "EXIT_SUCCESS": "0", "EXIT_FAILURE": "1"},
@@ -104,7 +114,7 @@ CPP_STANDARD_HEADERS = C_STANDARD_HEADERS | frozenset({
 def package_name(language: str, specifier: str) -> str:
     if language == "python":
         return specifier.split(".")[0]
-    if language in ("c", "cpp"):
+    if language in ("c", "cpp", "java"):
         return specifier
     parts = specifier.split("/")
     return "/".join(parts[:2]) if specifier.startswith("@") else parts[0]
@@ -118,6 +128,8 @@ def is_stdlib(language: str, specifier: str) -> bool:
         return specifier.strip("<>") in C_STANDARD_HEADERS
     if language == "cpp":
         return specifier.strip("<>") in CPP_STANDARD_HEADERS
+    if language == "java":
+        return specifier.startswith(("java.", "javax."))
     return specifier.startswith("node:") or name in _NODE_BUILTINS
 
 

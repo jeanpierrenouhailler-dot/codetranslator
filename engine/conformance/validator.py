@@ -26,11 +26,11 @@ REPEAT = 2  # each side runs twice: a result that varies on its own cannot be co
 _HARNESS = Path(__file__).with_name("harness")
 _LOG_LIMIT = 20_000
 _SIDE = {"source": "source", "target": "cible"}
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb", "perl": ".pl"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb", "perl": ".pl", "kotlin": ".kt"}
 # Tools of each language, whose versions go into the report.
 _TOOLS = {
     "python": ("python",), "typescript": ("node", "tsc"), "javascript": ("node", "tsc"), "java": ("java",), "cpp": ("g++",),
-    "c": ("gcc",), "rust": ("rustc",), "ruby": ("ruby",), "perl": ("perl",),
+    "c": ("gcc",), "rust": ("rustc",), "ruby": ("ruby",), "perl": ("perl",), "kotlin": ("kotlinc",),
 }
 _GCC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:\s][^:]*\.(?:[ch]|cpp|cc|cxx|hpp|hh)):(?P<line>\d+):(?:\d+:)? (?:fatal )?error: (?P<message>.*)$")
 _JAVAC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:]+\.java):(?P<line>\d+): error: (?P<message>.*)$")
@@ -113,8 +113,8 @@ def _harness_command(session: _Session, language: str, is_source: bool) -> tuple
         return "ruby", "/opt/ct/harness.rb", (), {"harness.rb": (_HARNESS / "harness.rb").read_text(encoding="utf-8")}
     if language == "perl":
         return "perl", "/opt/ct/harness.pl", (), {"harness.pl": (_HARNESS / "harness.pl").read_text(encoding="utf-8")}
-    if language == "java":
-        return "java", _JAVA_HARNESS, (), {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8")}
+    if language in ("java", "kotlin"):  # Kotlin: the same harness, with the Kotlin compiler on its class path
+        return language, _JAVA_HARNESS, (), {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8")}
     if language == "cpp":  # cxx.py compiles /opt/ct/driver.cpp, written for each plan by _observe
         return "c++", "", (), _cpp_support()
     support = {"harness.mjs": (_HARNESS / "harness.mjs").read_text(encoding="utf-8")}
@@ -215,6 +215,17 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
                 (syntax if any(m in match["message"] for m in _SYNTAX) else build).append(item)
         complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
         messages = ("Erreurs de syntaxe signalées par javac", "Types vérifiés par javac (compilation complète)")
+    elif language == "kotlin":
+        from languages.kotlin.validator import LINE
+        from languages.kotlin.validator import OPTIONS as KOTLIN_OPTIONS
+
+        result = session.run(label, side, language, "check", folder, "kotlinc", KOTLIN_OPTIONS[0], (*KOTLIN_OPTIONS[1:], "-d", "/tmp/classes", *files))
+        for line in (result.stdout + "\n" + result.stderr).splitlines():
+            if match := LINE.match(line):
+                item = {"path": match["path"], "message": f"Ligne {match['line']} : {match['message']}"}
+                (syntax if match["message"].startswith("syntax error") else build).append(item)
+        complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
+        messages = ("Erreurs de syntaxe signalées par kotlinc", "Types vérifiés par kotlinc (compilation complète, JVM 21)")
     elif language == "cpp" and side == "source":
         from languages.cpp.validator import SYNTAX
 
@@ -363,7 +374,8 @@ def _compare_functions(
             {"path": path, "element": s.name, "reason": "Élément complété hors du moteur : vérifié seulement à travers ses appelants."}
             for s in symbols if s.kind != "function" or not s.exported
         )
-        functions[path] = [f for f in listed if f.exported and not (is_test_file(path) and f.name.lower().startswith("test"))]
+        functions[path] = [f for f in listed if f.exported and not (is_test_file(path) and f.name.lower().startswith("test"))
+                           and not (model.source_language == "java" and f.name == "main")]  # main: compared as a program
     cases = check_user_cases(user_cases, {p: {f.name for f in items} for p, items in functions.items()})
     for path, items in functions.items():
         for function in items:
@@ -371,6 +383,12 @@ def _compare_functions(
             if reason and not any(c["path"] == path and c["function"] == function.name for c in cases):
                 unverified.append({"path": path, "element": function.name, "reason": f"Fonction non appelée : {reason}."})
             cases += [{"path": path, "function": function.name, "args": row, "origin": "automatic"} for row in rows]
+        for cls in model.linked[path].module.classes if model.source_language == "java" else ():  # objects: built by their callers
+            for method in cls.methods:
+                if not method.is_static or method.visibility == "private":
+                    element = f"{cls.name}.{'constructeur' if method.name == '<init>' else method.name}"
+                    unverified.append({"path": path, "element": element,
+                                       "reason": "Méthode d'instance ou privée : vérifiée seulement à travers ses appelants."})
         for function in model.linked[path].module.functions:
             if not function.exported:
                 unverified.append({"path": path, "element": function.name, "reason": "Fonction non exportée : vérifiée seulement à travers ses appelants."})
@@ -401,9 +419,10 @@ def _compare_functions(
             plan = {"cases": [
                 {"id": c["id"], "module": c["path"] if side == "source" else targets[c["path"]], "function": _target_name(model, side, c["function"]), "args": c["args"],
                  **({"params": c["params"], "returns": c["returns"]} if "params" in c else {}),
-                 **({"context": contexts.get((c["path"], c["function"]), "scalar")} if model.source_language == "perl" else {})}
+                 **({"context": contexts.get((c["path"], c["function"]), "scalar")} if model.source_language == "perl" else {}),
+                 **({"class": model.linked[c["path"]].module.name} if model.source_language == "java" else {})}
                 for c in group
-            ]}
+            ], **({"raw_names": True} if model.source_language == "java" else {})}
             for attempt in range(REPEAT):
                 events, status = _observe(session, side, language, folders[side], "calls", plan, f"Appels de {named} ({_SIDE[side]}, passage {attempt + 1})")
                 observed[side].append(_call_results(events, status, ids))
@@ -432,7 +451,7 @@ def _strict(model: ProjectModel) -> bool | str:
     Perl: the same, except that 5 and 5.0 are one Perl number, and the exit status of an uncaught die ($!)."""
     if model.source_language == "perl":
         return "perl"
-    return model.source_language == "ruby"
+    return model.source_language in ("ruby", "java")  # Java and Kotlin: the same JVM values
 
 
 def _judge(first: dict[str, dict[str, Any]], varies: list[str], strict: bool | str = False) -> dict[str, Any]:
@@ -460,10 +479,13 @@ def _run_tests(session: _Session, model: ProjectModel, folders: dict[str, Path],
     sides: dict[str, dict[str, Any]] = {}
     outcomes: dict[str, dict[str, dict[str, Any]]] = {}
     for side, language in (("source", model.source_language), ("target", model.target_language)):
-        modules = [{"key": p, "module": p if side == "source" else targets[p]} for p in paths if side == "source" or p in targets]
+        modules = [{"key": p, "module": p if side == "source" else targets[p],
+                    **({"class": model.linked[p].module.name} if model.source_language == "java" and p in model.linked else {})}
+                   for p in paths if side == "source" or p in targets]
         found: dict[str, dict[str, Any]] = {}
         if modules:
-            events, status = _observe(session, side, language, folders[side], "tests", {"modules": modules}, f"Tests ({_SIDE[side]})")
+            plan = {"modules": modules, **({"raw_names": True} if model.source_language == "java" else {})}
+            events, status = _observe(session, side, language, folders[side], "tests", plan, f"Tests ({_SIDE[side]})")
             for event in events:
                 if event.get("id"):
                     stopped = {"state": "failed", "message": f"Arrêté par une limite ({status})."}
@@ -511,6 +533,10 @@ def _entry_commands(
         others = [f for f in _c_files(source_folder, without_main=True, language=language) if f != path] if source_folder else []
         target = ("program", "rust", f"src/bin/{command.split()[-1]}.rs") if command else None
         return ("program", language, path, *others), target
+    if model.source_language == "java":  # java -cp out pkg.Main, then kotlin -cp out pkg.Main: the harness compiles, then runs main
+        command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
+        main = command.split()[-1] if command else None
+        return (_JAVA_HARNESS, "program", main or ""), (_JAVA_HARNESS, "program", main) if main else None
     if model.source_language in ("ruby", "perl"):  # ruby x.rb or perl x.pl, then python run.py x (the launcher of the Python project)
         for script in translation["launch_scripts"]:
             parts = (script["target_command"] or "").split(" ", 2)
@@ -532,7 +558,8 @@ def _compare_programs(
     session: _Session, model: ProjectModel, folders: dict[str, Path], translation: dict[str, Any], targets: dict[str, str], unverified: list[dict[str, str]]
 ) -> list[dict[str, Any]]:
     results = []
-    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++", "c": "native", "rust": "native", "ruby": "ruby", "perl": "perl"}
+    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++", "c": "native", "rust": "native", "ruby": "ruby", "perl": "perl",
+            "kotlin": "kotlin"}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in targets:

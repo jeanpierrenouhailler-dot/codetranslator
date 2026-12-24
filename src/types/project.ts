@@ -1,6 +1,6 @@
 import type { DiagnosticItem } from './api';
 
-export type TargetLanguage = 'python' | 'typescript' | 'javascript' | 'java' | 'cpp' | 'rust';
+export type TargetLanguage = 'python' | 'typescript' | 'javascript' | 'java' | 'cpp' | 'rust' | 'kotlin';
 
 export interface DemoInfo {
   id: string;

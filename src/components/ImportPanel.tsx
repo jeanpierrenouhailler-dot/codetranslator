@@ -144,6 +144,7 @@ export function ImportPanel({ onImported }: { onImported: (id: string) => void }
             <option value="cpp">C++ (depuis Python)</option>
             <option value="rust">Rust (depuis C ou C++)</option>
             <option value="python">Python (depuis TypeScript, Ruby ou Perl)</option>
+            <option value="kotlin">Kotlin (depuis Java)</option>
           </select>
         </label>
         <label className={LABEL}>

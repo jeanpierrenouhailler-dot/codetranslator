@@ -100,6 +100,14 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
         name="java-run", timeout_seconds=20, max_cpu_seconds=20, max_memory_mb=512, max_processes=64,
         cpu_quota_percent=200, allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
     ),
+    ("kotlin", "check"): ExecutionPolicy(  # kotlinc is a Java program: a JVM, its threads, and a large compiler
+        name="kotlin-check", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1024, max_processes=96,
+        cpu_quota_percent=200, allow_filesystem_write=True, max_stdout_bytes=MB,
+    ),
+    ("kotlin", "run"): ExecutionPolicy(  # the harness compiles the Kotlin files in memory with kotlinc, then runs them
+        name="kotlin-run", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1024, max_processes=96,
+        cpu_quota_percent=200, allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+    ),
     ("cpp", "check"): ExecutionPolicy(  # g++ starts cc1plus for each file
         name="cpp-check", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1024, max_processes=16,
         cpu_quota_percent=100, max_stdout_bytes=MB,

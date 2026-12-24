@@ -77,6 +77,30 @@ def _system_jdk() -> tuple[str, str | None] | None:
     return str(home), str(config) if config and config.is_dir() else None
 
 
+KOTLIN_COMPILER = "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler"
+KOTLIN_GUEST = "/opt/kotlinc"
+# The jars of the Kotlin compiler, of its standard library, and the guest command line of the compiler.
+KOTLIN_JARS = ("lib/kotlin-compiler.jar", "lib/kotlin-stdlib.jar")
+
+
+def kotlin_home() -> str | None:
+    """Folder of the Kotlin compiler (bin/kotlinc, lib/kotlin-compiler.jar): mounted read-only at /opt/kotlinc.
+
+    Found through PATH, CODETRANSLATOR_KOTLIN_HOME, or ~/.local/opt/kotlinc (where the official archive is unpacked
+    without administrator rights: a service started outside a shell may not have ~/.local/bin in its PATH)."""
+    candidates = []
+    if os.environ.get("CODETRANSLATOR_KOTLIN_HOME"):
+        candidates.append(Path(os.environ["CODETRANSLATOR_KOTLIN_HOME"]))
+    kotlinc = shutil.which("kotlinc")
+    if kotlinc:
+        candidates.append(Path(kotlinc).resolve().parent.parent)
+    candidates += [Path.home() / ".local" / "opt" / "kotlinc", Path("/usr/local/lib/kotlinc"), Path("/opt/kotlinc")]
+    for home in candidates:
+        if all((home / jar).is_file() for jar in KOTLIN_JARS) and (home / "bin" / "kotlinc").is_file():
+            return str(home.resolve())
+    return None
+
+
 def _system_gxx(name: str = "g++") -> tuple[str, dict[str, str]] | None:
     """g++ (or gcc) and what it starts: cc1plus or cc1 and collect2 (libexec), the assembler and the linker, the headers.
 
@@ -168,6 +192,15 @@ class BubblewrapRunner(SandboxRunner):
             mounts = {config: config} if config else {}
             found["java"] = ([f"{home}/bin/java", *_JVM_OPTIONS, "-Xmx256m"], mounts)
             found["javac"] = ([f"{home}/bin/javac", *(f"-J{o}" for o in _JVM_OPTIONS), "-J-Xmx768m"], mounts)
+            kotlin = kotlin_home()
+            if kotlin:
+                # kotlinc is a Java program: the JVM of the system runs the compiler of the mounted folder.
+                classpath = ":".join(f"{KOTLIN_GUEST}/{jar}" for jar in KOTLIN_JARS)
+                found["kotlinc"] = ([f"{home}/bin/java", *_JVM_OPTIONS, "-Xmx768m", f"-Dkotlin.home={KOTLIN_GUEST}",
+                                     "-Djava.awt.headless=true", "-cp", classpath, KOTLIN_COMPILER], {**mounts, kotlin: KOTLIN_GUEST})
+                # The harness compiles the Kotlin files in memory with the same compiler, then runs them.
+                found["kotlin"] = ([f"{home}/bin/java", *_JVM_OPTIONS, "-Xmx512m", f"-Dkotlin.home={KOTLIN_GUEST}",
+                                    "-cp", classpath], {**mounts, kotlin: KOTLIN_GUEST})
         gxx = _system_gxx()
         if gxx:
             found["g++"] = ([gxx[0]], gxx[1])
@@ -203,14 +236,15 @@ class BubblewrapRunner(SandboxRunner):
     def tool_versions(self, only: Iterable[str] | None = None) -> dict[str, str]:
         versions = {}
         tools = (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version"), ("g++", "--version"),
-                 ("gcc", "--version"), ("rustc", "--version"), ("ruby", "--version"),
+                 ("gcc", "--version"), ("rustc", "--version"), ("ruby", "--version"), ("kotlinc", "-version"),
                  ("perl", "--version"))
         wanted = set(only) if only is not None else None
         for tool, flag in tools:
             if tool in self.tools and (wanted is None or tool in wanted):
                 with tempfile.TemporaryDirectory() as empty:
                     result = self._run(ExecutionRequest(tool, empty, flag, ExecutionPolicy(max_memory_mb=512, max_processes=64)))
-                versions[tool] = (result.stdout.strip().splitlines() or [""])[0] if result.exit_code == 0 else "indisponible"
+                text = result.stdout.strip() or result.stderr.strip()  # kotlinc -version writes on stderr
+                versions[tool] = (text.splitlines() or [""])[0] if result.exit_code == 0 else "indisponible"
         return versions
 
     # -- availability -----------------------------------------------------------------

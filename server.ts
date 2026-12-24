@@ -607,7 +607,7 @@ const importSchema = z.object({
   demo: z.string().trim().max(100).optional(),
   confirm_download: z.boolean().optional(),
   name: z.string().trim().max(120).optional(),
-  target_language: z.enum(['python', 'typescript', 'javascript', 'java', 'cpp', 'rust']).nullable().optional(),
+  target_language: z.enum(['python', 'typescript', 'javascript', 'java', 'cpp', 'rust', 'kotlin']).nullable().optional(),
   options: z.object({ excluded_dirs: z.array(z.string().max(100)).max(100).optional() }).optional(),
 });
 
@@ -647,7 +647,7 @@ api.post(
     const query = z
       .object({
         name: z.string().trim().max(200).optional(),
-        target_language: z.enum(['python', 'typescript', 'javascript', 'java', 'cpp', 'rust']).optional(),
+        target_language: z.enum(['python', 'typescript', 'javascript', 'java', 'cpp', 'rust', 'kotlin']).optional(),
         excluded_dirs: z.string().max(5000).optional(),
       })
       .safeParse(req.query);
@@ -713,7 +713,7 @@ api.get('/projects/:id/progress', (req: Request, res: Response) => {
 
 api.post('/projects/:id/analyze', async (req: Request, res: Response, next: NextFunction) => {
   const id = String(req.params.id);
-  const parsed = z.object({ target_language: z.enum(['python', 'typescript', 'javascript', 'java', 'cpp', 'rust']).optional() }).safeParse(req.body ?? {});
+  const parsed = z.object({ target_language: z.enum(['python', 'typescript', 'javascript', 'java', 'cpp', 'rust', 'kotlin']).optional() }).safeParse(req.body ?? {});
   if (!parsed.success) {
     res.status(422).json({ error: 'Langage cible invalide.' });
     return;
@@ -1007,8 +1007,8 @@ api.post('/validation/snippet', async (req: Request, res: Response, next: NextFu
   if (refuseExecution(req, res)) return;
   const parsed = validateSchema
     .extend({
-      source_language: z.enum(['python', 'typescript', 'javascript', 'c', 'cpp', 'ruby', 'perl']),
-      target_language: z.enum(['python', 'typescript', 'javascript', 'java', 'cpp', 'rust']),
+      source_language: z.enum(['python', 'typescript', 'javascript', 'c', 'cpp', 'ruby', 'perl', 'java']),
+      target_language: z.enum(['python', 'typescript', 'javascript', 'java', 'cpp', 'rust', 'kotlin']),
       content: z.string().min(1).max(500_000),
     })
     .safeParse(req.body);

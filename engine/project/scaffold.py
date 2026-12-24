@@ -36,6 +36,8 @@ def scaffold(model: ProjectModel, ready: set[str], taken: set[str], name: str) -
         return _cpp(model, ready, set(taken))
     if model.target_language == "rust":
         return _rust(model, ready, set(taken), name)
+    if model.target_language == "kotlin":
+        return _kotlin(model, ready, set(taken))
     if model.target_language in ("typescript", "javascript"):
         return _typescript(model, ready, set(taken), _slug(name), model.target_language == "javascript")
     return _python(model, ready, set(taken), _slug(name))
@@ -236,6 +238,46 @@ def _java(model: ProjectModel, ready: set[str], taken: set[str]) -> tuple[dict[s
     if runner:
         lines += ["Tests traduits :", "", "```bash", f"java -cp out {runner}", "```", ""]
     files[model.layout.unique("BUILD-java.md", taken | set(files))] = "\n".join(lines)
+    return files, launches
+
+
+def _java_main_class(model: ProjectModel, path: str) -> str | None:
+    """Qualified name of the class of a Java file whose main(String[]) a program starts."""
+    module = model.linked[path].module if path in model.linked else None
+    if module is None:
+        return None
+    if any(f.name == "main" for f in module.functions):
+        return module.name
+    package = module.name.rpartition(".")[0]
+    for cls in module.classes:
+        if any(m.name == "main" and m.is_static for m in cls.methods):
+            return f"{package}.{cls.name}" if package else cls.name
+    return None
+
+
+def _kotlin(model: ProjectModel, ready: set[str], taken: set[str]) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Kotlin files in the folders of their packages; BUILD-kotlin.md says how to compile and run each program."""
+    files: dict[str, str] = {}
+    launches: list[dict[str, Any]] = []
+    programs: list[str] = []
+    sources = " ".join(sorted(model.modules))
+    for entry in model.graph.entry_points:
+        path = entry["path"]
+        main = _java_main_class(model, path) if path in ready else None
+        command = f"javac -d out {sources} && java -cp out {main or posixpath.basename(path).removesuffix('.java')}"
+        if main is None or path not in model.layout.paths:
+            launches.append(_launch_record({"name": path, "origin": path, "command": command}, None, "Programme non traduit."))
+            continue
+        target = f"kotlin -cp out {main}"
+        programs.append(target)
+        launches.append(_launch_record({"name": path, "origin": path, "command": command}, target))
+    lines = [
+        "# Projet Kotlin généré par CodeTranslator", "",
+        "Kotlin 2 (kotlinc 2.0 ou plus récent) sur une JVM 21. Chaque fichier Java est devenu un fichier Kotlin du même "
+        "paquet : compilez-les ensemble.", "",
+        "```bash", "kotlinc -jvm-target 21 -d out $(find . -name '*.kt')", *programs, "```", "",
+    ]
+    files[model.layout.unique("BUILD-kotlin.md", taken | set(files))] = "\n".join(lines)
     return files, launches
 
 

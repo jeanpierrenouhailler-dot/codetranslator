@@ -298,6 +298,12 @@ def _validate(
             # A header that includes a blocked module's header cannot compile: already reported.
             return ProjectCheck("passed", f"Code valide, hormis {expected} erreur(s) dues à des modules bloqués.", {}, check.isolation)
         return replace(check, diagnostics=found)
+    if model.target_language == "kotlin":
+        from languages.kotlin.validator import validate_kotlin_project
+
+        # A file that uses a class of a blocked file is blocked too: the files compiled are complete.
+        check = validate_kotlin_project(files)
+        return replace(check, diagnostics={k: v for k, v in check.diagnostics.items() if k not in incomplete})
     if model.target_language == "rust":
         from languages.rust.validator import validate_rust_project
 

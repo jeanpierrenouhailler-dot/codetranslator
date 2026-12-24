@@ -65,6 +65,11 @@ def plan_layout(paths: list[str], source: str, occupied: set[str], target_langua
             _claim(layout, taken, path, target)
         return layout
 
+    if source == "java" and target_language == "kotlin":  # same folders (the package) and names: Kotlin's convention
+        for path in sorted(paths):
+            _claim(layout, taken, path, path.removesuffix(".java") + ".kt")
+        return layout
+
     if source == "javascript":  # same folders and names; only the extension changes
         for path in sorted(paths):
             _claim(layout, taken, path, re.sub(r"\.m?js$", ".ts", path))

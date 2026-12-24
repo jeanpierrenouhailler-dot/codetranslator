@@ -1,11 +1,13 @@
 // Guest program (Java side). Same protocol as harness.py and harness.mjs: keep them in step.
 // Usage: java /opt/ct/Harness.java calls|tests|program <class>, with the plan in /opt/ct/plan.json.
-// The classes of /work are compiled in memory (into /tmp), so that the project folder is left as it was.
+// The classes of /work are compiled in memory (into /tmp), so that the project folder is left as it was: the .java
+// files with javac, the .kt files with the Kotlin compiler when it is on the class path (the sandbox tool "kotlin").
 
 import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.lang.reflect.Array;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -31,6 +33,8 @@ public final class Harness {
     private static final int LIMIT = 10_000;
     private static final PrintStream STDOUT = System.out;
     private static FileOutputStream out;
+    // Java read towards Kotlin: both sides are on the JVM, the exceptions keep their Java names.
+    private static boolean rawNames;
     // Java exceptions the generator throws for Python ones (see languages/java/generator.py EXCEPTIONS).
     private static final Map<String, String> PYTHON_NAMES = Map.ofEntries(
         Map.entry("IllegalArgumentException", "ValueError"), Map.entry("ClassCastException", "TypeError"),
@@ -45,6 +49,7 @@ public final class Harness {
     public static void main(String[] args) throws Exception {
         String mode = args[0];
         Object plan = new Json(Files.readString(Path.of("/opt/ct/plan.json"))).value();
+        rawNames = Boolean.TRUE.equals(map(plan).get("raw_names"));
         if (!mode.equals("program")) {
             out = new FileOutputStream("/out/result", true);
         }
@@ -77,10 +82,16 @@ public final class Harness {
     // -- compilation ------------------------------------------------------------------------
     private static ClassLoader compile() throws IOException {
         List<String> sources;
+        List<String> kotlin;
         try (Stream<Path> files = Files.walk(Path.of("."))) {
-            sources = files.filter(p -> p.toString().endsWith(".java")).map(Path::toString).sorted().toList();
+            List<String> all = files.map(Path::toString).sorted().toList();
+            sources = all.stream().filter(p -> p.endsWith(".java")).toList();
+            kotlin = all.stream().filter(p -> p.endsWith(".kt")).toList();
         }
         Path classes = Files.createTempDirectory("ct-classes");
+        if (!kotlin.isEmpty()) {
+            compileKotlin(kotlin, classes);
+        }
         ByteArrayOutputStream messages = new ByteArrayOutputStream();
         List<String> options = new ArrayList<>(List.of("-proc:none", "-implicit:none", "-encoding", "UTF-8", "-nowarn", "-d", classes.toString()));
         options.addAll(sources);
@@ -89,6 +100,26 @@ public final class Harness {
             throw new IllegalStateException(messages.toString(StandardCharsets.UTF_8).strip());
         }
         return new URLClassLoader(new URL[] {classes.toUri().toURL()}, Harness.class.getClassLoader());
+    }
+
+    /** K2JVMCompiler.exec, found by reflection: the harness itself compiles without Kotlin. */
+    private static void compileKotlin(List<String> files, Path classes) {
+        ByteArrayOutputStream messages = new ByteArrayOutputStream();
+        String code;
+        try {
+            Class<?> compiler = Class.forName("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler");
+            Object instance = compiler.getConstructor().newInstance();
+            List<String> options = new ArrayList<>(List.of("-no-reflect", "-jvm-target", "21", "-nowarn", "-d", classes.toString()));
+            options.addAll(files);
+            Method exec = compiler.getMethod("exec", PrintStream.class, String[].class);
+            PrintStream stream = new PrintStream(messages, true, StandardCharsets.UTF_8);
+            code = String.valueOf(exec.invoke(instance, stream, options.toArray(String[]::new)));
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("Compilateur Kotlin indisponible : " + cause(failure));
+        }
+        if (!code.equals("OK")) {
+            throw new IllegalStateException(messages.toString(StandardCharsets.UTF_8).strip());
+        }
     }
 
     private static String className(String module) {
@@ -110,7 +141,8 @@ public final class Harness {
             Object[] arguments;
             Method method;
             try {
-                Class<?> type = Class.forName(className((String) entry.get("module")), true, loader);
+                String owner = entry.containsKey("class") ? (String) entry.get("class") : className((String) entry.get("module"));
+                Class<?> type = Class.forName(owner, true, loader);
                 method = find(type, (String) entry.get("function"), values.size());
                 method.setAccessible(true);
                 arguments = convert(method.getGenericParameterTypes(), values);
@@ -164,8 +196,30 @@ public final class Harness {
             }
             return items;
         }
+        if (type instanceof Class<?> array && array.isArray() && value instanceof List<?> items) {
+            Object converted = Array.newInstance(array.getComponentType(), items.size());
+            for (int i = 0; i < items.size(); i++) {
+                Array.set(converted, i, convert(array.getComponentType(), items.get(i)));
+            }
+            return converted;
+        }
         if ((type == long.class || type == Long.class) && value instanceof Long) {
             return value;
+        }
+        if (value instanceof Long number && (type == int.class || type == Integer.class) && number == number.intValue()) {
+            return number.intValue();
+        }
+        if (value instanceof Long number && (type == short.class || type == Short.class) && number == number.shortValue()) {
+            return number.shortValue();
+        }
+        if (value instanceof Long number && (type == byte.class || type == Byte.class) && number == number.byteValue()) {
+            return number.byteValue();
+        }
+        if ((type == float.class || type == Float.class) && value instanceof Number number && number.floatValue() == number.doubleValue()) {
+            return number.floatValue();
+        }
+        if ((type == char.class || type == Character.class) && value instanceof String text && text.length() == 1) {
+            return text.charAt(0);
         }
         if ((type == double.class || type == Double.class) && value instanceof Number number) {
             return number.doubleValue();
@@ -184,7 +238,8 @@ public final class Harness {
             String key = (String) entry.get("key");
             Class<?> type;
             try {
-                type = Class.forName(className((String) entry.get("module")), true, loader);
+                String owner = entry.containsKey("class") ? (String) entry.get("class") : className((String) entry.get("module"));
+                type = Class.forName(owner, true, loader);
             } catch (Throwable failure) {
                 emit(Map.of("id", key, "state", "unavailable", "error", error(cause(failure))));
                 continue;
@@ -240,6 +295,9 @@ public final class Harness {
     private static Map<String, Object> error(Throwable failure) {
         String java = failure.getClass().getSimpleName();
         String message = failure.getMessage() == null ? "" : failure.getMessage();
+        if (rawNames) {
+            return error(java, message);
+        }
         String name = PYTHON_NAMES.getOrDefault(java, java);
         if (java.equals("ArithmeticException")) {
             // ZeroDivisionError and OverflowError are both ArithmeticException in the generated code.
@@ -269,8 +327,11 @@ public final class Harness {
         if (value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte) {
             return Map.of("t", "int", "v", hex(BigInteger.valueOf(((Number) value).longValue())));
         }
-        if (value instanceof Double number) {
-            double d = number;
+        if (value instanceof Character c) {
+            return Map.of("t", "string", "v", String.valueOf(c));
+        }
+        if (value instanceof Double || value instanceof Float) {
+            double d = ((Number) value).doubleValue();
             boolean negativeZero = d == 0 && 1 / d < 0;
             if (Double.isFinite(d) && d == Math.rint(d) && !negativeZero) {
                 return Map.of("t", "float", "v", hex(new BigDecimal(d).toBigInteger()), "integral", true);
@@ -279,6 +340,13 @@ public final class Harness {
         }
         if (value instanceof String text && text.length() <= LIMIT) {
             return Map.of("t", "string", "v", text);
+        }
+        if (value.getClass().isArray() && Array.getLength(value) <= LIMIT && depth < 20) {
+            List<Object> encoded = new ArrayList<>();
+            for (int i = 0; i < Array.getLength(value); i++) {
+                encoded.add(encode(Array.get(value, i), depth + 1));
+            }
+            return Map.of("t", "array", "v", encoded);
         }
         if (value instanceof List<?> items && items.size() <= LIMIT && depth < 20) {
             List<Object> encoded = new ArrayList<>();

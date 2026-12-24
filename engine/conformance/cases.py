@@ -31,6 +31,8 @@ _VALUES: dict[str, list[Any]] = {
     "i32": [1, 0, -1, 7, 2, -8, 100], "u32": [1, 0, 7, 2, 100, 4294967295],
     "i64": [1, 0, -1, 7, 2, -8, 100, 3000000000], "u64": [1, 0, 7, 2, 100, 3000000000], "usize": [1, 0, 7, 2, 100],
     "f64": [1.5, 0.0, -2.25, 3.0, 0.1, 100.0], "f32": [1.5, 0.0, -2.25, 3.0, 0.5, 100.0],
+    # Java (to Kotlin): a char is a string of one UTF-16 unit; letters, a digit, a space and an accented letter.
+    "char": ["a", "Z", "0", " ", "é"],
 }
 
 
@@ -39,7 +41,7 @@ def _pool(type_ref: IRType | None) -> list[Any] | None:
         return None
     if type_ref.name in _VALUES:
         return _VALUES[type_ref.name]
-    if type_ref.name in ("array", "vec") and len(type_ref.type_args) == 1:  # a slice (C) or a std::vector (C++)
+    if type_ref.name in ("array", "vec", "java.list") and len(type_ref.type_args) == 1:  # a slice (C), a std::vector (C++), a List (Java)
         items = _pool(type_ref.type_args[0])
         if items:
             return [items[:3], [], items[:1], items[::-1]]

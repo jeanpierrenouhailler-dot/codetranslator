@@ -20,16 +20,16 @@ déterministe, sans IA obligatoire et sans service distant.
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.13.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
+📍 **Version 0.14.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
 
 | | |
 | --- | --- |
-| 🔀 **Sens de traduction** | 10, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python |
-| 🧪 **Conformité** | 1117/1117 cas conformes à l'attendu, exécutés en sandbox (environ 71 s) |
-| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 283 tests, aucun ignoré |
+| 🔀 **Sens de traduction** | 11, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin |
+| 🧪 **Conformité** | 1234/1234 cas conformes à l'attendu, exécutés en sandbox (environ 211 s, dont 140 s pour `kotlinc`) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 300 tests, aucun ignoré (environ 4 min) |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
 
@@ -90,21 +90,22 @@ flowchart LR
 
 ### 🧭 Matrice des langages
 
-| Source ↓ · Cible → | 🐍 Python | 🟦 TypeScript | 🟨 JavaScript | ☕ Java | ⚙️ C++ | 🦀 Rust |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🐍 **Python** | — | ✅ | ✅ | ✅ | ✅ | ⛔ |
-| 🟦 **TypeScript** | ✅ | — | ⛔ | ⛔ | ⛔ | ⛔ |
-| 🟨 **JavaScript** | ⛔ | ✅ | — | ⛔ | ⛔ | ⛔ |
-| 🔧 **C** | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
-| ⚙️ **C++** | ⛔ | ⛔ | ⛔ | ⛔ | — | ✅ |
-| 💎 **Ruby** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
-| 🐪 **Perl** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
+| Source ↓ · Cible → | 🐍 Python | 🟦 TypeScript | 🟨 JavaScript | ☕ Java | ⚙️ C++ | 🦀 Rust | 🟣 Kotlin |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 🐍 **Python** | — | ✅ | ✅ | ✅ | ✅ | ⛔ | ⛔ |
+| 🟦 **TypeScript** | ✅ | — | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
+| 🟨 **JavaScript** | ⛔ | ✅ | — | ⛔ | ⛔ | ⛔ | ⛔ |
+| 🔧 **C** | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ | ⛔ |
+| ⚙️ **C++** | ⛔ | ⛔ | ⛔ | ⛔ | — | ✅ | ⛔ |
+| 💎 **Ruby** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
+| 🐪 **Perl** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
+| ☕ **Java** | ⛔ | ⛔ | ⛔ | — | ⛔ | ⛔ | ✅ |
 
-✅ disponible (expérimental, sous-ensemble) · ⛔ pas encore. Java et Rust ne sont pas encore des langages source.
+✅ disponible (expérimental, sous-ensemble) · ⛔ pas encore. Rust et Kotlin ne sont pas encore des langages source.
 
 ## 🔀 Sens de traduction
 
-Dix sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Onze sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -120,6 +121,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | ⚙️ C++ → 🦀 Rust | Rust 2021 : emprunts, `Vec`, `struct` + `impl`, un module par fichier C++ | `rustc` | 99 | 63 / 1 / 35 |
 | 💎 Ruby → 🐍 Python | Modules Python qui gardent la sémantique de Ruby (fonctions `_rb_*`) | `ast.parse`, `compile` | 113 | 72 / 3 / 38 |
 | 🐪 Perl → 🐍 Python | Modules Python qui gardent la sémantique de Perl 5 (fonctions `_pl_*`) | `ast.parse`, `compile` | 118 | 79 / 0 / 39 |
+| ☕ Java → 🟣 Kotlin | Kotlin pour la JVM 21 : `object`, `class` + `companion object`, conversions explicites | `kotlinc` | 117 | 76 / 0 / 41 |
 
 - **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
   utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
@@ -167,8 +169,21 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   leur valeur (règle `PERL_NUMBER`) ; le code de sortie d'un `die` non rattrapé, qui dépend de `$!` en Perl, est
   ramené à 255 quand le message est identique (règle `DIE_EXIT_STATUS`). Hachages, références, objets, `local`,
   `wantarray`, fichiers et entrée standard sont bloqués ; les avertissements de `use warnings` ne sont pas reproduits.
-- Java et Rust ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
-  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby et Perl vers Python.
+- **Java → Kotlin** : les deux langages partagent la JVM, mais Java cache beaucoup de règles que Kotlin demande
+  d'écrire : promotions (`byte + byte` est un `int`), affectations composées qui rétrécissent (`b += 100` sur un
+  `byte`), arithmétique des `char`, `(long) a * a`, `==` sur des objets (identité, `===` en Kotlin), boucles `for` à
+  la C. La traduction les rend explicites (`.toLong()`, `(c.code + 1).toChar()`, `(y + 100).toByte()`) et ne les
+  efface que là où Kotlin calcule déjà dans le type élargi ; une boucle devient un intervalle (`0 until n`,
+  `n downTo 0 step 3`) seulement si le corps ne touche ni au compteur ni à la borne, sinon un `while` qui refait la
+  mise à jour avant chaque `continue`. Une classe de membres statiques devient un `object` (`@JvmStatic`), une
+  classe à instances une `class` avec un `companion object`, une exception du projet une `open class` qui étend celle
+  de Java. Des expressions tirées au hasard (tous les types primitifs, conversions, décalages, affectations
+  composées) sont comparées entre `java` et le Kotlin produit par des tests différentiels. `null`, génériques,
+  interfaces, héritage hors exceptions, surcharges, lambdas, `Map`, imports statiques, `switch` qui « tombe » dans
+  le cas suivant et `==` entre chaînes sont bloqués.
+- Rust et Kotlin ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
+  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby et Perl vers Python, Java vers Kotlin (Java
+  l'est aussi comme cible depuis Python).
 
 ## 🔍 Exemple : C++ → Rust
 
@@ -301,6 +316,23 @@ expression, opérateurs binaires, tranches, étiquettes de boucle, `do { } while
 entrée standard, documents « ici », `tr///`, motifs construits depuis une variable ou à `/e`, `rand`, `require`,
 modules hors du projet (sauf `List::Util`, `POSIX`, `Exporter`), chaînes non ASCII sous `use utf8`, threads.
 
+### ☕ Depuis Java 21 (vers Kotlin)
+
+✅ **Traduit** : paquets et `import` entre fichiers du projet, `java.util.List`/`ArrayList`/`Arrays`/`Collections` ;
+classes de membres statiques (→ `object`), classes à instances (champs, `final`, constructeurs, `this(...)`,
+`toString`), exceptions du projet (`extends RuntimeException`…, `super(message)`) ; types primitifs, `String`,
+tableaux, `List<T>` ; toutes les conversions implicites de Java rendues explicites ; `if`, `while`, `do … while`,
+`for` à la C (intervalle ou `while`), `for` sur un tableau ou une liste, `break` et `continue` (avec étiquettes),
+`switch` (instruction à `case …:` sans chute, flèches `->`, expression avec `yield`) → `when`, ternaire,
+`try`/`catch`/`finally`, `throw`, `StringBuilder`, méthodes courantes de `String` et de `Math`,
+`System.out.println`/`print`, `main(String[] args)`.
+
+⛔ **Bloqué, avec un diagnostic** : `null`, classes et méthodes génériques, interfaces, classes abstraites, héritage
+hors exceptions, surcharges (même nom, même nombre de paramètres), `equals`/`hashCode`, lambdas et références de
+méthodes, classes internes et anonymes, `enum`, `record`, `Map`/`Set`, `Optional`, flux (`stream()`), imports
+statiques, `switch` avec chute ou `break` au milieu d'un cas, `==` entre chaînes, `instanceof`, tableaux d'objets
+sans initialiseur, entrée standard, fichiers, threads.
+
 ## 🛡️ Sandbox et validation
 
 - 🐧 **Linux x86-64 uniquement** : Bubblewrap, espaces de noms, filtre seccomp, limites cgroup relues dans le noyau,
@@ -343,7 +375,8 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
 - ⚠️ Le paquet 0.5.1 ne contient que Python ↔ TypeScript : les sens vers JavaScript, Java et C++,
-  JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python et Perl → Python arriveront avec le prochain paquet.
+  JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python et Java → Kotlin arriveront avec le
+  prochain paquet.
 
 ## 🧑‍💻 Développement
 
@@ -354,12 +387,13 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | Node.js | Serveur, interface, `tsc` | 22.24 (>= 22.18 requis, voir `.nvmrc`) |
 | Python | Moteur (bibliothèque standard seule) | 3.13.5 |
 | Bubblewrap | Sandbox | 0.12.0 |
-| OpenJDK | Sens Python → Java | 21.0.13 |
+| OpenJDK | Sens Python → Java et Java → Kotlin | 21.0.13 |
 | g++ | Sens Python → C++ | 14.2 |
 | gcc, rustc | Sens C → Rust (gcc avec `-fsanitize=address,undefined`) | 14.2, 1.100.1 (rustup) |
 | g++, rustc | Sens C++ → Rust (g++ avec les sanitizers et `-D_GLIBCXX_ASSERTIONS`) | 14.2, 1.100.1 |
 | ruby | Sens Ruby → Python (lancé avec `--disable-gems`) | 3.3.14 |
 | perl | Sens Perl → Python (modules du cœur seulement : `JSON::PP`, `List::Util`, `POSIX`) | 5.40.1 |
+| kotlinc | Sens Java → Kotlin (compilateur lancé par le `java` du système ; cherché dans `PATH`, `~/.local/opt/kotlinc`, `/usr/local/lib/kotlinc`, `/opt/kotlinc` ou `CODETRANSLATOR_KOTLIN_HOME`) | 2.5.0 |
 | ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
 
 > [!NOTE]
@@ -408,7 +442,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 283 tests, aucun ignoré, conformité 1117/1117 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 300 tests, aucun ignoré, conformité 1234/1234 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -420,8 +454,8 @@ ou **ÉCHEC**. Dernier verdict : VALIDÉ, 283 tests, aucun ignoré, conformité 
 │   ├── analysis/        │   analyse, graphe de dépendances
 │   ├── project/         │   import, traduction, export de projets
 │   ├── validation/      │   règles d'équivalence sémantique
-│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java, C++, natif C/C++/Rust, Ruby, Perl)
-├── languages/           🔤 Connecteurs : python, typescript, javascript, java, cpp (cible et source), c, rust, ruby, perl, demo-exp
+│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java/Kotlin, C++, natif C/C++/Rust, Ruby, Perl)
+├── languages/           🔤 Connecteurs : python, typescript, javascript, java (cible et source), cpp (cible et source), c, rust, ruby, perl, kotlin, demo-exp
 ├── sandbox/             🛡️  Bubblewrap, seccomp, cgroups, politiques par langage
 ├── ai/                  🤖 Assistance IA facultative : fournisseurs, protection des données, contrôles
 ├── backend/             🐍 Référence FastAPI + SQLite
@@ -490,7 +524,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | ⚙️ C++ → 🦀 Rust | 0.11.0 | ✅ fait |
 | 💎 Ruby → 🐍 Python | 0.12.0 | ✅ fait |
 | 🐪 Perl → 🐍 Python | 0.13.0 | ✅ fait |
-| ☕ Java → 🟣 Kotlin | — | 📥 demande `kotlinc` |
+| ☕ Java → 🟣 Kotlin | 0.14.0 | ✅ fait (`kotlinc` 2.5.0 installé dans `~/.local/opt`) |
 | 🐘 PHP → 🐍 Python | — | 📥 demande `php` |
 | 📈 R → 🐍 Python | — | 📥 demande `Rscript` |
 | 🧮 MATLAB → 🐍 Python | — | 📥 demande Octave |

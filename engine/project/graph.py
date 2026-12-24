@@ -37,6 +37,11 @@ class ModuleResolver:
             return self._ruby(importer, specifier)
         if self.language == "perl":
             return self._perl(specifier)
+        if self.language == "java":
+            from languages.java.source.frontend import resolve_java
+
+            status, path = resolve_java(self.paths, importer, specifier)
+            return Resolution(status, path)
         return self._typescript(importer, specifier)
 
     def _ruby(self, importer: str, specifier: str) -> Resolution:
@@ -319,7 +324,8 @@ def build_graph(
         if declared_entries and path in declared_entries:
             entries.append({"path": path, "reason": declared_entries[path]})
         elif outline.has_main_guard:
-            reason = "Fonction main()" if resolver.language in ("c", "cpp") else 'Bloc if __name__ == "__main__"'
+            reason = ("Fonction main()" if resolver.language in ("c", "cpp") else "Méthode public static void main(String[])"
+                      if resolver.language == "java" else 'Bloc if __name__ == "__main__"')
             entries.append({"path": path, "reason": reason})
         elif path.endswith("__main__.py"):
             entries.append({"path": path, "reason": "Module __main__.py"})

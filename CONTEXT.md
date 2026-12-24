@@ -8,14 +8,14 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.13.0** (non publiée), Perl → Python **pas encore commité** (arbre de travail ; dernier commit `ecee737`, Ruby → Python, poussé). `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.14.0** (non publiée), Java → Kotlin **pas encore commité** (arbre de travail ; dernier commit `63c5f26`, Perl → Python, poussé). `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.5.1**, le 2026-12-21 (`v0.5.1` sur GitHub), avec `codetranslator_0.5.1_amd64.deb` et `SHA256SUMS`. Elle ne contient que Python ↔ TypeScript. |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
-| **Moteur** | `0.13.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
-| **Sens disponibles** | 10, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python. |
-| **Conformité** | 1117/1117 cas conformes à l'attendu, 71,0 s, enregistrés le 2026-12-24 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 283 tests (2026-12-24), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, Bubblewrap 0.12.0). |
+| **Moteur** | `0.14.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
+| **Sens disponibles** | 11, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin. |
+| **Conformité** | 1234/1234 cas conformes à l'attendu, 211,2 s, enregistrés le 2026-12-24 (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 300 tests en 236 s (2026-12-24), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` 0.5.1 (service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -32,13 +32,14 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 | C++ → Rust | 99 | 63 | 1 | 35 | 547 | `cpp_to_rust.txt` (un projet par cas) |
 | Ruby → Python | 113 | 72 | 3 | 38 | 952 | `ruby_to_python.txt` (comparaison stricte : 947 identiques, 5 différents dans les cas avertis) |
 | Perl → Python | 118 | 79 | 0 | 39 | 1087 | `perl_to_python.txt` (comparaison stricte + `PERL_NUMBER`, `DIE_EXIT_STATUS` : 1087 identiques) |
+| Java → Kotlin | 117 | 76 | 0 | 41 | 722 | `java_to_kotlin.txt` (comparaison stricte : 722 identiques) |
 
 Un catalogue de couche (`python_to_java.txt`, `python_to_cpp.txt`) garde le **même code** que le catalogue Python et ne
 change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la cible.
 
 ### Connecteurs enregistrés
 
-`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `demo-exp` 0.1.0-exp.
+`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 (cible depuis Python, source vers Kotlin) · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `kotlin` 0.1.0 (cible depuis Java) · `demo-exp` 0.1.0-exp.
 
 ---
 
@@ -102,7 +103,8 @@ un couple l'exige.
 | 0.11.0 | C++ → Rust | `73ed603` | 99 | `test_phase5_cpp_to_rust.py` |
 | — | Documentation | `e24b972` | — | — |
 | 0.12.0 | Ruby → Python | `ecee737` | 113 | `test_phase5_ruby_to_python.py` |
-| 0.13.0 | Perl → Python | à commiter | 118 | `test_phase5_perl_to_python.py` |
+| 0.13.0 | Perl → Python | `63c5f26` | 118 | `test_phase5_perl_to_python.py` |
+| 0.14.0 | Java → Kotlin | à commiter | 117 | `test_phase5_java_to_kotlin.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -247,7 +249,7 @@ un couple l'exige.
     `main.rb`/`lib/stats.rb` détecté « vers Python » (2 modules traduits, programme et 24 appels identiques en
     sandbox, messages d'erreur de Ruby compris).
 
-- **Perl → Python (0.13.0, pas encore commité)** — deuxième langage dynamique en source, même méthode que Ruby :
+- **Perl → Python (0.13.0, commit `63c5f26`)** — deuxième langage dynamique en source, même méthode que Ruby :
   - Analyseur (`languages/perl/`) : `lexer.py` (sigils, chaînes `'…'`/`"…"`/`q`/`qq`/`qw`, motifs `m//`/`s///` et leurs
     délimiteurs, POD et `__END__` ignorés), `parser.py` (descente récursive, priorités de Perl, opérateurs de liste,
     modificateurs, `not`/`and`/`or`, noms de subs et constantes connus pour lire les mots nus), `regex.py` (motif Perl
@@ -276,9 +278,48 @@ un couple l'exige.
     Python » (2 modules traduits sans diagnostic, `perl -c` et `compile` réussis, programme et 19 appels identiques en
     sandbox, aucun élément non vérifié).
 
+- **Java → Kotlin (0.14.0, pas encore commité)** — Java devient un langage source ; premier couple qui a demandé une
+  installation (`kotlinc` 2.5.0, archive officielle déballée dans `~/.local/opt/kotlinc`, liens `~/.local/bin/kotlinc`
+  et `kotlin`, sans sudo) :
+  - Analyseur (`languages/java/source/`) : `lexer.py`, `parser.py` (Java 21 : classes, champs, constructeurs,
+    `switch` à `case …:` et à flèches, expressions `switch` avec `yield`, étiquettes, `var`, ternaire),
+    `types.py` (types primitifs, `String`, tableaux, `List<T>`, règles de promotion de Java), `lower.py`
+    (abaissement vers l'IR ; conversions implicites rendues explicites par des nœuds `cast`, affectations composées
+    qui rétrécissent, arithmétique des `char`, `==` d'objets en `===`, boucles `for` en intervalles quand c'est sûr),
+    `frontend.py` (fichier, projet par paquets et `import`, classe publique = nom du fichier, résumé, résolveur
+    `resolve_java`). Les membres statiques de la classe principale deviennent fonctions, constantes et variables du
+    module ; les autres classes des `IRClass`. Le connecteur `java` est désormais aussi source.
+  - Générateur (`languages/kotlin/`) : `naming.py` (mots durs de Kotlin échappés par des accents graves),
+    `generator.py` (`object` + `@JvmStatic` pour une classe statique, `class` + `companion object` pour une classe à
+    instances, `open class` pour une exception du projet, constructeurs secondaires avec `: this(...)` /
+    `: super(...)`, `val x: T` affecté dans les constructeurs, `when`, gabarits `"$x"`, `kotlin.math`, appels Java
+    gardés là où Kotlin diffère ; une conversion d'élargissement n'est effacée que si l'autre opérande a déjà le type
+    élargi), `validator.py` (`kotlinc -no-reflect -jvm-target 21`, messages `Fichier.kt:L:C: error: …`),
+    `adapter.py`.
+  - Sandbox : outils `kotlinc` et `kotlin` (le `java` du système, `-Dkotlin.home=/opt/kotlinc`, jars du compilateur
+    montés en lecture seule depuis `kotlin_home()`), politiques `kotlin-check` et `kotlin-run` (60 s, 1024 Mo,
+    96 processus : la compilation prend environ 2,4 s et 365 Mo). `Harness.java` compile les `.kt` en mémoire par
+    `K2JVMCompiler` (réflexion), convertit `int`/`short`/`byte`/`char`/`float`/tableaux, et lit la classe de chaque
+    cas (`class`) ; plan `raw_names` pour garder les noms Java.
+  - Validation : comparaison stricte (`_strict` vrai pour Java) ; les méthodes d'instance et privées sont listées
+    « vérifiées seulement à travers leurs appelants » ; programme lancé par `java -cp out <fqcn>` des deux côtés.
+  - Projets : `.java` dans `TARGETS` (vers Kotlin), `Point.java` → `Point.kt` au même chemin, lanceur
+    `kotlin -cp out app.Main`, `BUILD-kotlin.md` ; le lieur (`linker.py`) ne réécrit pas les appels venant de Java
+    (le front end les résout déjà) ; équivalents démontrés `java.util.List`/`ArrayList`/`Arrays`/`Collections`.
+  - Suite : catalogue `java_to_kotlin.txt` (117 cas, toutes les constructions ; 722 exécutions comparées, toutes identiques) ; tests
+    `tests/test_phase5_java_to_kotlin.py` (17), dont une comparaison différentielle de 300 expressions et affectations
+    tirées au hasard sur tous les types primitifs, exécutées par `java` et par le Kotlin produit (deux jeux
+    d'entrées). Un premier tirage plus large (≈ 4 500 expressions) a trouvé une erreur, corrigée : `-(float) b` d'un
+    `byte` perdait sa conversion.
+  - Essayé dans l'application : exemple `Notes.java` (« Syntaxe et types validés par kotlinc ») ; projet
+    `geo/Point.java`, `geo/HorsLimite.java`, `main/Main.java` détecté « Java vers Kotlin » (3 modules traduits sans
+    diagnostic, accepté par kotlinc, programme et 14 appels identiques en sandbox, 8 méthodes d'instance listées
+    comme non vérifiées). Corrigés à cette occasion : libellés Ruby, Perl et Kotlin manquants dans
+    `ProjectWorkspace.tsx`, classes Java absentes des « Structures principales ».
+
 ---
 
-## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python et Perl → Python)
+## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python et Java → Kotlin)
 
 1. **Sandbox** : outil dans `BubblewrapRunner.tools` (`sandbox/bubblewrap.py`), version dans `tool_versions`,
    politiques `(langage, "check")` et `(langage, "run")` dans `sandbox/policy.py`.
@@ -304,7 +345,7 @@ un couple l'exige.
    (`package.json`, `package-lock.json` ×2, `pyproject.toml`, `ENGINE_VERSION` et textes de phase dans
    `engine/core/__init__.py`), README, CHANGELOG, CONTEXT, `docs/roadmap.md`, puis proposer le couple suivant.
 
-### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C, C++, Ruby et Perl)
+### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C, C++, Ruby, Perl et Java)
 
 1. **Analyseur** `languages/<source>/` (ou `languages/<langage>/source/` si le langage est déjà une cible) : lexique,
    analyse syntaxique, abaissement vers l'IR où **toutes les règles implicites deviennent explicites** ; une
@@ -338,6 +379,11 @@ un couple l'exige.
    nommer par une règle de comparaison au lieu de l'ignorer ; charger un module seul dans le harnais exige le même
    environnement que dans le programme (`@INC`) ; une valeur de contexte (liste ou scalaire) doit accompagner chaque
    appel.
+9. **Leçons de Java → Kotlin** : entre deux langages typés, les différences sont dans les règles implicites
+   (promotions, rétrécissement des affectations composées, `char`) ; un générateur d'expressions au hasard typées
+   selon les règles de la source, exécutées des deux côtés, trouve ce que le catalogue ne trouve pas. Un outil lancé
+   par la JVM se monte comme des jars sous le `java` du système (pas de binaire à part) ; prévoir 1 Go et des
+   délais de 60 s pour un compilateur JVM.
 
 ---
 
@@ -369,17 +415,18 @@ un couple l'exige.
 
 ### 5.1 📦 Paquet et release (priorité)
 
-1. **Nouvelle release** : les versions 0.6.0 à 0.13.0 ne sont pas publiées. Construire le paquet
-   (`npm run build:deb` → `release/codetranslator_0.13.0_amd64.deb`), l'installer
-   (`sudo apt install ./release/codetranslator_0.13.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
-   (`v0.13.0`) sur demande.
+1. **Nouvelle release** : les versions 0.6.0 à 0.14.0 ne sont pas publiées. Construire le paquet
+   (`npm run build:deb` → `release/codetranslator_0.14.0_amd64.deb`), l'installer
+   (`sudo apt install ./release/codetranslator_0.14.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
+   (`v0.14.0`) sur demande.
    - Vérifier que le paquet trouve `javac`/`java`, `g++`, `gcc` et `rustc` (sinon le sens concerné reste « non
      vérifié ») et que la sandbox monte bien leurs chemins hors de l'arbre de développement ; `rustc` de rustup est
      dans le dossier personnel (`~/.rustup`), trouvé par `rustc --print sysroot`. Les sens C → Rust et C++ → Rust
      demandent aussi les bibliothèques des sanitizers de gcc (`libasan`, `libubsan`) : à vérifier sur une machine
      sans outils de développement. **Pas encore essayé.**
-   - Le paquet devra mentionner dans sa description les dix sens et les outils qu'ils demandent (dont `ruby` et
-     `perl` ; Perl → Python a besoin des modules du cœur `JSON::PP`, `List::Util`, `POSIX` dans `/usr/share/perl/5.*`).
+   - Le paquet devra mentionner dans sa description les onze sens et les outils qu'ils demandent (dont `ruby` et
+     `perl` ; Perl → Python a besoin des modules du cœur `JSON::PP`, `List::Util`, `POSIX` dans `/usr/share/perl/5.*` ;
+     Java → Kotlin a besoin de `kotlinc`, qui n'est pas un paquet Debian : à documenter ou à embarquer).
    - Le correctif du lanceur (le navigateur écrivait dans le terminal) n'est pas dans le `.deb` 0.5.1.
 2. **Finir l'essai du paquet installé** : `codetranslator`, `status`, le service et le dossier de données
    fonctionnent ; restent l'entrée de menu, `stop`, la désinstallation et la réinstallation.
@@ -398,12 +445,14 @@ un couple l'exige.
 8. **Compilateurs hors sandbox** : sans sandbox, `tsc`, `javac` et `g++` tournent sur la machine avec un environnement
    réduit ; risque diminué, pas supprimé (`CODETRANSLATOR_REQUIRE_SANDBOX=1` l'interdit).
 9. **A21, partiel** : la référence FastAPI n'expose ni projets importés, ni validation, ni assistance IA, ni les
-    sens JavaScript, Java, C++, C → Rust, C++ → Rust, Ruby → Python et Perl → Python (non vérifié).
+    sens JavaScript, Java, C++, C → Rust, C++ → Rust, Ruby → Python, Perl → Python et Java → Kotlin (non vérifié).
 10. **`mypy` non strict** : le corps des fonctions sans annotation n'est pas vérifié.
 11. **Divers** : la traduction d'un projet refait l'analyse de l'import ; le message d'une division décimale par zéro
     diffère entre langages (avertissement) ; `bun.lock` est obsolète (`package-lock.json` fait référence) ; le
     workflow GitHub n'a jamais tourné.
-12. **Durée de la suite** : 71,0 s pour 1117 cas (61,6 s avant Perl → Python, dont les 118 cas coûtent environ 5 s seuls ; 59,9 s avant Ruby → Python, dont les 113 cas coûtent environ 4 s seuls ; 44,5 s avant C++ → Rust ; les 68 cas JavaScript → TypeScript coûtent
+12. **Durée de la suite** : 211,2 s pour 1234 cas, dont environ 140 s pour les 117 cas Java → Kotlin (chaque cas
+    lance `kotlinc` dans une JVM neuve : environ 2,4 s et 365 Mo ; compiler tous les cas dans une seule JVM, ou garder
+    un démon de compilation dans la sandbox, réduirait beaucoup ce temps). Avant : 71,0 s pour 1117 cas (61,6 s avant Perl → Python, dont les 118 cas coûtent environ 5 s seuls ; 59,9 s avant Ruby → Python, dont les 113 cas coûtent environ 4 s seuls ; 44,5 s avant C++ → Rust ; les 68 cas JavaScript → TypeScript coûtent
     environ 4 s, les 67 cas C → Rust environ 8 s seuls, les 99 cas C++ → Rust environ 15 s seuls, un projet par cas,
     en parallèle). Une unité C++ passe par `g++ -fsyntax-only`
     puis deux passages qui compilent chacun le programme de comparaison ; un en-tête `pyrt` précompilé ou une
@@ -416,15 +465,18 @@ un couple l'exige.
     l'analyseur C (`languages/c/`), l'analyseur C++ qui le prolonge (`languages/cpp/source/`) et le générateur Rust
     (`languages/rust/`), l'analyseur Ruby (`languages/ruby/`) et le générateur Python depuis Ruby (`from_ruby.py`,
     `rbrt.py`, type `dynamic`), l'analyseur Perl (`languages/perl/`) et le générateur Python depuis Perl
-    (`from_perl.py`, `plrt.py`, opérateurs `pl`/`fn`, type `scalar`), avec les conventions d'IR qu'ils ajoutent.
+    (`from_perl.py`, `plrt.py`, opérateurs `pl`/`fn`, type `scalar`), l'analyseur Java (`languages/java/source/`) et
+    le générateur Kotlin (`languages/kotlin/`), avec les conventions d'IR qu'ils ajoutent (opérateurs d'appel
+    `static`/`method`/`new`/`api`, `this_call`/`super_call`, `catch` imbriqués dans `IRException`).
 14. `docs/architecture/overview.md`, `projects.md` (lanceurs Java, C++, Cargo ; en-têtes `merged` ; structure d'un
     en-tête rattachée au `.cpp` du même nom), `security.md` (politiques `java-*`, `cpp-*`, `c-*`, `rust-*`, outil
     `native`, montage de `g++`, `gcc`, `as`, `ld` et de la chaîne rustup sur `/opt/rust`, sanitizers) ne parlent ni
     de Java, ni de C++, ni de C, ni de Rust, ni de Ruby (politiques `ruby-*`, harnais `harness.rb`, comparaison
     stricte), ni de Perl (politiques `perl-*`, harnais `harness.pl`, règles `PERL_NUMBER` et `DIE_EXIT_STATUS`,
-    montage de `/usr/share/perl/5.*`). Aucun document de `docs/` ne mentionne encore Rust, Ruby ni Perl.
+    montage de `/usr/share/perl/5.*`), ni de Kotlin (politiques `kotlin-*`, jars montés sur `/opt/kotlinc`).
+    Aucun document de `docs/` ne mentionne encore Rust, Ruby, Perl ni Kotlin.
 15. `docs/audit/phase-4.1-conformance.md` décrit la suite à 245 cas (état de l'audit, à garder) : ajouter une page
-    ou une section pour la suite actuelle (dix sens, 1117 cas, catalogues de couche).
+    ou une section pour la suite actuelle (onze sens, 1234 cas, catalogues de couche).
 
 ### 5.4 🔤 Langages (Phase 5)
 
@@ -437,6 +489,10 @@ un couple l'exige.
     pour les subs à double contexte, tranches `@t[...]`, `sort` par nom de sub, `printf`/`sprintf` vectoriels,
     `do { } while`, étiquettes de boucle, lecture de fichiers et de `<STDIN>` (entrée du harnais à prévoir),
     avertissements de `use warnings` (aujourd'hui non reproduits, seulement documentés).
+17 ter. **Java → Kotlin : fait (0.14.0)**, voir §2. Pistes pour l'étendre : `null` → types nullables (`String?`),
+    génériques, interfaces, héritage de classes (`open`), surcharges (Kotlin les accepte : il faudrait seulement
+    les distinguer dans l'IR et dans le harnais), `Map`/`Set` → `HashMap`/`HashSet`, `enum` → `enum class`, `record` →
+    `data class`, lambdas → lambdas Kotlin, `switch` avec chute, `equals`/`hashCode`.
 17 bis. **Ensuite, possibles sur cette machine** :
     - Étendre C++ → Rust : `std::string` → `String`, `std::map` → `BTreeMap`, plusieurs constructeurs, `enum class`
       → `enum`, références locales, exceptions → `Result`. Valeurs de test pour les structures et les vecteurs de
@@ -447,8 +503,9 @@ un couple l'exige.
     - Étendre C → Rust : `struct` → `struct`, `enum` → constantes ou `enum`, pointeurs en paramètre de sortie →
       `&mut`, chaînes `const char *` → `&str`.
     - Autres langages présents (vérifié le 2026-12-24 par `command -v`) : aucun en dehors de ceux déjà traduits (Perl 5
-      est fait) ; ni Lua, Go, PHP, Kotlin, R, Octave ni .NET. Les prochains couples demandent donc une installation.
-18. **Demandent une installation (avec accord)** : Java → Kotlin (`kotlinc`), PHP → Python (`php`), R → Python
+      est fait) ; ni Lua, Go, PHP, R, Octave ni .NET (Kotlin installé le 2026-12-24 pour Java → Kotlin). Les
+      prochains couples demandent donc une installation.
+18. **Demandent une installation (avec accord)** : PHP → Python (`php`), R → Python
     (`Rscript`), MATLAB → Python (Octave), C# → Java (.NET). Windows 11 et macOS sont disponibles si un couple l'exige.
 19. **Constructions encore bloquées partout** (prochaines extensions du sous-ensemble) : classes et héritage,
     dictionnaires et ensembles, compréhensions, lambdas, générateurs, `async`, décorateurs, f-strings et méthodes de
@@ -521,6 +578,16 @@ un couple l'exige.
     mais l'ordre d'éléments égaux suit Python (stable) ; le code produit est plus long que le source (fonctions
     `_pl_*`).
 
+24 septies. **Java → Kotlin** : sous-ensemble sans `null`, génériques (sauf `List<T>`), interfaces, héritage hors
+    exceptions, surcharges, lambdas, `Map`/`Set`, `enum`, `record` (voir §2) ; une boucle `for (…; i <= MAX_VALUE; …)`
+    qui ne finit jamais en Java devient un intervalle fini en Kotlin (`0..Int.MAX_VALUE`) ; un pas d'intervalle qui
+    déborde est refusé à l'exécution par Kotlin ; Kotlin vérifie à l'entrée d'une fonction publique qu'aucun argument
+    n'est `null` (Java non : différence seulement visible depuis du code Java extérieur qui passerait `null`) ; une
+    expression `switch` dont un cas contient des instructions avant `yield` est refusée ; `getMessage()` d'une
+    exception n'est que lu (pas redéfini) ; un tableau d'objets doit avoir un initialiseur ; `toUpperCase()` et
+    `toLowerCase()` gardent la langue par défaut de la JVM, comme en Java ; les méthodes d'instance et privées ne sont
+    vérifiées qu'à travers leurs appelants.
+
 ### 5.6 🖥️ Fonctionnalités et plateformes
 
 25. **Fenêtre de bureau** : `apps/desktop` (Tauri 2) n'est qu'un squelette, ni construit ni testé ; il faut
@@ -529,12 +596,13 @@ un couple l'exige.
 
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 
-1. ✅ **Perl → Python** (0.13.0) fait ; à commiter et pousser sur demande.
-2. 📦 **Release 0.13.0** : paquet (vérifier que `ruby` et `perl` avec ses modules du cœur sont trouvés dans la sandbox
-   du paquet installé), essai du paquet installé avec tous les sens, préversion GitHub (point 1), sur demande.
+1. ✅ **Java → Kotlin** (0.14.0) fait ; à commiter et pousser sur demande.
+2. 📦 **Release 0.14.0** : paquet (vérifier que `ruby`, `perl` avec ses modules du cœur et `kotlinc` sont trouvés
+   dans la sandbox du paquet installé), essai du paquet installé avec tous les sens, préversion GitHub (point 1),
+   sur demande.
 3. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant la release.
 4. 📥 **Couples qui demandent une installation** (point 18), un à la fois, en demandant l'accord avant chaque
-   téléchargement : Java → Kotlin semble le plus proche de l'existant (Java est déjà une cible).
+   téléchargement : PHP → Python semble le plus proche de l'existant (même méthode que Ruby et Perl).
 5. 🔧 **Extensions des sous-ensembles** (points 17 et 19) quand un projet réel en a besoin.
 
 ---
@@ -544,8 +612,8 @@ un couple l'exige.
 - 🧪 Développement : `npm run dev` (port 3000, configuration `codetranslator-dev` de `.claude/launch.json`).
   Paquet installé : `codetranslator` (port 3210).
 - 📦 Paquet : `npm run build:deb` → `release/` (ignoré par git) ; le build déballe, lance et teste le paquet.
-- ✅ Validation : `npm run validate` (environ 80 s, 283 tests). Conformité seule : `python3 -m engine.conformance.suite`
-  (`--write` pour enregistrer, environ 60 s).
+- ✅ Validation : `npm run validate` (environ 4 min, 300 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
+  Conformité seule : `python3 -m engine.conformance.suite` (`--write` pour enregistrer, environ 3 min 30).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
-  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl).
+  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl ; `Harness.java` sert aussi à Kotlin).
 - 📚 Audits : `docs/audit/phase-4.1-*.md`. Feuille de route : `docs/roadmap.md`. Historique : `CHANGELOG.md`.

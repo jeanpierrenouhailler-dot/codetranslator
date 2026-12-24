@@ -97,7 +97,7 @@ export function DashboardView({ onNavigate }: { onNavigate: (s: NavSection) => v
 
       <NoticeBanner
         tone="info"
-        title="Moteur déterministe Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python et Perl → Python actif sans IA"
+        title="Moteur déterministe Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python et Java → Kotlin actif sans IA"
       >
         Passerelle unique : <code className="font-mono">{health.engine_source_of_truth ?? 'engine.cli'}</code> ·
         Assistance IA : {health.ai_enabled ? 'activée (aucun envoi automatique)' : 'désactivée'} ·

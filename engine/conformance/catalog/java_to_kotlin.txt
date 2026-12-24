@@ -1,0 +1,1581 @@
+# Catalogue de conformité Java -> Kotlin.
+# Les cas d'un seul fichier sont traduits par groupes ; chacun déclare une classe de nom unique (non public : le fichier
+# porte le nom du cas). La source (javac) et sa traduction (kotlinc) sont exécutées dans la sandbox, sur la même JVM,
+# avec les mêmes entrées ; les exceptions gardent leur nom Java des deux côtés.
+# Format : #### id | construction | same/warned/blocked | CODES | [["fonction", [arguments]], ...]
+#### locals_and_finals | variables | same | |
+class LocalsAndFinals {
+    static int f(int a) {
+        final int scale = 3;
+        int b = a * scale;
+        int c;
+        c = b + 7;
+        var d = c - a;
+        return b + c + d;
+    }
+}
+#### static_counter | variables | same | | [["next", [1]], ["next", [5]], ["next", [-2]]]
+class StaticCounter {
+    private static int counter = 0;
+    static long total = 10L;
+
+    static long next(int step) {
+        counter += step;
+        total = total + counter;
+        return total * 2 + counter;
+    }
+}
+#### class_constants | variables | same | |
+class ClassConstants {
+    static final int LIMIT = 40;
+    static final String PREFIX = "n°";
+    static final double RATE = 1.5;
+    static final long BIG = 1L << 40;
+
+    static String f(int n) {
+        return PREFIX + (n % LIMIT) + " " + n * RATE + " " + (BIG + n);
+    }
+}
+#### several_declarators | variables | same | |
+class SeveralDeclarators {
+    static int f(int a) {
+        int x = a, y = 2, z;
+        z = x * y;
+        int[] t = {x, y}, u = new int[2];
+        u[1] = z;
+        return x + y + z + t[0] + u[1];
+    }
+}
+#### reassigned_parameter | variables | same | |
+class ReassignedParameter {
+    static int f(int n) {
+        int steps = 0;
+        while (n > 1) {
+            n = n % 2 == 0 ? n / 2 : 3 * n + 1;
+            steps++;
+        }
+        return steps;
+    }
+}
+#### compound_assignments | variables | same | |
+class CompoundAssignments {
+    static long f(int a) {
+        long x = a;
+        x += 5;
+        x *= 3;
+        x -= a;
+        x /= 2;
+        x %= 1000;
+        x <<= 2;
+        x >>= 1;
+        x |= 1;
+        x &= 0xFFF;
+        x ^= 7;
+        return x;
+    }
+}
+#### integer_overflow | primitifs | same | | [["f", [2147483647]], ["f", [-2147483648]], ["f", [12]]]
+class IntegerOverflow {
+    static int f(int a) {
+        int b = a + 1;
+        long c = a + 1L;
+        return b + (int) (c >> 1) + a * 3;
+    }
+}
+#### negative_division | primitifs | same | | [["f", [-7, 2]], ["f", [7, -2]], ["f", [-7, -2]], ["f", [5, 0]]]
+class NegativeDivision {
+    static int f(int a, int b) {
+        return a / b * 100 + a % b;
+    }
+}
+#### long_arithmetic | primitifs | same | | [["f", [3000000000]], ["f", [-9223372036854775807]], ["f", [7]]]
+class LongArithmetic {
+    static long f(long a) {
+        long b = a * 1000003L;
+        return b ^ (b >>> 17) + Long.MAX_VALUE / 7 - a % 13;
+    }
+}
+#### bitwise_and_shifts | primitifs | same | | [["f", [-1, 3]], ["f", [255, 33]], ["f", [-8, 0]], ["f", [12345, 70]]]
+class BitwiseAndShifts {
+    static int f(int a, int b) {
+        int x = (a & 0xff) | (b ^ 5) | (~a & 3);
+        return x + (a << b) + (a >> b) + (a >>> b) + (a & 7 ^ b | 1);
+    }
+}
+#### char_arithmetic | primitifs | same | |
+class CharArithmetic {
+    static String f(char c) {
+        char next = (char) (c + 1);
+        int code = c;
+        char upper = Character.toUpperCase(c);
+        c++;
+        c += 2;
+        return "" + next + code + upper + c + (char) 66 + (int) 'a';
+    }
+}
+#### narrowing_casts | primitifs | same | | [["f", [200]], ["f", [-129]], ["f", [70000]], ["f", [3]]]
+class NarrowingCasts {
+    static String f(int a) {
+        byte b = (byte) a;
+        short s = (short) (a * 3);
+        char c = (char) a;
+        long l = (long) a * a;
+        b += 100;
+        s -= 1;
+        return b + " " + s + " " + (int) c + " " + l + " " + (byte) (b * 2);
+    }
+}
+#### floating_point | primitifs | same | |
+class FloatingPoint {
+    static String f(double d) {
+        float g = (float) d;
+        double h = d / 3;
+        return h + " " + (g * 2) + " " + (d * 0.1) + " " + (int) (d * 10) + " " + (long) h + " " + (1.0 / 0) + " " + (0.0 / 0);
+    }
+}
+#### double_casts_saturate | primitifs | same | |
+class DoubleCastsSaturate {
+    static String f() {
+        double big = 1e20;
+        double nan = 0.0 / 0.0;
+        return (int) big + " " + (long) -big + " " + (int) nan + " " + (byte) 300.7 + " " + (char) 65.9 + " " + (short) -1e9;
+    }
+}
+#### increments_in_expressions | primitifs | same | |
+class IncrementsInExpressions {
+    static int f(int a) {
+        int i = a;
+        int j = i++ + ++i;
+        int k = j-- - --j;
+        int[] t = {1, 2, 3};
+        int n = 0;
+        t[n++] += 10;
+        return i * 1000 + j * 100 + k + t[0] + n;
+    }
+}
+#### numeric_limits | primitifs | same | |
+class NumericLimits {
+    static String f() {
+        return Integer.MAX_VALUE + " " + Integer.MIN_VALUE + " " + Long.MIN_VALUE + " " + Short.MAX_VALUE + " " + Byte.MIN_VALUE
+            + " " + Double.MAX_VALUE + " " + Float.MIN_VALUE + " " + (int) Character.MAX_VALUE + " " + Math.abs(Integer.MIN_VALUE)
+            + " " + -2147483648 + " " + (Integer.MAX_VALUE + 1);
+    }
+}
+#### boolean_logic | primitifs | same | | [["f", [true, false, 3]], ["f", [false, false, -1]], ["f", [true, true, 0]]]
+class BooleanLogic {
+    static String f(boolean a, boolean b, int n) {
+        boolean c = a && !b || n > 0;
+        boolean d = a ^ b;
+        boolean e = a & (n++ > 0) | b;
+        return c + " " + d + " " + e + " " + n + " " + (a == b) + " " + (a != c);
+    }
+}
+#### string_methods | chaines | same | |
+class StringMethods {
+    static String f(String s) {
+        String t = s + "-xyz";
+        return t.length() + " " + t.indexOf('x') + " " + t.lastIndexOf("z") + " " + t.substring(1) + " " + t.substring(0, 2)
+            + " " + t.contains("y") + " " + t.startsWith("a") + " " + t.endsWith("z") + " " + t.isEmpty() + " " + s.isEmpty();
+    }
+}
+#### string_case_and_trim | chaines | same | |
+class StringCaseAndTrim {
+    static String f(String s) {
+        String t = "  " + s + "\t\n";
+        return "[" + t.trim() + "] " + s.toUpperCase() + " " + s.toLowerCase() + " " + t.replace(' ', '_') + " " + s.replace("b", "BB");
+    }
+}
+#### string_comparisons | chaines | same | | [["f", ["abc", "abd"]], ["f", ["Été", "été"]], ["f", ["", "0"]], ["f", ["x", "x"]]]
+class StringComparisons {
+    static String f(String a, String b) {
+        return a.equals(b) + " " + a.equalsIgnoreCase(b) + " " + Integer.signum(a.compareTo(b)) + " " + Integer.signum(a.compareToIgnoreCase(b))
+            + " " + (a.hashCode() == b.hashCode());
+    }
+}
+#### string_identity_refused | chaines | blocked | STRING_IDENTITY_UNSUPPORTED |
+class StringIdentityRefused {
+    static boolean f(String a, String b) {
+        return a == b;
+    }
+}
+#### char_access | chaines | same | | [["f", ["hello"]], ["f", ["a"]], ["f", ["Été"]], ["f", [""]]]
+class CharAccess {
+    static String f(String s) {
+        StringBuilder out = new StringBuilder();
+        for (int i = s.length() - 1; i >= 0; i--) {
+            char c = s.charAt(i);
+            if (Character.isLetter(c)) {
+                out.append(Character.isUpperCase(c) ? Character.toLowerCase(c) : Character.toUpperCase(c));
+            } else {
+                out.append('?');
+            }
+        }
+        return out.toString() + s.charAt(0);
+    }
+}
+#### string_builder | chaines | same | |
+class StringBuilderCase {
+    static String f(int n) {
+        StringBuilder sb = new StringBuilder("début");
+        for (int i = 0; i < 4; i++) {
+            sb.append(i * n).append(',');
+        }
+        sb.insert(0, '[').append(']');
+        sb.setCharAt(1, 'D');
+        sb.deleteCharAt(2);
+        String before = sb.toString();
+        sb.reverse();
+        return before + " " + sb + " " + sb.length() + " " + sb.charAt(0) + " " + sb.indexOf(",");
+    }
+}
+#### split_join_repeat | chaines | same | | [["f", ["a,b,,c"]], ["f", [""]], ["f", [",x,"]], ["f", ["un deux"]]]
+class SplitJoinRepeat {
+    static String f(String s) {
+        String[] parts = s.split(",");
+        String joined = String.join("|", parts);
+        return parts.length + " " + joined + " " + "ab".repeat(3) + " " + String.valueOf(s.toCharArray().length);
+    }
+}
+#### string_format | chaines | same | |
+class StringFormat {
+    static String f(double x) {
+        return String.format("%.2f|%5d|%-4s|%x|%08.3f|%s|%c|%b", x, (int) x, "ab", 255, x * 3, x, 'z', x > 1);
+    }
+}
+#### concat_with_numbers | chaines | same | |
+class ConcatWithNumbers {
+    static String f(int n) {
+        char c = 'a';
+        double d = n / 4.0;
+        long l = n * 1000000000L;
+        float g = n / 3f;
+        return "n=" + n + c + 1 + (c + 1) + d + l + g + true + 'x' + 'y' + (char) (c + n % 20) + 1.0f;
+    }
+}
+#### text_block_refused | chaines | blocked | PARSE_ERROR |
+class TextBlockRefused {
+    static String f() {
+        return """
+            bonjour
+            """;
+    }
+}
+#### code_points_refused | chaines | blocked | API_UNSUPPORTED |
+class CodePointsRefused {
+    static int f(String s) {
+        return s.codePointAt(0);
+    }
+}
+#### parse_numbers | conversions | same | | [["f", ["42"]], ["f", ["-7"]], ["f", ["abc"]], ["f", [" 3"]], ["f", ["99999999999"]]]
+class ParseNumbers {
+    static String f(String s) {
+        int n = Integer.parseInt(s);
+        return n * 2 + " " + Long.parseLong(s + "0") + " " + Double.parseDouble(s + ".5");
+    }
+}
+#### number_to_string | conversions | same | |
+class NumberToString {
+    static String f(int n) {
+        return Integer.toString(n) + " " + String.valueOf(n * 1.5) + " " + Integer.toBinaryString(n) + " " + Integer.toHexString(n)
+            + " " + Long.toHexString(n * -3L) + " " + Integer.toOctalString(n) + " " + Integer.bitCount(n) + " " + Double.toString(n / 7.0)
+            + " " + String.valueOf(true) + " " + String.valueOf('c');
+    }
+}
+#### parse_boolean_and_double_checks | conversions | same | |
+class ParseBooleanAndDoubleChecks {
+    static String f(double d) {
+        double q = d / 0.0;
+        return Boolean.parseBoolean("TRUE") + " " + Double.isNaN(q - q) + " " + Double.isInfinite(q) + " " + Double.isFinite(d)
+            + " " + Character.isDigit('7') + " " + Character.getNumericValue('7') + " " + Character.isWhitespace('\t');
+    }
+}
+#### printing | conversions | same | |
+class Printing {
+    static void f(int n) {
+        System.out.println(n);
+        System.out.println(n / 3.0);
+        System.out.println('c');
+        System.out.println("texte " + n);
+        System.out.print("sans fin ");
+        System.out.println();
+        System.out.printf("%d et %.3f%n", n, n * 0.25);
+        System.out.println(n > 3);
+        System.out.println(n * 100000L);
+        System.out.println((float) n / 7);
+    }
+}
+#### print_array_refused | conversions | blocked | ARRAY_PRINT_UNSUPPORTED |
+class PrintArrayRefused {
+    static void f() {
+        int[] t = {1, 2};
+        System.out.println(t);
+    }
+}
+#### recursion | fonctions | same | | [["fib", [10]], ["fib", [1]], ["fib", [0]], ["fact", [20]], ["fact", [21]]]
+class Recursion {
+    static int fib(int n) {
+        if (n > 30) {
+            throw new IllegalArgumentException("trop grand : " + n);
+        }
+        return n < 2 ? n : fib(n - 1) + fib(n - 2);
+    }
+
+    static long fact(int n) {
+        if (n <= 1) {
+            return 1;
+        }
+        return n * fact(n - 1);
+    }
+}
+#### helpers_and_void | fonctions | same | |
+class HelpersAndVoid {
+    private static int square(int x) {
+        return x * x;
+    }
+
+    static void show(int a) {
+        if (a < 0) {
+            System.out.println("négatif");
+            return;
+        }
+        System.out.println(square(a) + square(a + 1));
+    }
+
+    static int sumSquares(int n) {
+        int s = 0;
+        for (int i = 1; i <= n; i++) {
+            s += square(i);
+        }
+        return s;
+    }
+}
+#### deep_recursion | fonctions | same | | [["depth", [100000]], ["depth", [5]]]
+class DeepRecursion {
+    static int depth(int n) {
+        return n == 0 ? 0 : 1 + depth(n - 1);
+    }
+}
+#### same_arity_overload_refused | fonctions | blocked | OVERLOAD_UNSUPPORTED |
+class SameArityOverloadRefused {
+    static int f(int a) {
+        return a;
+    }
+
+    static double f(double a) {
+        return a;
+    }
+}
+#### keyword_names | fonctions | same | | [["when", [3]], ["object", [2, 5]]]
+class KeywordNames {
+    static int when(int val) {
+        int is = val * 2;
+        int in = is + 1;
+        return in + fun(is);
+    }
+
+    static int fun(int typealias) {
+        return typealias - 1;
+    }
+
+    static int object(int as, int var) {
+        return as * var;
+    }
+}
+#### arity_overloads | parametres_defaut | same | | [["area", [3]], ["area", [3, 4]], ["area", [1, 2, 3]]]
+class ArityOverloads {
+    static int area(int side) {
+        return area(side, side);
+    }
+
+    static int area(int width, int height) {
+        return area(width, height, 1);
+    }
+
+    static int area(int width, int height, int depth) {
+        return width * height * depth;
+    }
+}
+#### varargs_refused | parametres_defaut | blocked | VARARGS_UNSUPPORTED |
+class VarargsRefused {
+    static int sum(int... values) {
+        int s = 0;
+        for (int v : values) {
+            s += v;
+        }
+        return s;
+    }
+}
+#### lambda_refused | fonctions_anonymes | blocked | LAMBDA_UNSUPPORTED |
+import java.util.ArrayList;
+import java.util.List;
+
+class LambdaRefused {
+    static int f() {
+        List<Integer> xs = new ArrayList<>();
+        xs.add(3);
+        xs.removeIf(x -> x > 2);
+        return xs.size();
+    }
+}
+#### method_reference_refused | fonctions_anonymes | blocked | LAMBDA_UNSUPPORTED |
+import java.util.ArrayList;
+import java.util.List;
+
+class MethodReferenceRefused {
+    static void f() {
+        List<String> xs = new ArrayList<>();
+        xs.forEach(System.out::println);
+    }
+}
+#### anonymous_class_refused | fonctions_anonymes | blocked | ANONYMOUS_CLASS_UNSUPPORTED |
+class AnonymousClassRefused {
+    static void f() {
+        Runnable r = new Runnable() {
+            public void run() {
+                System.out.println("x");
+            }
+        };
+        r.run();
+    }
+}
+#### if_else_chains | conditions | same | | [["grade", [95]], ["grade", [80]], ["grade", [65]], ["grade", [12]], ["grade", [-1]]]
+class IfElseChains {
+    static String grade(int score) {
+        String g;
+        if (score < 0 || score > 100) {
+            g = "invalide";
+        } else if (score >= 90) {
+            g = "A";
+        } else if (score >= 75) {
+            g = "B";
+        } else if (score >= 60) {
+            g = "C";
+        } else {
+            g = "D";
+        }
+        if (score % 2 == 0) g += "+";
+        return g;
+    }
+}
+#### ternary_nested | conditions | same | |
+class TernaryNested {
+    static String f(int a) {
+        int sign = a > 0 ? 1 : a < 0 ? -1 : 0;
+        String parity = a % 2 == 0 ? "pair" : "impair";
+        double d = a > 2 ? a : 0.5;
+        return sign + " " + parity + " " + d + " " + (a > 5 ? 'x' : 'y');
+    }
+}
+#### switch_statement | conditions | same | | [["f", [1]], ["f", [2]], ["f", [3]], ["f", [9]], ["f", [-4]]]
+class SwitchStatement {
+    static String f(int n) {
+        String r = "";
+        switch (n) {
+            case 1:
+                r = "un";
+                break;
+            case 2:
+            case 3:
+                r = "petit";
+                r += n;
+                break;
+            case -4: {
+                int k = n * n;
+                r = "carré " + k;
+                break;
+            }
+            default:
+                r = "autre";
+        }
+        return r;
+    }
+}
+#### switch_on_strings_and_chars | conditions | same | | [["f", ["oui", "a"]], ["f", ["non", "z"]], ["f", ["peut-être", "e"]], ["f", ["", "0"]]]
+class SwitchOnStringsAndChars {
+    static int f(String s, char c) {
+        int score = 0;
+        switch (s) {
+            case "oui" -> score = 1;
+            case "non" -> score = -1;
+            default -> score = 0;
+        }
+        switch (c) {
+            case 'a', 'e', 'i', 'o', 'u' -> score += 10;
+            default -> {
+                score += 100;
+            }
+        }
+        return score;
+    }
+}
+#### switch_expression | conditions | same | | [["f", [0]], ["f", [1]], ["f", [5]], ["f", [7]], ["f", [-3]]]
+class SwitchExpression {
+    static String f(int day) {
+        int kind = switch (day) {
+            case 0, 6 -> 2;
+            case 1, 2, 3, 4, 5 -> 1;
+            default -> throw new IllegalArgumentException("jour " + day);
+        };
+        String name = switch (kind) {
+            case 2 -> "week-end";
+            default -> {
+                yield "semaine" + day;
+            }
+        };
+        return name + kind;
+    }
+}
+#### switch_expression_block_refused | conditions | blocked | SWITCH_UNSUPPORTED |
+class SwitchExpressionBlockRefused {
+    static String f(int day) {
+        return switch (day) {
+            case 0 -> "dimanche";
+            default -> {
+                String base = "jour ";
+                yield base + day;
+            }
+        };
+    }
+}
+#### switch_fallthrough_refused | conditions | blocked | SWITCH_FALLTHROUGH_UNSUPPORTED |
+class SwitchFallthroughRefused {
+    static int f(int n) {
+        int r = 0;
+        switch (n) {
+            case 1:
+                r += 1;
+            case 2:
+                r += 2;
+                break;
+            default:
+                r = 9;
+        }
+        return r;
+    }
+}
+#### switch_inner_break_refused | conditions | blocked | SWITCH_BREAK_UNSUPPORTED |
+class SwitchInnerBreakRefused {
+    static int f(int n) {
+        int r = 0;
+        switch (n) {
+            case 1:
+                if (r == 0) {
+                    break;
+                }
+                r = 4;
+                break;
+            default:
+                r = 9;
+        }
+        return r;
+    }
+}
+#### short_circuit | conditions | same | | [["f", [0]], ["f", [4]], ["f", [-2]]]
+class ShortCircuit {
+    static int calls = 0;
+
+    static boolean check(int x) {
+        calls++;
+        return x > 0;
+    }
+
+    static String f(int x) {
+        calls = 0;
+        boolean a = x != 0 && 10 / x > 1;
+        boolean b = check(x) || check(-x);
+        boolean c = check(x) && check(x - 1);
+        return a + " " + b + " " + c + " " + calls;
+    }
+}
+#### counting_loops | boucles | same | | [["f", [10]], ["f", [0]], ["f", [-3]], ["f", [1]]]
+class CountingLoops {
+    static long f(int n) {
+        long s = 0;
+        for (int i = 0; i < n; i++) s += i;
+        for (int i = 1; i <= n; i += 3) s += i * 10L;
+        for (int i = n; i > 0; i--) s -= i;
+        for (int i = n; i >= -n; i -= 4) s += 1000;
+        return s;
+    }
+}
+#### loop_with_changing_bound | boucles | same | | [["f", [10]], ["f", [3]], ["f", [0]]]
+class LoopWithChangingBound {
+    static int f(int n) {
+        int count = 0;
+        int limit = n;
+        for (int i = 0; i < limit; i++) {
+            if (i % 3 == 0) {
+                limit--;
+            }
+            count += i;
+        }
+        for (int i = 0; i < 100; i++) {
+            if (i * i > n) {
+                i += 10;
+                count++;
+            }
+        }
+        return count;
+    }
+}
+#### while_and_do_while | boucles | same | | [["f", [27]], ["f", [1]], ["f", [0]], ["f", [-5]]]
+class WhileAndDoWhile {
+    static String f(int n) {
+        int steps = 0;
+        int x = n;
+        while (x > 1) {
+            x = x % 2 == 0 ? x / 2 : 3 * x + 1;
+            steps++;
+        }
+        int y = n;
+        int turns = 0;
+        do {
+            y /= 2;
+            turns++;
+        } while (y > 0);
+        return steps + " " + turns;
+    }
+}
+#### break_continue_labels | boucles | same | | [["f", [30]], ["f", [2]], ["f", [100]]]
+class BreakContinueLabels {
+    static String f(int n) {
+        StringBuilder primes = new StringBuilder();
+        outer:
+        for (int i = 2; i <= n; i++) {
+            for (int j = 2; j * j <= i; j++) {
+                if (i % j == 0) {
+                    continue outer;
+                }
+            }
+            primes.append(i).append(' ');
+            if (primes.length() > 30) {
+                break outer;
+            }
+        }
+        int found = -1;
+        search:
+        for (int a = 1; a < 10; a++) {
+            for (int b = 1; b < 10; b++) {
+                if (a * b == n) {
+                    found = a * 10 + b;
+                    break search;
+                }
+            }
+        }
+        return primes.toString() + found;
+    }
+}
+#### continue_in_for | boucles | same | | [["f", [12]], ["f", [0]]]
+class ContinueInFor {
+    static int f(int n) {
+        int s = 0;
+        for (int i = 0, j = n; i < j; i += 2, j--) {
+            if (i == 4) {
+                continue;
+            }
+            s += i * j;
+        }
+        int k = 0;
+        for (; ; ) {
+            k++;
+            if (k % 2 == 1) continue;
+            if (k > n) break;
+            s += k;
+        }
+        return s;
+    }
+}
+#### foreach_loops | boucles | same | | [["f", ["salut"]], ["f", [""]]]
+import java.util.ArrayList;
+import java.util.List;
+
+class ForeachLoops {
+    static String f(String s) {
+        int vowels = 0;
+        for (char c : s.toCharArray()) {
+            if ("aeiouy".indexOf(c) >= 0) vowels++;
+        }
+        int[] t = {3, 1, 4, 1, 5};
+        int sum = 0;
+        for (int v : t) sum += v;
+        List<String> words = new ArrayList<>();
+        words.add("x");
+        words.add(s);
+        String all = "";
+        for (String w : words) all += w + ";";
+        return vowels + " " + sum + " " + all;
+    }
+}
+#### same_counter_names | boucles | same | |
+class SameCounterNames {
+    static int f(int n) {
+        int s = 0;
+        for (int i = 0, k = 1; i < n; i++, k *= 2) {
+            s += k;
+        }
+        int i = 5;
+        int k = 7;
+        while (i > 0) {
+            i--;
+            s += k;
+        }
+        return s;
+    }
+}
+#### nested_loops_shadowing_scope | boucles | same | | [["f", [4]], ["f", [0]]]
+class NestedLoopsShadowingScope {
+    static int f(int n) {
+        int total = 0;
+        {
+            int x = n * 2;
+            total += x;
+        }
+        {
+            int x = n * 3;
+            total += x;
+        }
+        for (int i = 0; i < n; i++) {
+            for (int j = i; j < n; j++) {
+                total += i * j;
+            }
+        }
+        return total;
+    }
+}
+#### arrays_basic | listes | same | |
+class ArraysBasic {
+    static String f(int n) {
+        int[] t = new int[5];
+        double[] d = new double[2];
+        boolean[] b = new boolean[1];
+        char[] c = new char[2];
+        String[] s = {"a", "b"};
+        for (int i = 0; i < t.length; i++) t[i] = i * n;
+        d[1] = n / 2.0;
+        c[0] = 'q';
+        s[1] = s[0] + n;
+        return t[4] + " " + d[0] + d[1] + " " + b[0] + " " + c[0] + (int) c[1] + " " + s[1] + " " + t.length;
+    }
+}
+#### arrays_mutated_in_place | listes | same | | [["f", [[3, 1, 2]]], ["f", [[]]], ["f", [[5]]]]
+class ArraysMutatedInPlace {
+    static int f(int[] values) {
+        int swaps = 0;
+        for (int i = 0; i < values.length; i++) {
+            for (int j = 0; j + 1 < values.length - i; j++) {
+                if (values[j] > values[j + 1]) {
+                    int tmp = values[j];
+                    values[j] = values[j + 1];
+                    values[j + 1] = tmp;
+                    swaps++;
+                }
+            }
+        }
+        return swaps;
+    }
+}
+#### two_dimensional_arrays | listes | same | |
+class TwoDimensionalArrays {
+    static int f(int n) {
+        int[][] grid = new int[3][4];
+        for (int r = 0; r < grid.length; r++) {
+            for (int c = 0; c < grid[r].length; c++) {
+                grid[r][c] = r * n + c;
+            }
+        }
+        int[][] fixed = {{1, 2}, {3, 4, 5}};
+        long[][] big = new long[2][2];
+        big[1][1] = 7L;
+        return grid[2][3] + fixed[1][2] + fixed.length + (int) big[1][1];
+    }
+}
+#### arrays_library | listes | same | |
+import java.util.Arrays;
+
+class ArraysLibrary {
+    static String f(int n) {
+        int[] t = {5, n, -2, 9, 0};
+        int[] copy = Arrays.copyOf(t, 7);
+        int[] part = Arrays.copyOfRange(t, 1, 4);
+        Arrays.sort(t);
+        int[] filled = new int[3];
+        Arrays.fill(filled, n);
+        String[] words = {"poire", "abricot", "Zèbre"};
+        Arrays.sort(words);
+        return Arrays.toString(t) + Arrays.toString(copy) + Arrays.toString(part) + Arrays.toString(filled)
+            + Arrays.toString(words) + Arrays.equals(t, copy) + Arrays.equals(filled, new int[] {n, n, n});
+    }
+}
+#### array_index_errors | listes | same | | [["f", [2]], ["f", [3]], ["f", [-1]]]
+class ArrayIndexErrors {
+    static int f(int i) {
+        int[] t = {10, 20, 30};
+        return t[i];
+    }
+}
+#### array_list_operations | listes | same | |
+import java.util.ArrayList;
+import java.util.List;
+
+class ArrayListOperations {
+    static String f(int n) {
+        List<Integer> xs = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            xs.add(i * n % 7);
+        }
+        xs.add(0, 42);
+        xs.set(1, xs.get(2) + 1);
+        int removed = xs.remove(3);
+        boolean had = xs.contains(42);
+        int at = xs.indexOf(n % 7);
+        ArrayList<String> names = new ArrayList<>();
+        names.add("b");
+        names.add("a");
+        names.remove("b");
+        return xs + " " + xs.size() + " " + removed + " " + had + " " + at + " " + names + " " + names.isEmpty() + xs.lastIndexOf(42);
+    }
+}
+#### list_index_errors | listes | same | | [["f", [1]], ["f", [5]], ["f", [-1]]]
+import java.util.ArrayList;
+import java.util.List;
+
+class ListIndexErrors {
+    static int f(int i) {
+        List<Integer> xs = new ArrayList<>();
+        xs.add(4);
+        xs.add(8);
+        return xs.get(i);
+    }
+}
+#### collections_helpers | listes | same | | [["f", [[3, 9, -2]]], ["f", [[1]]]]
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+class CollectionsHelpers {
+    static String f(List<Integer> input) {
+        List<Integer> xs = new ArrayList<>(input);
+        xs.add(5);
+        int max = Collections.max(xs);
+        int min = Collections.min(xs);
+        Collections.sort(xs);
+        String sorted = xs.toString();
+        Collections.reverse(xs);
+        List<String> fixed = List.of("x", "y");
+        return sorted + " " + xs + " " + max + " " + min + " " + fixed + " " + input.size();
+    }
+}
+#### list_parameters | listes | same | | [["total", [[1, 2, 3]]], ["total", [[]]], ["longest", [["a", "abc", "ab"]]], ["longest", [[]]]]
+import java.util.List;
+
+class ListParameters {
+    static long total(List<Long> values) {
+        long s = 0;
+        for (long v : values) {
+            s += v;
+        }
+        return s;
+    }
+
+    static String longest(List<String> words) {
+        String best = "";
+        for (int i = 0; i < words.size(); i++) {
+            if (words.get(i).length() > best.length()) {
+                best = words.get(i);
+            }
+        }
+        return best;
+    }
+}
+#### hash_map_refused | dictionnaires | blocked | MAP_UNSUPPORTED |
+import java.util.HashMap;
+import java.util.Map;
+
+class HashMapRefused {
+    static int f() {
+        Map<String, Integer> m = new HashMap<>();
+        m.put("a", 1);
+        return m.get("a");
+    }
+}
+#### hash_set_refused | dictionnaires | blocked | COLLECTION_UNSUPPORTED |
+import java.util.HashSet;
+
+class HashSetRefused {
+    static int f() {
+        HashSet<Integer> s = new HashSet<>();
+        s.add(1);
+        return s.size();
+    }
+}
+#### parallel_arrays_as_table | dictionnaires | same | | [["price", ["pomme"]], ["price", ["kiwi"]], ["price", ["?"]]]
+class ParallelArraysAsTable {
+    static final String[] NAMES = {"pomme", "poire", "kiwi"};
+    static final double[] PRICES = {1.2, 2.5, 0.8};
+
+    static double price(String name) {
+        for (int i = 0; i < NAMES.length; i++) {
+            if (NAMES[i].equals(name)) {
+                return PRICES[i];
+            }
+        }
+        return -1;
+    }
+}
+#### class_with_constructor | classes | same | | [["demo", [3, 4]], ["demo", [-1, 0]]]
+class ClassWithConstructor {
+    static String demo(int a, int b) {
+        Point p = new Point(a, b);
+        Point q = p.plus(new Point(1));
+        return p + " " + q + " " + q.norm() + " " + q.getX() + q.getY();
+    }
+}
+
+class Point {
+    private final int x;
+    private final int y;
+
+    Point(int x, int y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    Point(int v) {
+        this(v, v);
+    }
+
+    int getX() {
+        return x;
+    }
+
+    int getY() {
+        return y;
+    }
+
+    Point plus(Point o) {
+        return new Point(x + o.x, y + o.getY());
+    }
+
+    double norm() {
+        return Math.sqrt(x * x + y * y);
+    }
+
+    @Override
+    public String toString() {
+        return "(" + x + ", " + y + ")";
+    }
+}
+#### mutable_object_state | classes | same | | [["run", [3]], ["run", [0]]]
+class MutableObjectState {
+    static String run(int n) {
+        Account a = new Account("Léa");
+        for (int i = 1; i <= n; i++) {
+            a.deposit(i * 10L);
+        }
+        Account b = new Account("Max");
+        String status;
+        try {
+            b.deposit(-n);
+            status = "ok";
+        } catch (IllegalArgumentException e) {
+            status = "refus " + e.getMessage();
+        }
+        return a.describe() + " " + b.describe() + " " + status + " " + Account.created + " " + a.getBalance();
+    }
+}
+
+class Account {
+    private long balance;
+    private int operations;
+    private String owner;
+    static int created = 0;
+
+    Account(String owner) {
+        this.owner = owner;
+        created++;
+    }
+
+    void deposit(long amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("montant invalide : " + amount);
+        }
+        balance += amount;
+        operations++;
+    }
+
+    long getBalance() {
+        return balance;
+    }
+
+    String describe() {
+        return owner + ":" + balance + "/" + operations;
+    }
+}
+#### object_identity | classes | same | |
+class ObjectIdentity {
+    static String f(int n) {
+        Box a = new Box(n);
+        Box b = new Box(n);
+        Box c = a;
+        c.value++;
+        return (a == b) + " " + (a == c) + " " + (a != b) + " " + a.value + " " + b.value;
+    }
+}
+
+class Box {
+    int value;
+
+    Box(int value) {
+        this.value = value;
+    }
+}
+#### objects_in_collections | classes | same | | [["f", [4]], ["f", [0]]]
+import java.util.ArrayList;
+import java.util.List;
+
+class ObjectsInCollections {
+    static String f(int n) {
+        List<Item> items = new ArrayList<>();
+        Item[] fixed = {new Item("seul", 1), new Item("autre", 2)};
+        for (int i = 0; i < n; i++) {
+            items.add(new Item("i" + i, i * 2));
+        }
+        fixed[1] = fixed[0];
+        int total = 0;
+        for (Item it : items) {
+            total += it.getQty();
+        }
+        return items + " " + total + " " + fixed[1] + " " + (fixed[0] == fixed[1]);
+    }
+}
+
+class Item {
+    private final String name;
+    private final int qty;
+
+    Item(String name, int qty) {
+        this.name = name;
+        this.qty = qty;
+    }
+
+    int getQty() {
+        return qty;
+    }
+
+    @Override
+    public String toString() {
+        return name + "x" + qty;
+    }
+}
+#### public_field_and_getter | classes | same | |
+class PublicFieldAndGetter {
+    static String f(int n) {
+        Counter c = new Counter();
+        c.setCount(n);
+        c.bump();
+        c.count += 10;
+        new Counter();
+        return c.getCount() + " " + c.count + " " + Counter.instances;
+    }
+}
+
+class Counter {
+    public int count;
+    public static int instances = 0;
+
+    Counter() {
+        instances++;
+    }
+
+    public int getCount() {
+        return count;
+    }
+
+    public void setCount(int count) {
+        this.count = count;
+    }
+
+    void bump() {
+        count++;
+    }
+}
+#### static_and_instance_mixed | classes | same | | [["make", [3]], ["make", [-2]]]
+class Temperature {
+    private final double celsius;
+
+    private Temperature(double celsius) {
+        this.celsius = celsius;
+    }
+
+    private static Temperature ofFahrenheit(double f) {
+        return new Temperature((f - 32) * 5 / 9);
+    }
+
+    static String make(int degrees) {
+        Temperature t = ofFahrenheit(degrees * 10);
+        return t.describe() + " " + Temperature.round(t.celsius);
+    }
+
+    private static long round(double x) {
+        return Math.round(x);
+    }
+
+    String describe() {
+        return String.format("%.1f°C", celsius);
+    }
+}
+#### object_printed_without_to_string_refused | classes | blocked | OBJECT_PRINT_UNSUPPORTED |
+class ObjectPrintedRefused {
+    static void f() {
+        System.out.println(new Plain());
+    }
+}
+
+class Plain {
+    int a;
+}
+#### hash_code_override_refused | classes | blocked | EQUALS_UNSUPPORTED |
+class EqualsOverrideRefused {
+    int a;
+
+    public int hashCode() {
+        return 1;
+    }
+}
+#### null_refused | classes | blocked | NULL_UNSUPPORTED |
+class NullRefused {
+    static String f(int a) {
+        String s = null;
+        if (a > 0) {
+            s = "x";
+        }
+        return s;
+    }
+}
+#### uninitialized_reference_field_refused | classes | blocked | NULL_UNSUPPORTED |
+class UninitializedReferenceFieldRefused {
+    String name;
+
+    void set(String n) {
+        name = n;
+    }
+}
+#### custom_exception_hierarchy | heritage | same | | [["check", [5]], ["check", [-1]], ["check", [1000]]]
+class CustomExceptionHierarchy {
+    static void validate(int v) throws ValidationException {
+        if (v < 0) {
+            throw new ValidationException("négatif : " + v);
+        }
+        if (v > 100) {
+            throw new TooLargeException(v);
+        }
+    }
+
+    static String check(int v) {
+        try {
+            validate(v);
+            return "ok";
+        } catch (TooLargeException e) {
+            return "grand/" + e.getMessage();
+        } catch (ValidationException e) {
+            return "invalide/" + e.getMessage();
+        }
+    }
+}
+
+class ValidationException extends Exception {
+    ValidationException(String message) {
+        super(message);
+    }
+}
+
+class TooLargeException extends ValidationException {
+    TooLargeException(int value) {
+        super("trop grand : " + value);
+    }
+}
+#### class_inheritance_refused | heritage | blocked | INHERITANCE_UNSUPPORTED |
+class Animal {
+    String cry() {
+        return "...";
+    }
+}
+
+class Dog extends Animal {
+    String bark() {
+        return "wouf";
+    }
+}
+#### interface_refused | heritage | blocked | INTERFACE_UNSUPPORTED |
+interface Shape {
+    double area();
+}
+#### implements_refused | heritage | blocked | INTERFACE_UNSUPPORTED |
+class Comparing implements Comparable<Comparing> {
+    public int compareTo(Comparing o) {
+        return 0;
+    }
+}
+#### abstract_class_refused | heritage | blocked | ABSTRACT_UNSUPPORTED |
+abstract class Figure {
+    abstract double area();
+}
+#### try_catch_finally | exceptions | same | | [["f", [2]], ["f", [0]], ["f", [-1]]]
+class TryCatchFinally {
+    static String f(int d) {
+        StringBuilder log = new StringBuilder();
+        try {
+            log.append(10 / d);
+            if (d < 0) {
+                throw new IllegalStateException("négatif");
+            }
+            log.append(" ok");
+        } catch (ArithmeticException e) {
+            log.append("division : ").append(e.getMessage());
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            log.append("état : ").append(e.getMessage());
+        } finally {
+            log.append(" fin");
+        }
+        return log.toString();
+    }
+}
+#### uncaught_exceptions | exceptions | same | | [["f", [1]], ["f", [2]], ["f", [3]], ["f", [4]], ["f", [5]]]
+class UncaughtExceptions {
+    static int f(int kind) {
+        if (kind == 1) throw new IllegalArgumentException("argument " + kind);
+        if (kind == 2) throw new UnsupportedOperationException("pas encore");
+        if (kind == 3) return Integer.parseInt("x" + kind);
+        if (kind == 4) return "abc".charAt(kind);
+        return kind / (kind - 5);
+    }
+}
+#### finally_return_and_rethrow | exceptions | same | | [["f", [0]], ["f", [1]], ["g", [3]], ["g", [-3]]]
+class FinallyReturnAndRethrow {
+    static int counter = 0;
+
+    static int f(int x) {
+        try {
+            counter++;
+            return 10 / x;
+        } catch (ArithmeticException e) {
+            return -1;
+        } finally {
+            counter += 100;
+        }
+    }
+
+    static String g(int x) {
+        try {
+            try {
+                if (x < 0) {
+                    throw new RuntimeException("intérieur " + x);
+                }
+                return "normal";
+            } catch (RuntimeException e) {
+                throw new IllegalStateException("relancée : " + e.getMessage());
+            }
+        } catch (IllegalStateException e) {
+            return e.getMessage() + " " + counter;
+        }
+    }
+}
+#### unchecked_custom_exception | exceptions | same | | [["withdraw", [50]], ["withdraw", [500]]]
+class UncheckedCustomException {
+    static long withdraw(long amount) {
+        long balance = 100;
+        if (amount > balance) {
+            throw new InsufficientFunds(amount - balance);
+        }
+        return balance - amount;
+    }
+}
+
+class InsufficientFunds extends RuntimeException {
+    InsufficientFunds(long missing) {
+        super("il manque " + missing);
+    }
+}
+#### exception_without_message | exceptions | same | | [["f", [1]], ["f", [-1]]]
+class ExceptionWithoutMessage {
+    static String f(int a) {
+        try {
+            if (a < 0) {
+                throw new EmptyProblem();
+            }
+            throw new IllegalStateException();
+        } catch (EmptyProblem e) {
+            return "vide " + e.getMessage();
+        } catch (RuntimeException e) {
+            return "autre " + e.getMessage();
+        }
+    }
+}
+
+class EmptyProblem extends RuntimeException {
+}
+#### assert_refused | exceptions | blocked | ASSERT_UNSUPPORTED |
+class AssertRefused {
+    static int f(int a) {
+        assert a > 0 : "positif";
+        return a;
+    }
+}
+#### try_with_resources_refused | exceptions | blocked | TRY_RESOURCES_UNSUPPORTED |
+import java.io.StringReader;
+
+class TryWithResourcesRefused {
+    static int f() throws Exception {
+        try (StringReader r = new StringReader("x")) {
+            return r.read();
+        }
+    }
+}
+#### package_imports | modules | same | | [["format", [3]], ["format", [-2]]]
+--- shop/model/Product.java
+package shop.model;
+
+public class Product {
+    private final String name;
+    private final int cents;
+
+    public Product(String name, int cents) {
+        this.name = name;
+        this.cents = cents;
+    }
+
+    public int getCents() {
+        return cents;
+    }
+
+    public String getName() {
+        return name;
+    }
+}
+--- shop/util/Money.java
+package shop.util;
+
+public class Money {
+    public static final String CURRENCY = "EUR";
+
+    public static String show(int cents) {
+        return cents / 100 + "," + String.format("%02d", Math.abs(cents % 100)) + " " + CURRENCY;
+    }
+}
+--- shop/app/Invoice.java
+package shop.app;
+
+import shop.model.Product;
+import shop.util.Money;
+
+public class Invoice {
+    public static String format(int quantity) {
+        Product p = new Product("stylo", 250);
+        return quantity + " " + p.getName() + " = " + Money.show(p.getCents() * quantity) + " (" + Money.CURRENCY + ")";
+    }
+}
+#### same_package_without_import | modules | same | | [["twice", [21]]]
+--- calc/Ops.java
+package calc;
+
+class Ops {
+    static int add(int a, int b) {
+        return a + b;
+    }
+}
+--- calc/Api.java
+package calc;
+
+public class Api {
+    public static int twice(int n) {
+        return Ops.add(n, n);
+    }
+}
+#### star_import_and_qualified_names | modules | same | | [["run", [4]]]
+--- lib/Geometry.java
+package lib;
+
+public class Geometry {
+    public static double circle(double r) {
+        return Math.PI * r * r;
+    }
+}
+--- app/Main.java
+package app;
+
+import lib.*;
+import java.util.*;
+
+public class Main {
+    public static String run(int r) {
+        List<Integer> xs = new ArrayList<>();
+        xs.add(r);
+        return String.format("%.3f", Geometry.circle(r)) + " " + java.util.Arrays.toString(new int[] {r}) + xs;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(run(2));
+    }
+}
+#### program_with_main | modules | same | |
+--- Main.java
+public class Main {
+    static int square(int x) {
+        return x * x;
+    }
+
+    public static void main(String[] args) {
+        int total = 0;
+        for (int i = 1; i <= 5; i++) {
+            total += square(i);
+            System.out.println(i + " -> " + total);
+        }
+        if (total > 50) {
+            System.err.println("grand total");
+            System.exit(3);
+        }
+    }
+}
+#### program_with_uncaught_exception | modules | same | |
+--- app/Crash.java
+package app;
+
+public class Crash {
+    static int[] cells(int n) {
+        return new int[n];
+    }
+
+    public static void main(String[] args) {
+        System.out.println("avant");
+        int[] t = cells(2);
+        t[2] = 1;
+        System.out.println("après");
+    }
+}
+#### static_import_refused | modules | blocked | STATIC_IMPORT_UNSUPPORTED |
+import static java.lang.Math.max;
+
+class StaticImportRefused {
+    static int f(int a) {
+        return max(a, 1);
+    }
+}
+#### library_import_refused | modules | blocked | INPUT_UNSUPPORTED |
+import java.util.Scanner;
+
+class LibraryImportRefused {
+    static int f() {
+        return 1;
+    }
+}
+#### unknown_library_refused | modules | blocked | IMPORT_UNSUPPORTED |
+import java.time.LocalDate;
+
+class UnknownLibraryRefused {
+    static int f() {
+        return 1;
+    }
+}
+#### threads_refused | async | blocked | THREADS_UNSUPPORTED |
+class ThreadsRefused {
+    static void f() throws InterruptedException {
+        Thread t = new Thread();
+        t.start();
+        t.join();
+    }
+}
+#### synchronized_refused | async | blocked | THREADS_UNSUPPORTED |
+class SynchronizedRefused {
+    static int count = 0;
+
+    static synchronized void inc() {
+        count++;
+    }
+}
+#### iterator_refused | generateurs | blocked | COLLECTION_UNSUPPORTED |
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+class IteratorRefused {
+    static int f() {
+        List<Integer> xs = new ArrayList<>();
+        Iterator<Integer> it = xs.iterator();
+        return it.hasNext() ? 1 : 0;
+    }
+}
+#### stream_refused | comprehensions | blocked | STREAM_UNSUPPORTED |
+import java.util.stream.Stream;
+
+class StreamRefused {
+    static long f() {
+        return Stream.of(1, 2, 3).count();
+    }
+}
+#### stream_pipeline_refused | comprehensions | blocked | LAMBDA_UNSUPPORTED |
+import java.util.ArrayList;
+import java.util.List;
+
+class StreamPipelineRefused {
+    static int f() {
+        List<Integer> xs = new ArrayList<>();
+        return xs.stream().mapToInt(x -> x * 2).sum();
+    }
+}
+#### suppress_warnings_kept_out | decorateurs | same | |
+class SuppressWarningsKeptOut {
+    @SuppressWarnings("unused")
+    static int f(int a) {
+        int unused = 3;
+        return a * 2;
+    }
+}
+#### annotation_refused | decorateurs | blocked | ANNOTATION_UNSUPPORTED |
+class AnnotationRefused {
+    @Deprecated
+    static int f(int a) {
+        return a;
+    }
+}
+#### generic_class_refused | types_complexes | blocked | GENERICS_UNSUPPORTED |
+class Pair<A, B> {
+    A first;
+    B second;
+}
+#### generic_method_refused | types_complexes | blocked | GENERICS_UNSUPPORTED |
+class GenericMethodRefused {
+    static <T> T first(T a, T b) {
+        return a;
+    }
+}
+#### enum_refused | types_complexes | blocked | ENUM_UNSUPPORTED |
+enum Color {
+    RED, GREEN
+}
+#### record_refused | types_complexes | blocked | RECORD_UNSUPPORTED |
+record Pt(int x, int y) {
+}
+#### nested_class_refused | types_complexes | blocked | NESTED_CLASS_UNSUPPORTED |
+class Outer {
+    static class Inner {
+        int v;
+    }
+}
+#### instanceof_refused | types_complexes | blocked | INSTANCEOF_UNSUPPORTED |
+class InstanceofRefused {
+    static boolean f(RuntimeException e) {
+        return e instanceof IllegalStateException;
+    }
+}
+#### object_type_refused | types_complexes | blocked | OBJECT_UNSUPPORTED |
+class ObjectTypeRefused {
+    static String f(Object o) {
+        return "x";
+    }
+}
+#### boxed_types_refused | types_complexes | blocked | BOXED_UNSUPPORTED |
+class BoxedTypesRefused {
+    static Integer f(Integer a) {
+        return a;
+    }
+}

@@ -38,7 +38,7 @@ class CompatibilityEntry:
 # a generator is only trusted for the sources its conformance catalogue covers.
 TRANSLATION_PAIRS = frozenset({
     ("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java"), ("python", "cpp"), ("javascript", "typescript"),
-    ("c", "rust"), ("cpp", "rust"), ("ruby", "python"), ("perl", "python"),
+    ("c", "rust"), ("cpp", "rust"), ("ruby", "python"), ("perl", "python"), ("java", "kotlin"),
 })
 
 
@@ -149,6 +149,7 @@ def create_default_registry() -> LanguageRegistry:
     from languages.cpp.adapter import CppAdapter
     from languages.experimental_demo.adapter import ExperimentalDemoAdapter
     from languages.java.adapter import JavaAdapter
+    from languages.kotlin.adapter import KotlinAdapter
     from languages.perl.adapter import PerlAdapter
     from languages.javascript.adapter import JavaScriptAdapter
     from languages.python.adapter import PythonAdapter
@@ -166,5 +167,6 @@ def create_default_registry() -> LanguageRegistry:
     registry.register(RustAdapter())
     registry.register(RubyAdapter())
     registry.register(PerlAdapter())
+    registry.register(KotlinAdapter())
     registry.register(ExperimentalDemoAdapter())
     return registry
