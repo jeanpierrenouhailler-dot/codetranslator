@@ -119,6 +119,10 @@ class PythonAdapter(LanguageAdapter):
             from .from_ruby import RubyPythonGenerator
 
             return RubyPythonGenerator().generate(module)
+        if module.provenance.source_language == "perl":  # Perl's semantics, reproduced by the helpers of plrt.py
+            from .from_perl import PerlPythonGenerator
+
+            return PerlPythonGenerator().generate(module)
         return PythonGenerator().generate(module)
 
     def validate(self, file_path: str, content: str) -> ValidationReport:

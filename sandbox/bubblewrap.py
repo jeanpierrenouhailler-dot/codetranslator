@@ -125,6 +125,15 @@ def _system_python() -> tuple[str, dict[str, str]] | None:
     return None
 
 
+def _system_perl() -> str | None:
+    """The Perl interpreter of the system (perl-base): under /usr, with its standard library under /usr/lib and /usr/share."""
+    for candidate in ("/usr/bin/perl", "/usr/local/bin/perl"):
+        path = Path(candidate).resolve()
+        if path.is_file() and path.is_relative_to("/usr"):
+            return str(path)
+    return None
+
+
 def _system_ruby() -> str | None:
     """The Ruby interpreter of the system: under /usr, with its library (libruby) and standard library."""
     for candidate in ("/usr/bin/ruby", "/usr/local/bin/ruby"):
@@ -180,6 +189,12 @@ class BubblewrapRunner(SandboxRunner):
         if ruby:
             # --disable-gems: no gem is loaded; libruby and the standard library are under /usr/lib (already visible).
             found["ruby"] = (["/opt/tools/ruby", "--disable-gems"], {ruby: "/opt/tools/ruby"})
+        perl = _system_perl()
+        if perl:
+            # Core modules: /usr/lib (already visible) and /usr/share/perl/<version>. /usr/share/perl5 (modules of Debian
+            # packages) and /etc/perl are not mounted: results must not depend on what the host installed.
+            core = {str(p): str(p) for p in Path("/usr/share/perl").glob("5.*") if p.is_dir()}
+            found["perl"] = (["/opt/tools/perl"], {perl: "/opt/tools/perl", **core})
         compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
         if compilers:
             found["tsc"] = (["/opt/tsc/tsc"], {str(compilers[0].resolve().parent): "/opt/tsc"})
@@ -188,7 +203,8 @@ class BubblewrapRunner(SandboxRunner):
     def tool_versions(self, only: Iterable[str] | None = None) -> dict[str, str]:
         versions = {}
         tools = (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version"), ("g++", "--version"),
-                 ("gcc", "--version"), ("rustc", "--version"), ("ruby", "--version"))
+                 ("gcc", "--version"), ("rustc", "--version"), ("ruby", "--version"),
+                 ("perl", "--version"))
         wanted = set(only) if only is not None else None
         for tool, flag in tools:
             if tool in self.tools and (wanted is None or tool in wanted):

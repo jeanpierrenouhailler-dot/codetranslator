@@ -1,8 +1,8 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.12.0-blue)
+![Version](https://img.shields.io/badge/version-0.13.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.5.1-lightgrey)
-![Conformité](https://img.shields.io/badge/conformit%C3%A9-999%2F999%20cas-brightgreen)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-1117%2F1117%20cas-brightgreen)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
 ![Plateforme](https://img.shields.io/badge/sandbox-Linux%20x86--64-FCC624?logo=linux&logoColor=black)
@@ -13,23 +13,23 @@ déterministe, sans IA obligatoire et sans service distant.
 
 > [!IMPORTANT]
 > **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
-> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **999 cas** exécutés en sandbox. Aucun langage n'est
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1117 cas** exécutés en sandbox. Aucun langage n'est
 > pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
 > jamais deviné.
 >
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.12.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
+📍 **Version 0.13.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
 
 | | |
 | --- | --- |
-| 🔀 **Sens de traduction** | 9, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python |
-| 🧪 **Conformité** | 999/999 cas conformes à l'attendu, exécutés en sandbox (environ 62 s) |
-| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 260 tests, aucun ignoré |
+| 🔀 **Sens de traduction** | 10, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python |
+| 🧪 **Conformité** | 1117/1117 cas conformes à l'attendu, exécutés en sandbox (environ 71 s) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 283 tests, aucun ignoré |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
 
@@ -98,12 +98,13 @@ flowchart LR
 | 🔧 **C** | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
 | ⚙️ **C++** | ⛔ | ⛔ | ⛔ | ⛔ | — | ✅ |
 | 💎 **Ruby** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
+| 🐪 **Perl** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 
 ✅ disponible (expérimental, sous-ensemble) · ⛔ pas encore. Java et Rust ne sont pas encore des langages source.
 
 ## 🔀 Sens de traduction
 
-Neuf sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Dix sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -118,6 +119,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | 🔧 C → 🦀 Rust | Rust 2021, une bibliothèque Cargo (un module par fichier C) et ses programmes | `rustc` | 67 | 42 / 1 / 24 |
 | ⚙️ C++ → 🦀 Rust | Rust 2021 : emprunts, `Vec`, `struct` + `impl`, un module par fichier C++ | `rustc` | 99 | 63 / 1 / 35 |
 | 💎 Ruby → 🐍 Python | Modules Python qui gardent la sémantique de Ruby (fonctions `_rb_*`) | `ast.parse`, `compile` | 113 | 72 / 3 / 38 |
+| 🐪 Perl → 🐍 Python | Modules Python qui gardent la sémantique de Perl 5 (fonctions `_pl_*`) | `ast.parse`, `compile` | 118 | 79 / 0 / 39 |
 
 - **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
   utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
@@ -153,8 +155,20 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   Ruby 3.3, messages d'erreur compris. Ces fonctions sont comparées à l'interpréteur `ruby` par des tests
   différentiels, et la validation compare sans aucune normalisation. Classes, modules, hachages, symboles, lambdas,
   `yield` et chaînes modifiées sur place sont bloqués.
+- **Perl → Python** : en Perl, une valeur est à la fois nombre et chaîne (`"3 pommes" + 2` vaut 5, `"10" == 10.0`),
+  `undef` vaut 0 ou `""`, les entiers sont sur 64 bits et passent en flottant au-delà, `10/3` s'écrit
+  `3.33333333333333`, `$1` survit à la ligne qui l'a capturé et une chaîne sans `use utf8` est faite d'octets. Comme
+  pour Ruby, chaque opération passe par une fonction `_pl_*` copiée dans le module, qui suit l'algorithme de
+  l'interpréteur (`%` et `**` entiers ou flottants comme `pp_modulo` et `pp_pow`, incrément magique `"aa9"++`,
+  `sprintf`, `split`, messages de `die` avec fichier et ligne) ; ces fonctions sont comparées à `perl` par des tests
+  différentiels. La valeur implicite d'une sub (dernière instruction, y compris un `if` ou une boucle) et le contexte
+  de liste ou scalaire sont reproduits ; une sub appelée dans un contexte que la traduction ne sait pas reproduire
+  est refusée (`CONTEXT_UNSUPPORTED`). Perl ne distinguant pas `5` de `5.0`, la validation compare les nombres par
+  leur valeur (règle `PERL_NUMBER`) ; le code de sortie d'un `die` non rattrapé, qui dépend de `$!` en Perl, est
+  ramené à 255 quand le message est identique (règle `DIE_EXIT_STATUS`). Hachages, références, objets, `local`,
+  `wantarray`, fichiers et entrée standard sont bloqués ; les avertissements de `use warnings` ne sont pas reproduits.
 - Java et Rust ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
-  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby vers Python.
+  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby et Perl vers Python.
 
 ## 🔍 Exemple : C++ → Rust
 
@@ -269,6 +283,24 @@ modificateurs, `case` / `when`, `while`, `until`, `for`, `loop`, `times`, `each`
 plusieurs instructions hors des boucles, chaînes modifiées sur place, variables globales, filtrage par motifs,
 `require` de bibliothèques et gems, `format`, `Set`, threads.
 
+### 🐪 Depuis Perl 5 (vers Python)
+
+✅ **Traduit** : `use strict`, `use warnings`, `use constant`, subs (paramètres par `my (...) = @_`, `shift`,
+`shift // défaut`, signatures de `use v5.36`, `@reste`), valeur implicite de la dernière instruction, scalaires,
+tableaux (`push`, `pop`, `shift`, `unshift`, `splice`, `reverse`, `sort` avec ou sans bloc, `$#t`, indices négatifs),
+listes et intervalles, interpolation, `if` / `elsif` / `unless`, modificateurs, `while`, `until`, `for` à la C,
+`foreach`, `last`, `next`, `map`, `grep`, `join`, `split`, `sprintf`, `printf`, `print`, `say`, chaînes (`lc`, `uc`,
+`substr`, `index`, `x`, `.`, `chomp`…), nombres (`int`, `abs`, `sqrt`, `hex`, `oct`…), motifs `m//`, `s///` (`/g`,
+`/i`, `/r`, captures `$1`…), `eval { }` et `die` (`$@`), `List::Util` (`sum`, `max`, `first`, `reduce`, `uniq`…),
+`POSIX` (`floor`, `ceil`, `fmod`), modules `.pm` du projet (`use lib`, `use Module qw(...)`, `Exporter`,
+appels `Module::f`), `main() unless caller;`.
+
+⛔ **Bloqué, avec un diagnostic** : hachages, références et structures imbriquées, objets (`bless`, `->`), héritage,
+subs anonymes et fermetures, `local`, `our`, `wantarray`, alias de `@_` et de la variable de `foreach`, `++` dans une
+expression, opérateurs binaires, tranches, étiquettes de boucle, `do { } while`, `eval "chaîne"`, fichiers et
+entrée standard, documents « ici », `tr///`, motifs construits depuis une variable ou à `/e`, `rand`, `require`,
+modules hors du projet (sauf `List::Util`, `POSIX`, `Exporter`), chaînes non ASCII sous `use utf8`, threads.
+
 ## 🛡️ Sandbox et validation
 
 - 🐧 **Linux x86-64 uniquement** : Bubblewrap, espaces de noms, filtre seccomp, limites cgroup relues dans le noyau,
@@ -311,7 +343,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
 - ⚠️ Le paquet 0.5.1 ne contient que Python ↔ TypeScript : les sens vers JavaScript, Java et C++,
-  JavaScript → TypeScript, C → Rust, C++ → Rust et Ruby → Python arriveront avec le prochain paquet.
+  JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python et Perl → Python arriveront avec le prochain paquet.
 
 ## 🧑‍💻 Développement
 
@@ -327,6 +359,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | gcc, rustc | Sens C → Rust (gcc avec `-fsanitize=address,undefined`) | 14.2, 1.100.1 (rustup) |
 | g++, rustc | Sens C++ → Rust (g++ avec les sanitizers et `-D_GLIBCXX_ASSERTIONS`) | 14.2, 1.100.1 |
 | ruby | Sens Ruby → Python (lancé avec `--disable-gems`) | 3.3.14 |
+| perl | Sens Perl → Python (modules du cœur seulement : `JSON::PP`, `List::Util`, `POSIX`) | 5.40.1 |
 | ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
 
 > [!NOTE]
@@ -362,7 +395,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité : neuf sens, 999 cas, projets traduits en parallèle (environ 60 s, sandbox requise)
+# Suite de conformité : dix sens, 1117 cas, projets traduits en parallèle (environ 70 s, sandbox requise)
 # --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
 python3 -m engine.conformance.suite --write
@@ -375,7 +408,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 260 tests, aucun ignoré, conformité 999/999 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 283 tests, aucun ignoré, conformité 1117/1117 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -387,8 +420,8 @@ ou **ÉCHEC**. Dernier verdict : VALIDÉ, 260 tests, aucun ignoré, conformité 
 │   ├── analysis/        │   analyse, graphe de dépendances
 │   ├── project/         │   import, traduction, export de projets
 │   ├── validation/      │   règles d'équivalence sémantique
-│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java, C++, natif C/C++/Rust, Ruby)
-├── languages/           🔤 Connecteurs : python, typescript, javascript, java, cpp (cible et source), c, rust, ruby, demo-exp
+│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java, C++, natif C/C++/Rust, Ruby, Perl)
+├── languages/           🔤 Connecteurs : python, typescript, javascript, java, cpp (cible et source), c, rust, ruby, perl, demo-exp
 ├── sandbox/             🛡️  Bubblewrap, seccomp, cgroups, politiques par langage
 ├── ai/                  🤖 Assistance IA facultative : fournisseurs, protection des données, contrôles
 ├── backend/             🐍 Référence FastAPI + SQLite
@@ -456,6 +489,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 🔧 C → 🦀 Rust | 0.10.0 | ✅ fait |
 | ⚙️ C++ → 🦀 Rust | 0.11.0 | ✅ fait |
 | 💎 Ruby → 🐍 Python | 0.12.0 | ✅ fait |
+| 🐪 Perl → 🐍 Python | 0.13.0 | ✅ fait |
 | ☕ Java → 🟣 Kotlin | — | 📥 demande `kotlinc` |
 | 🐘 PHP → 🐍 Python | — | 📥 demande `php` |
 | 📈 R → 🐍 Python | — | 📥 demande `Rscript` |

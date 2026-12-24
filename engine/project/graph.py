@@ -35,6 +35,8 @@ class ModuleResolver:
             return self._c(importer, specifier)
         if self.language == "ruby":
             return self._ruby(importer, specifier)
+        if self.language == "perl":
+            return self._perl(specifier)
         return self._typescript(importer, specifier)
 
     def _ruby(self, importer: str, specifier: str) -> Resolution:
@@ -44,6 +46,19 @@ class ModuleResolver:
             return Resolution("unresolved")
         for candidate in (base, base + ".rb"):
             if candidate in self.paths and candidate.endswith(".rb"):
+                return Resolution("internal", candidate)
+        return Resolution("unresolved")
+
+    def _perl(self, specifier: str) -> Resolution:
+        """A module of a Perl project: its path (from the IR), or `lib;.;Name::Sub` (the folders of use lib, then the package),
+        from the root of the project as perl finds it in @INC."""
+        if specifier in self.paths and specifier.endswith(".pm"):
+            return Resolution("internal", specifier)
+        *folders, module = specifier.split(";")
+        relative = module.replace("::", "/") + ".pm"
+        for folder in folders:
+            candidate = posixpath.normpath(posixpath.join(folder, relative))
+            if candidate in self.paths and not candidate.startswith(".."):
                 return Resolution("internal", candidate)
         return Resolution("unresolved")
 

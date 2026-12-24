@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.13.0 — Non publiée (Phase 5 : Perl → Python)
+
+### Ajouté
+- Perl → Python, pour un fichier ou un projet. Perl 5 devient un langage source (sous-ensemble de Perl 5.40) : `languages/perl/` (`lexer.py`, `parser.py`, `regex.py`, `names.py`, `lower.py`, `frontend.py`, `adapter.py`).
+- Traduits : `use strict`, `use warnings`, `use utf8`, `use v5.36`, `use constant` ; subs (paramètres par `my (...) = @_`, `shift`, `shift // défaut`, `@reste`, signatures) avec la valeur implicite de leur dernière instruction (y compris `if`, boucles, `eval`) ; scalaires, tableaux et listes (`push`, `pop`, `shift`, `unshift`, `splice`, `reverse`, `sort`, `$#t`, indices négatifs, affectations de listes) ; intervalles numériques et de chaînes ; interpolation ; `if`/`elsif`/`unless`, modificateurs, `while`, `until`, `for` à la C, `foreach`, `last`, `next` ; `map`, `grep`, `join`, `split`, `sprintf`, `printf`, `print`, `say`, `warn`, `die`, `eval { }` et `$@`, `exit` ; fonctions de chaînes et de nombres ; motifs `m//`, `s///` (`/g`, `/i`, `/m`, `/s`, `/x`, `/r`), captures `$1`… par portée de bloc, `=~` en contexte de liste ; `List::Util` (`sum`, `sum0`, `max`, `min`, `first`, `reduce`, `any`, `all`, `none`, `uniq`, `product`…) et `POSIX` (`floor`, `ceil`, `fmod`) ; modules `.pm` du projet (`use lib`, `use Module qw(...)`, `Exporter`, appels qualifiés `Module::f`) ; `main() unless caller;`.
+- La sémantique de Perl est gardée par des fonctions `_pl_*` copiées dans le Python produit (seulement celles qu'il utilise, `languages/python/plrt.py`) : nombres et chaînes interchangeables (`"3 pommes" + 2`), `undef`, entiers 64 bits signés et non signés qui passent en flottant au-delà, `%` et `**` calculés comme `pp_modulo` et `pp_pow` (entier quand le résultat tient sûrement sur 64 bits), affichage des nombres (`%.15g`), incrément magique (`"aa9"++`), comparaisons, `sprintf`, `split`, `sort`, messages de `die` avec fichier et ligne, sortie en octets (une chaîne sans `use utf8` est faite des octets du fichier). La classe de `die` est partagée entre les modules d'un projet.
+- Bloqués, avec un diagnostic : hachages, références et structures imbriquées, objets et héritage, subs anonymes, `local`, `our`, `wantarray`, alias (`$_[0] = …`, variable de `foreach` modifiée), `++` dans une expression, opérateurs binaires, tranches, étiquettes, `do { } while`, `eval "…"`, fichiers et entrée standard, documents « ici », `tr///`, motifs construits depuis une variable ou à `/e`, `rand`, `require`, modules hors du projet, chaînes non ASCII sous `use utf8`, threads. Une sub qui rend une liste appelée en contexte scalaire, ou une sub qui peut finir par `return;` appelée en contexte de liste, est refusée (`CONTEXT_UNSUPPORTED`).
+- Projets Perl (`.pl`, `.pm`) : chaque fichier devient un module Python (`lib/Calcul/Base.pm` → `lib/Calcul/Base.py`) ; `use lib` et `use Module` sont résolus depuis la racine du projet, `@INC` étant partagé par tout le programme (un module sans `use lib` trouve les autres grâce au fichier principal). Lanceur source `perl main.pl` → `python run.py main`.
+- Sandbox : outil `perl` (modules du cœur montés depuis `/usr/share/perl/5.*`), politiques `perl-check` et `perl-run`. Vérification de la source par `perl -c`, exécution par un harnais Perl (`engine/conformance/harness/harness.pl`, JSON::PP, contexte de liste ou scalaire selon la sub, dossiers `use lib` du projet ajoutés à `@INC`).
+- Comparaison stricte pour Perl → Python, avec deux règles nommées : `PERL_NUMBER` (Perl ne distingue pas `5` de `5.0` : nombres comparés par leur valeur) et `DIE_EXIT_STATUS` (le code de sortie d'un `die` non rattrapé dépend de `$!` en Perl ; ramené à 255 quand le message est identique). Valeurs de test `scalar` (nombres, chaînes numériques ou non, `undef`) ; une sub à liste d'arguments (`my @n = @_`) est essayée avec plusieurs listes, la liste vide comprise.
+- Suite de conformité : sens `perl->python` (118 cas, catalogue `perl_to_python.txt` : 79 identiques attendus, 39 bloqués ; 1087 appels comparés, tous identiques). 1117 cas en tout.
+- Interface : source « Perl 5 (sous-ensemble) » (cible Python seulement, coloration Perl), exemple Perl → Python ; cible « Python (depuis TypeScript, Ruby ou Perl) » dans Traduction et Projets ; ligne Perl → Python sur l'accueil.
+- Tests `tests/test_phase5_perl_to_python.py` (23) : sorties de Perl et du Python produit comparées sur l'exemple, 13 opérateurs sur toutes les paires de 21 valeurs, les fonctions, `sprintf`, `split`, l'incrément magique et 410 flottants ; harnais, projet, sandbox, catalogue.
+
+### Modifié
+- Le découpage d'un fichier en éléments connaît Perl ; un import Perl s'affiche sous le nom du module (`import Outils`).
+- `runtime_code` (copie des fonctions de sémantique) sert aussi à Perl.
+- Moteur `0.13.0-phase5`.
+
 ## 0.12.0 — Non publiée (Phase 5 : Ruby → Python)
 
 ### Ajouté

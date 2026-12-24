@@ -29,7 +29,8 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
     },
     ("typescript", "python"): {},
     ("javascript", "typescript"): {},  # the same packages exist, but their types are not checked here: refused for now
-    ("ruby", "python"): {},  # require (standard library, gems) is refused by the Ruby front end: only require_relative
+    ("ruby", "python"): {},
+    ("perl", "python"): {},  # use of a library outside the subset (pragmas, List::Util, POSIX) is refused by the Perl front end  # require (standard library, gems) is refused by the Ruby front end: only require_relative
     ("python", "java"): {  # the helpers raise Python's exceptions where Math would return NaN
         "math": {"sqrt": "__pySqrt", "floor": "__pyFloor", "ceil": "__pyCeil"},
         "typing": {"List": "List<T>"},  # annotations only: nothing runs

@@ -26,11 +26,11 @@ REPEAT = 2  # each side runs twice: a result that varies on its own cannot be co
 _HARNESS = Path(__file__).with_name("harness")
 _LOG_LIMIT = 20_000
 _SIDE = {"source": "source", "target": "cible"}
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb", "perl": ".pl"}
 # Tools of each language, whose versions go into the report.
 _TOOLS = {
     "python": ("python",), "typescript": ("node", "tsc"), "javascript": ("node", "tsc"), "java": ("java",), "cpp": ("g++",),
-    "c": ("gcc",), "rust": ("rustc",), "ruby": ("ruby",),
+    "c": ("gcc",), "rust": ("rustc",), "ruby": ("ruby",), "perl": ("perl",),
 }
 _GCC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:\s][^:]*\.(?:[ch]|cpp|cc|cxx|hpp|hh)):(?P<line>\d+):(?:\d+:)? (?:fatal )?error: (?P<message>.*)$")
 _JAVAC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:]+\.java):(?P<line>\d+): error: (?P<message>.*)$")
@@ -111,6 +111,8 @@ def _harness_command(session: _Session, language: str, is_source: bool) -> tuple
         return "python", "/opt/ct/harness.py", (), {"harness.py": (_HARNESS / "harness.py").read_text(encoding="utf-8")}
     if language == "ruby":
         return "ruby", "/opt/ct/harness.rb", (), {"harness.rb": (_HARNESS / "harness.rb").read_text(encoding="utf-8")}
+    if language == "perl":
+        return "perl", "/opt/ct/harness.pl", (), {"harness.pl": (_HARNESS / "harness.pl").read_text(encoding="utf-8")}
     if language == "java":
         return "java", _JAVA_HARNESS, (), {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8")}
     if language == "cpp":  # cxx.py compiles /opt/ct/driver.cpp, written for each plan by _observe
@@ -120,6 +122,17 @@ def _harness_command(session: _Session, language: str, is_source: bool) -> tuple
         support["resolve.mjs"] = (_HARNESS / "resolve.mjs").read_text(encoding="utf-8")
         return "node", "--import", ("/opt/ct/resolve.mjs", "/opt/ct/harness.mjs"), support
     return "node", "/opt/ct/harness.mjs", (), support
+
+
+def _perl_inc(language: str, folder: Path) -> dict[str, list[str]]:
+    """Perl: the folders of the project's `use lib`, for a module loaded alone (its program ran `use lib` before)."""
+    if language != "perl":
+        return {}
+    from languages.perl.frontend import project_libraries
+
+    sources = {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8", errors="replace")
+               for p in sorted(folder.rglob("*")) if p.suffix in (".pl", ".pm") and p.is_file()}
+    return {"inc": project_libraries(sources)}
 
 
 def _cpp_support() -> dict[str, str]:
@@ -159,7 +172,7 @@ def _c_files(folder: Path, without_main: bool = False, language: str = "c") -> l
 
 # -- syntax and compilation ------------------------------------------------------------
 def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
-    extensions: tuple[str, ...] = {"cpp": (".hpp", ".cpp"), "c": (".c", ".h")}.get(language, (_EXTENSION[language],))
+    extensions: tuple[str, ...] = {"cpp": (".hpp", ".cpp"), "c": (".c", ".h"), "perl": (".pl", ".pm")}.get(language, (_EXTENSION[language],))
     if language == "cpp" and side == "source":  # C++ read towards Rust: its own files and headers
         extensions = (*_CPP_SOURCES, ".h", ".hpp", ".hh")
     files = sorted(
@@ -171,9 +184,9 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
     syntax: list[dict[str, str]] = []
     build: list[dict[str, str]] = []
     label = f"Vérification {'de la source' if side == 'source' else 'de la cible'}"
-    if language in ("python", "ruby"):
+    if language in ("python", "ruby", "perl"):
         tool, entry, _, support = _harness_command(session, language, side == "source")
-        support["plan.json"] = json.dumps({"files": files})
+        support["plan.json"] = json.dumps({"files": files, **_perl_inc(language, folder)})
         result = session.run(label, side, language, "check", folder, tool, entry, ("compile",), support)
         events = _events(result)
         complete = any(e.get("state") == "end" for e in events)
@@ -186,6 +199,9 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
         if language == "ruby":
             messages = ("Analyse par l'interpréteur (RubyVM::InstructionSequence, comme ruby -c)",
                         "Compilation en bytecode de la machine virtuelle Ruby. Ruby ne vérifie pas les types.")
+        if language == "perl":
+            messages = ("Analyse par l'interpréteur (perl -c)",
+                        "Compilation par perl -c (use et blocs BEGIN exécutés, use strict appliqué). Perl ne vérifie pas les types.")
     elif language == "java":
         from languages.java.validator import _SYNTAX
 
@@ -287,7 +303,7 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
 # -- calls -------------------------------------------------------------------------------
 def _observe(session: _Session, side: str, language: str, folder: Path, mode: str, plan: dict[str, Any], label: str) -> tuple[list[dict[str, Any]], str]:
     tool, entry, lead, support = _harness_command(session, language, side == "source")
-    support["plan.json"] = json.dumps(plan)
+    support["plan.json"] = json.dumps({**plan, **_perl_inc(language, folder)})
     if language == "cpp" and side == "source":  # C++ read towards Rust: native.py, with the sanitizers
         from .native_driver import cpp_driver
 
@@ -369,6 +385,9 @@ def _compare_functions(
             case["params"] = [describe(p.type_ref) for p in function.parameters]
             case["returns"] = describe(function.return_type)
 
+    # Perl: a sub that returns a list is called in list context, the others in scalar context (languages/perl/lower.py).
+    contexts = {(p, f.name): "list" if f.return_type is not None and f.return_type.name == "list" else "scalar"
+                for p, items in functions.items() for f in items}
     results = []
     paths = list(dict.fromkeys(c["path"] for c in cases))
     # One run per module isolates a module that hangs. C++ compiles a program for each run: one run for all modules.
@@ -381,7 +400,8 @@ def _compare_functions(
         for side, language in (("source", model.source_language), ("target", model.target_language)):
             plan = {"cases": [
                 {"id": c["id"], "module": c["path"] if side == "source" else targets[c["path"]], "function": _target_name(model, side, c["function"]), "args": c["args"],
-                 **({"params": c["params"], "returns": c["returns"]} if "params" in c else {})}
+                 **({"params": c["params"], "returns": c["returns"]} if "params" in c else {}),
+                 **({"context": contexts.get((c["path"], c["function"]), "scalar")} if model.source_language == "perl" else {})}
                 for c in group
             ]}
             for attempt in range(REPEAT):
@@ -400,15 +420,22 @@ def _target_name(model: ProjectModel, side: str, name: str) -> str:
         from languages.ruby.names import python_function_name
 
         return python_function_name(name)
+    if side == "target" and model.source_language == "perl":
+        from languages.perl.names import python_function_name as perl_python_name
+
+        return perl_python_name(name)
     return name
 
 
-def _strict(model: ProjectModel) -> bool:
-    """Ruby and Python have the same values (5 and 5.0, true and nil are distinct on both sides): no normalization."""
+def _strict(model: ProjectModel) -> bool | str:
+    """Ruby and Python have the same values (5 and 5.0, true and nil are distinct on both sides): no normalization.
+    Perl: the same, except that 5 and 5.0 are one Perl number, and the exit status of an uncaught die ($!)."""
+    if model.source_language == "perl":
+        return "perl"
     return model.source_language == "ruby"
 
 
-def _judge(first: dict[str, dict[str, Any]], varies: list[str], strict: bool = False) -> dict[str, Any]:
+def _judge(first: dict[str, dict[str, Any]], varies: list[str], strict: bool | str = False) -> dict[str, Any]:
     def unknown(reason: str) -> dict[str, Any]:
         return {"outcome": "not_comparable", "differences": [], "rules": [], "reason": reason}
 
@@ -484,7 +511,7 @@ def _entry_commands(
         others = [f for f in _c_files(source_folder, without_main=True, language=language) if f != path] if source_folder else []
         target = ("program", "rust", f"src/bin/{command.split()[-1]}.rs") if command else None
         return ("program", language, path, *others), target
-    if model.source_language == "ruby":  # ruby x.rb, then python run.py x (the launcher of the Python project)
+    if model.source_language in ("ruby", "perl"):  # ruby x.rb or perl x.pl, then python run.py x (the launcher of the Python project)
         for script in translation["launch_scripts"]:
             parts = (script["target_command"] or "").split(" ", 2)
             if script["name"] == path and len(parts) == 3:
@@ -505,7 +532,7 @@ def _compare_programs(
     session: _Session, model: ProjectModel, folders: dict[str, Path], translation: dict[str, Any], targets: dict[str, str], unverified: list[dict[str, str]]
 ) -> list[dict[str, Any]]:
     results = []
-    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++", "c": "native", "rust": "native", "ruby": "ruby"}
+    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++", "c": "native", "rust": "native", "ruby": "ruby", "perl": "perl"}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in targets:

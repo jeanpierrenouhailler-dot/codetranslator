@@ -22,6 +22,9 @@ _VALUES: dict[str, list[Any]] = {
     "unknown": [1, "abc", True, 0, "", -2.5, [1, 2]],
     # A Ruby parameter: any value, nil included; the translation keeps Ruby's behaviour for each kind.
     "dynamic": [1, "abc", None, 0, "", -2.5, [1, 2], True, 7],
+    # A Perl scalar: numbers, strings (numeric or not) and undef. Neither booleans nor arrays: in Perl they would be
+    # objects (JSON::PP::Boolean) or references, not the values of a Perl program.
+    "scalar": [1, "abc", None, 0, "", -2.5, "10", 7, "0"],
     # C (to Rust): fixed-size integers, each pool within its type; char values are letters and digits.
     "i8": [97, 65, 0, 48, -1, 122, 127], "u8": [97, 65, 0, 48, 255, 122],
     "i16": [1, 0, -1, 7, 2, -8, 1000], "u16": [1, 0, 7, 2, 100, 65535],
@@ -85,13 +88,23 @@ def declared_function(name: str, signature: str) -> IRFunction:
 def automatic_inputs(function: IRFunction) -> tuple[list[list[Any]], str]:
     """Return (argument lists, reason when none can be built)."""
     pools = []
+    slurpy: list[Any] | None = None
     for parameter in function.parameters:
-        if parameter.is_variadic:
+        if parameter.is_variadic and parameter.type_ref is not None and parameter.type_ref.name == "rest":
+            continue  # Perl: the extra arguments a sub accepts, as Perl does, without using them
+        if parameter.is_variadic and parameter.type_ref is not None and parameter.type_ref.name == "scalar" and slurpy is None:
+            slurpy = _VALUES["scalar"]  # Perl: my @n = @_; the lists tried are made of scalars, the empty list included
+            continue
+        if parameter.is_variadic or slurpy is not None:
             return [], f"le paramètre '{parameter.name}' est variadique"
         pool = _pool(parameter.type_ref)
         if pool is None:
             return [], f"le type du paramètre '{parameter.name}' n'a pas de valeurs de test prédéfinies"
         pools.append(pool)
+    if slurpy is not None:
+        tails = [[], slurpy[:1], slurpy[1:3], slurpy[3:6], [slurpy[6], slurpy[0], slurpy[7]], slurpy[2:3]]
+        if not pools:
+            return json.loads(json.dumps(tails)), ""
     if not pools:
         return [[]], ""
     rows: list[list[Any]] = []
@@ -100,9 +113,11 @@ def automatic_inputs(function: IRFunction) -> tuple[list[list[Any]], str]:
         values = [pool[(row * (2 * index + 1) + index) % len(pool)] for index, pool in enumerate(pools)]
         if not any(_same(values, known) for known in rows):
             rows.append(values)
-    required = sum(1 for p in function.parameters if p.default_value is None)
+    required = sum(1 for p in function.parameters if p.default_value is None and not p.is_variadic)
     if required < len(pools):
         rows.append(rows[0][:required])
+    if slurpy is not None:
+        rows = [row + tails[index % len(tails)] for index, row in enumerate(rows)]
     return json.loads(json.dumps(rows)), ""
 
 

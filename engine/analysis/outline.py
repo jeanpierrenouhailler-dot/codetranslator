@@ -23,7 +23,8 @@ class RawImport:
 
     @property
     def display(self) -> str:
-        return "." * self.level + self.specifier
+        # Perl: "lib;.;Outils" (the folders of use lib, then the module) is shown as the module.
+        return "." * self.level + self.specifier.rsplit(";", 1)[-1]
 
 
 @dataclass(frozen=True)

@@ -134,6 +134,13 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
         name="ruby-run", timeout_seconds=10, max_cpu_seconds=8, max_memory_mb=256, max_processes=16,
         allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
     ),
+    ("perl", "check"): ExecutionPolicy(  # perl -c: compiled, nothing executed except BEGIN blocks (refused by the subset)
+        name="perl-check", timeout_seconds=20, max_cpu_seconds=20, max_memory_mb=256, max_processes=16, max_stdout_bytes=MB,
+    ),
+    ("perl", "run"): ExecutionPolicy(
+        name="perl-run", timeout_seconds=10, max_cpu_seconds=8, max_memory_mb=256, max_processes=16,
+        allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+    ),
 }
 
 

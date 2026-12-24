@@ -22,6 +22,14 @@ RULES = {
     "NULL_TEXT": "print affiche None en Python, console.log affiche null ou undefined.",
     "INTEGRAL_FLOAT_TEXT": "Le même nombre entier s'écrit 5 d'un côté et 5.0 de l'autre (console.log écrit 5 ; Java écrit 5.0 pour un double).",
     "EXCEPTION_TYPE": "Les types d'exception n'ont pas de correspondance exacte ; seul le message est comparé.",
+    "PERL_NUMBER": (
+        "Perl n'a qu'une sorte de nombre : il range 5 tantôt comme entier, tantôt comme flottant, sans différence visible "
+        "pour le programme (5 s'affiche 5 dans les deux cas). Python distingue 5 et 5.0 : les deux valeurs sont égales."
+    ),
+    "DIE_EXIT_STATUS": (
+        "Un die non attrapé termine Perl avec le code $! (le dernier errno, souvent 2 après le chargement d'un module) "
+        "ou 255 ; la traduction termine avec 255. Le message d'erreur, identique des deux côtés, est comparé à la place."
+    ),
     "UNDEFINED_BEHAVIOUR": (
         "Le C a un comportement indéfini (arrêté par les sanitizers de gcc) là où Rust s'arrête par un panic : "
         "la nature de l'erreur (dépassement, division par zéro, indice hors limites) est comparée."
@@ -93,24 +101,34 @@ def same_text(a: str, b: str, rules: set[str]) -> bool:
 
 
 class _Rules(set[str]):
-    """The rules a comparison needed. Strict (Ruby to Python: two languages with the same values), none is allowed:
-    a rule that would be needed makes the part different."""
+    """The rules a comparison needed. Strict (Ruby or Perl to Python: two languages with the same values), only the
+    rules of `allowed` are: another rule that would be needed makes the part different.
 
-    def __init__(self, strict: bool) -> None:
+    `renamed`: the name a rule takes for this pair of languages (Perl: an integral float is PERL_NUMBER)."""
+
+    def __init__(self, strict: bool, allowed: frozenset[str] = frozenset(), renamed: dict[str, str] | None = None) -> None:
         super().__init__()
-        self.strict = strict
+        self.strict, self.allowed, self.renamed = strict, allowed, renamed or {}
 
     def keep(self, needed: set[str], differences: list[str], part: str) -> None:
-        if needed and self.strict:
+        needed = {self.renamed.get(rule, rule) for rule in needed}
+        if self.strict and needed - self.allowed:
             if part not in differences:
                 differences.append(part)
         else:
             self.update(needed)
 
 
-def compare_calls(source: dict[str, Any], target: dict[str, Any], strict: bool = False) -> dict[str, Any]:
+def _rules(strict: bool | str) -> _Rules:
+    """strict: False, True, or "perl" (strict, except that 5 and 5.0 are the same Perl number)."""
+    if strict == "perl":
+        return _Rules(True, frozenset({"PERL_NUMBER", "DIE_EXIT_STATUS"}), {"INTEGRAL_FLOAT": "PERL_NUMBER"})
+    return _Rules(bool(strict))
+
+
+def compare_calls(source: dict[str, Any], target: dict[str, Any], strict: bool | str = False) -> dict[str, Any]:
     """Compare one call: result or exception, printed text, and mutated arguments."""
-    rules = _Rules(strict)
+    rules = _rules(strict)
     differences: list[str] = []
     unknown: list[str] = []
     if ("error" in source) != ("error" in target):
@@ -146,14 +164,18 @@ def compare_calls(source: dict[str, Any], target: dict[str, Any], strict: bool =
     return _outcome(differences, unknown, rules)
 
 
-def compare_runs(source: dict[str, Any], target: dict[str, Any], strict: bool = False) -> dict[str, Any]:
+def compare_runs(source: dict[str, Any], target: dict[str, Any], strict: bool | str = False) -> dict[str, Any]:
     """Compare two program runs: exit code, standard output and file changes."""
-    rules = _Rules(strict)
+    rules = _rules(strict)
     differences: list[str] = []
     if source["status"] != target["status"]:
         differences.append("status")
     if source["exit_code"] != target["exit_code"]:
-        differences.append("exit_code")
+        died = source["exit_code"] not in (0, None) and target["exit_code"] == 255 and bool(source.get("stderr"))
+        if "DIE_EXIT_STATUS" in rules.allowed and died and source.get("stderr") == target.get("stderr"):
+            rules.keep({"DIE_EXIT_STATUS"}, differences, "exit_code")
+        else:
+            differences.append("exit_code")
     needed: set[str] = set()
     if not same_text(source["stdout"], target["stdout"], needed):
         differences.append("stdout")

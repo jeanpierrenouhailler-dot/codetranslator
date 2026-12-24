@@ -1,0 +1,1348 @@
+# Catalogue de conformité Perl -> Python.
+# Chaque cas est traduit dans un projet, puis la source (perl 5.40) et sa traduction (python3) sont exécutées dans la
+# sandbox avec les mêmes entrées. Sans appels déclarés, chaque paramètre reçoit plusieurs sortes de scalaires
+# (entiers, flottant, chaînes numériques ou non, undef) : valeurs, sorties et messages de die de Perl sont comparés.
+# Une sub qui rend une liste est appelée en contexte de liste, les autres en contexte scalaire.
+# Format : #### id | construction | same/warned/blocked | CODES | [["fonction", [arguments]], ...]
+#### lexical_variables | variables | same | |
+use strict;
+use warnings;
+
+sub f {
+    my ($a1) = @_;
+    my $b1 = $a1 * 3;
+    my $c1 = $b1 + 7;
+    return $c1 - 1;
+}
+#### file_lexical_read_by_sub | variables | same | | [["f", [1]], ["f", [5]], ["f", ["x"]]]
+use strict;
+use warnings;
+
+my $base = 10;
+my @extra = (1, 2, 3);
+
+sub f {
+    my $n = shift;
+    return $base + $n + scalar(@extra);
+}
+#### file_lexical_written_by_sub | variables | same | | [["f", [2]], ["f", [-1]]]
+use strict;
+use warnings;
+
+my $total = 0;
+
+sub ajoute {
+    my $x = shift;
+    $total += $x;
+    return $total;
+}
+
+sub f {
+    my $n = shift;
+    ajoute($n);
+    ajoute($n);
+    return $total;
+}
+#### list_assignment_swap | variables | same | | [["f", [1, 2]], ["f", ["a", null]]]
+use strict;
+use warnings;
+
+sub f {
+    my ($x, $y) = @_;
+    ($x, $y) = ($y, $x);
+    my ($p, $q, $r) = (1, 2);
+    return defined $r ? "r" : "$x-$y-$p-$q";
+}
+#### compound_assignment | variables | same | | [["f", [3]], ["f", [-4]], ["f", [2.5]], ["f", ["a"]], ["f", ["7up"]]]
+use strict;
+use warnings;
+no warnings 'numeric';
+
+sub f {
+    my $t = shift;
+    $t += 1;
+    $t *= 2;
+    $t -= 3;
+    $t **= 2;
+    $t %= 7;
+    $t .= "!";
+    $t x= 2;
+    return $t;
+}
+#### logical_assignment | variables | same | | [["f", [0]], ["f", [null]], ["f", [""]], ["f", [5]], ["f", ["0"]]]
+use strict;
+use warnings;
+
+sub f {
+    my $v = shift;
+    my $a1 = $v;
+    $a1 ||= "défaut";
+    my $b1 = $v;
+    $b1 //= "indéfini";
+    my $c1 = $v;
+    $c1 &&= "vrai";
+    return "$a1|$b1|" . (defined $c1 ? $c1 : "undef");
+}
+#### constants | variables | same | | [["f", [2]], ["f", [0.5]]]
+use strict;
+use warnings;
+use constant PI => 3.14159265358979;
+use constant { NOM => "cercle", COTES => 0 };
+
+sub f {
+    my $r = shift;
+    return NOM . " " . COTES . " " . PI * $r ** 2;
+}
+#### integer_arithmetic | primitifs | same | | [["f", [7, 2]], ["f", [-7, 2]], ["f", [7, -2]], ["f", [-7, -2]], ["f", [5, 2.5]], ["f", [9007199254740993, 3]]]
+use strict;
+use warnings;
+
+sub f {
+    my ($a1, $b1) = @_;
+    return join(" ", $a1 + $b1, $a1 - $b1, $a1 * $b1, $a1 / $b1, $a1 % $b1, $a1 ** 2);
+}
+#### integer_overflow | primitifs | same | | [["f", [9223372036854775807]], ["f", [-9223372036854775807]], ["f", [4294967296]]]
+use strict;
+use warnings;
+
+sub f {
+    my $n = shift;
+    my $p = $n * $n;
+    my $s = $n + $n;
+    my $u = 18446744073709551615;
+    return join(" ", $p, $s, $n + 1, $u, $u + 1, -$n - 2);
+}
+#### division_by_zero | primitifs | same | | [["f", [1, 0]], ["f", [0, 0]], ["f", [5, "0.0"]], ["f", [5, "abc"]], ["f", [6, 4]]]
+use strict;
+use warnings;
+no warnings 'numeric';
+
+sub f {
+    my ($a1, $b1) = @_;
+    return $a1 / $b1;
+}
+#### modulus_rules | primitifs | same | | [["f", [7, 3]], ["f", [-7, 3]], ["f", [7, -3]], ["f", [7.9, 2]], ["f", [-7.9, 2.9]], ["f", [5, 0]], ["f", [1e20, 7]]]
+use strict;
+use warnings;
+
+sub f {
+    my ($a1, $b1) = @_;
+    return $a1 % $b1;
+}
+#### power_rules | primitifs | same | | [["f", [2, 10]], ["f", [10, 15]], ["f", [10, 20]], ["f", [3, 40]], ["f", [2, -1]], ["f", [-8, 0.5]], ["f", [0, -1]], ["f", [7, 3]]]
+use strict;
+use warnings;
+
+sub f {
+    my ($a1, $b1) = @_;
+    return $a1 ** $b1;
+}
+#### float_display | conversions | same | | [["f", [0.1]], ["f", [1e21]], ["f", [-0.0]], ["f", [123456789012345678]], ["f", [1e-5]], ["f", [3.0]]]
+use strict;
+use warnings;
+
+sub f {
+    my $x = shift;
+    return "" . ($x * 1) . " " . ($x + 0.2) . " " . 1 / 3 . " " . 1e15 * 10 . " " . 2 ** 0.5;
+}
+#### numeric_strings | conversions | same | | [["f", ["12abc"]], ["f", ["  42  "]], ["f", ["1_000"]], ["f", ["0x1A"]], ["f", ["1e3"]], ["f", [".5"]], ["f", ["inf"]], ["f", ["-nan"]], ["f", [""]], ["f", ["+7"]]]
+use strict;
+use warnings;
+no warnings 'numeric';
+
+sub f {
+    my $s = shift;
+    return ($s + 0) . "|" . ($s * 2) . "|" . ($s == 0 ? "zéro" : "non");
+}
+#### numeric_value_kind | conversions | same | | [["f", ["10"]], ["f", ["2.5"]], ["f", [4]], ["f", [null]]]
+use strict;
+use warnings;
+no warnings 'uninitialized';
+
+sub f {
+    my $s = shift;
+    return $s + 1;
+}
+#### truthiness | conditions | same | | [["f", [0]], ["f", ["0"]], ["f", [""]], ["f", ["0.0"]], ["f", ["00"]], ["f", [null]], ["f", [" "]], ["f", [0.0]], ["f", ["a"]]]
+use strict;
+use warnings;
+
+sub f {
+    my $v = shift;
+    return $v ? "vrai" : "faux";
+}
+#### booleans | primitifs | same | | [["f", [1, 2]], ["f", [2, 1]], ["f", ["a", "b"]]]
+use strict;
+use warnings;
+
+sub f {
+    my ($a1, $b1) = @_;
+    my $lt = $a1 < $b1;
+    my $eq = $a1 eq $b1;
+    return "[" . $lt . "][" . $eq . "][" . !$lt . "][" . ($lt + 0) . "][" . (!1 + 0) . "]";
+}
+#### numeric_comparison | conditions | same | | [["f", [1, 2]], ["f", [2, 2]], ["f", ["10", "9"]], ["f", ["abc", 0]], ["f", [1.5, "1.5"]]]
+use strict;
+use warnings;
+no warnings 'numeric';
+
+sub f {
+    my ($a1, $b1) = @_;
+    return join(",", $a1 == $b1 ? 1 : 0, $a1 != $b1 ? 1 : 0, $a1 < $b1 ? 1 : 0, $a1 >= $b1 ? 1 : 0, $a1 <=> $b1);
+}
+#### string_comparison | conditions | same | | [["f", ["a", "b"]], ["f", ["10", "9"]], ["f", ["abc", "abc"]], ["f", ["B", "a"]], ["f", ["", "a"]]]
+use strict;
+use warnings;
+
+sub f {
+    my ($a1, $b1) = @_;
+    return join(",", $a1 eq $b1 ? 1 : 0, $a1 ne $b1 ? 1 : 0, $a1 lt $b1 ? 1 : 0, $a1 ge $b1 ? 1 : 0, $a1 cmp $b1);
+}
+#### logical_operators | conditions | same | | [["f", [0, 5]], ["f", [3, 0]], ["f", [null, "x"]], ["f", ["", ""]]]
+use strict;
+use warnings;
+no warnings 'uninitialized';
+
+sub f {
+    my ($a1, $b1) = @_;
+    my $or = $a1 || $b1;
+    my $and = $a1 && $b1;
+    my $dor = $a1 // "u";
+    my $not = not $a1;
+    return "$or|$and|$dor|" . ($not ? "n" : "") . "|" . ($a1 or $b1);
+}
+#### string_concat_repeat | chaines | same | |
+use strict;
+use warnings;
+no warnings 'uninitialized';
+
+sub f {
+    my $s = shift;
+    return "<" . $s . ">" . ("-" x 3) . ($s x 2) . ("ab" x -1);
+}
+#### interpolation | chaines | same | | [["f", ["monde", 3]], ["f", ["", 0]], ["f", [null, 2.5]]]
+use strict;
+use warnings;
+no warnings 'uninitialized';
+
+sub f {
+    my ($nom, $n) = @_;
+    my @liste = (1, "deux", 3.5);
+    return "Bonjour $nom ! n=${n}x, liste=@liste, premier=$liste[0], dernier=$liste[-1], taille=$#liste\t\$fin\n";
+}
+#### string_functions | chaines | same | | [["f", ["Hello World"]], ["f", [""]], ["f", ["abc"]], ["f", [42]]]
+use strict;
+use warnings;
+
+sub f {
+    my $s = shift;
+    return join("|", length($s), uc($s), lc($s), ucfirst(lc($s)), lcfirst($s), index($s, "o"), rindex($s, "o"),
+        index($s, "o", 5), substr($s, 1), substr($s, -3), substr($s, 1, 2), scalar reverse($s));
+}
+#### substr_edges | chaines | same | | [["f", ["abc", 10]], ["f", ["abc", 3]], ["f", ["abc", -5]], ["f", ["abcdef", -2]], ["f", ["abcdef", 2]]]
+use strict;
+use warnings;
+no warnings 'substr';
+
+sub f {
+    my ($s, $i) = @_;
+    my $a1 = substr($s, $i);
+    my $b1 = substr($s, $i, 2);
+    my $c1 = substr($s, $i, -1);
+    return join("/", map { defined $_ ? $_ : "undef" } ($a1, $b1, $c1));
+}
+#### chr_ord_hex_oct | conversions | same | | [["f", [65]], ["f", ["97"]], ["f", [256]], ["f", [-1]]]
+use strict;
+use warnings;
+no warnings 'utf8';
+
+sub f {
+    my $n = shift;
+    return join(" ", ord(chr($n)), ord("A"), ord(""), hex("ff"), hex("0x1F"), hex("zz"), oct("755"), oct("0x1f"), oct("0b101"), length(chr($n)));
+}
+#### sprintf_formats | conversions | same | | [["f", [3.14159]], ["f", [-42]], ["f", ["12abc"]], ["f", [0]], ["f", [1e20]], ["f", [2.5]]]
+use strict;
+use warnings;
+no warnings 'numeric';
+
+sub f {
+    my $x = shift;
+    return sprintf("%d|%5.2f|%-6s|%05d|%x|%o|%e|%g|%s|%.0f|%+d|%%|%3\$s", $x, $x, $x, $x, 255, 8, $x, $x, $x, $x, $x);
+}
+#### sprintf_edges | conversions | same | | [["f", [-1]], ["f", [1e20]], ["f", ["inf"]], ["f", [-0.0]]]
+use strict;
+use warnings;
+no warnings qw(numeric missing redundant printf);
+
+sub f {
+    my $x = shift;
+    return sprintf("%d %u %x %s %g %.3s %*d %c|%s|", $x, $x, $x, $x, $x, "abcdef", 4, 7, 65);
+}
+#### magic_increment | chaines | same | | [["f", ["aa"]], ["f", ["Az"]], ["f", ["zz"]], ["f", ["a9"]], ["f", ["Zz"]], ["f", ["9"]], ["f", [""]], ["f", ["ab-c"]], ["f", ["3.5"]], ["f", [null]]]
+use strict;
+use warnings;
+no warnings 'numeric';
+
+sub f {
+    my $s = shift;
+    my $t = shift // 5;
+    $s++;
+    $t--;
+    return "$s $t";
+}
+#### unary_minus_string | chaines | same | | [["f", ["abc"]], ["f", ["-abc"]], ["f", ["+abc"]], ["f", ["5"]], ["f", [-3]], ["f", [""]]]
+use strict;
+use warnings;
+no warnings 'numeric';
+
+sub f {
+    my $s = shift;
+    return -$s;
+}
+#### chomp_lc_uc | chaines | same | | [["f", ["ligne\n"]], ["f", ["sans"]], ["f", ["deux\n\n"]]]
+use strict;
+use warnings;
+
+sub f {
+    my $s = shift;
+    chomp($s);
+    return "[" . $s . "]" . length($s);
+}
+#### bytes_without_utf8 | chaines | same | | [["f", ["x"]]]
+use strict;
+use warnings;
+
+sub f {
+    my $s = shift;
+    my $mot = "Été";
+    return length($mot) . " " . uc($mot) . " " . $mot . $s . " " . substr($mot, 0, 2);
+}
+#### join_split | chaines | same | | [["f", ["a,b,,c,,"]], ["f", [""]], ["f", ["  un  deux trois "]], ["f", ["x"]]]
+use strict;
+use warnings;
+
+sub f {
+    my $s = shift;
+    my @a1 = split /,/, $s;
+    my @b1 = split ' ', $s;
+    my @c1 = split //, $s;
+    my @d1 = split /,/, $s, -1;
+    my @e1 = split /(,)/, $s;
+    my @f1 = split /,/, $s, 2;
+    return join("|", scalar(@a1), "@a1", scalar(@b1), "@b1", scalar(@c1), scalar(@d1), scalar(@e1), "@f1");
+}
+#### subs_and_recursion | fonctions | same | | [["f", [0]], ["f", [1]], ["f", [10]], ["f", [25]]]
+use strict;
+use warnings;
+
+sub fact {
+    my $n = shift;
+    return $n <= 1 ? 1 : $n * fact($n - 1);
+}
+
+sub f {
+    my $n = shift;
+    return fact($n);
+}
+#### implicit_return | fonctions | same | | [["f", [1]], ["f", [0]], ["f", [-3]]]
+use strict;
+use warnings;
+
+sub signe {
+    my $n = shift;
+    if ($n > 0) { "positif" }
+    elsif ($n < 0) { "négatif" }
+    else { "nul" }
+}
+
+sub f {
+    my $n = shift;
+    signe($n);
+}
+#### implicit_return_values | fonctions | same | | [["a1", []], ["b1", []], ["c1", []], ["d1", []], ["e1", []], ["g1", []], ["h1", []], ["i1", []]]
+use strict;
+use warnings;
+
+sub a1 { my $x = 3; $x .= "a" }
+sub b1 { my $n = 3; while ($n) { $n-- } }
+sub c1 { for my $i (1 .. 3) { } }
+sub d1 { my $x = 0; if ($x) { 1 } elsif ($x eq "a") { 2 } }
+sub e1 { my @a = (1, 2); push @a, 3 }
+sub g1 { my $i = 5; for (; $i;) { $i-- } }
+sub h1 { my $r = eval { 7 }; }
+sub i1 { my $n = 0; until ($n >= 2) { $n++ } }
+#### shift_parameters | fonctions | same | | [["f", [1, 2]], ["f", [1]], ["f", []]]
+use strict;
+use warnings;
+no warnings 'uninitialized';
+
+sub f {
+    my $x = shift;
+    my $y = shift;
+    return "x=$x y=" . (defined $y ? $y : "undef");
+}
+#### default_with_shift | parametres_defaut | same | | [["f", []], ["f", [0]], ["f", [5]], ["f", [null]]]
+use strict;
+use warnings;
+
+sub f {
+    my $n = shift // 10;
+    my $m = shift || "m";
+    return "$n $m";
+}
+#### slurpy_parameters | fonctions | same | | [["f", ["a"]], ["f", ["a", "b", "c"]], ["f", []]]
+use strict;
+use warnings;
+no warnings 'uninitialized';
+
+sub reste {
+    my ($premier, @autres) = @_;
+    return "$premier:" . scalar(@autres) . ":@autres";
+}
+
+sub f {
+    my @args = @_;
+    return reste(@args ? $args[0] : (), "x", "y") . reste(@args);
+}
+#### array_arguments_flatten | fonctions | same | | [["f", [3]], ["f", [0]]]
+use strict;
+use warnings;
+
+sub somme {
+    my @n = @_;
+    my $t = 0;
+    $t += $_ for @n;
+    return $t;
+}
+
+sub f {
+    my $k = shift;
+    my @a = (1, 2);
+    my @b = (10) x $k;
+    return somme(@a, @b, 100);
+}
+#### signatures | parametres_defaut | same | | [["f", [1, 2]], ["f", [5]], ["f", [1, 2, 3]]]
+use v5.36;
+
+sub aire ($l, $h = 2) {
+    return $l * $h;
+}
+
+sub f ($a1, $b1 = 10, @reste) {
+    return aire($a1) + aire($a1, $b1) + scalar(@reste);
+}
+#### list_returning_sub | fonctions | same | | [["f", [3]], ["f", [0]], ["f", ["2"]]]
+use strict;
+use warnings;
+
+sub f {
+    my ($n) = @_;
+    my @out;
+    for my $i (1 .. $n) {
+        push @out, $i * $i;
+    }
+    return @out;
+}
+#### list_sub_in_list_context | fonctions | same | | [["f", [4]], ["f", [1]]]
+use strict;
+use warnings;
+
+sub paire {
+    my $n = shift;
+    return ($n, $n * 2);
+}
+
+sub f {
+    my $n = shift;
+    my @t = (paire($n), paire($n + 1));
+    my ($x, $y) = paire($n);
+    return "@t / $x $y / " . scalar(@t);
+}
+#### bare_return | fonctions | same | | [["f", [0]], ["f", [3]]]
+use strict;
+use warnings;
+
+sub peut_etre {
+    my $n = shift;
+    return unless $n;
+    return $n * 2;
+}
+
+sub f {
+    my $n = shift;
+    my $v = peut_etre($n);
+    print "valeur : ", peut_etre($n), "\n";
+    return defined $v ? $v : "undef";
+}
+#### print_say_printf | fonctions | same | | [["f", ["a"]], ["f", [3.5]]]
+use strict;
+use warnings;
+use feature 'say';
+
+sub f {
+    my $x = shift;
+    print "print ", $x, "\n";
+    say "say ", $x;
+    printf("printf %s %05.1f\n", $x, 2.25);
+    my $r = print "";
+    return $r;
+}
+#### if_elsif_else | conditions | same | | [["f", [-5]], ["f", [0]], ["f", [5]], ["f", [50]], ["f", ["abc"]]]
+use strict;
+use warnings;
+no warnings 'numeric';
+
+sub f {
+    my $n = shift;
+    if ($n < 0) {
+        return "négatif";
+    } elsif ($n == 0) {
+        return "zéro";
+    } elsif ($n < 10) {
+        return "petit";
+    } else {
+        return "grand";
+    }
+}
+#### unless_and_modifiers | conditions | same | | [["f", [0]], ["f", [1]], ["f", [7]]]
+use strict;
+use warnings;
+
+sub f {
+    my $n = shift;
+    my $s = "";
+    $s .= "a" if $n;
+    $s .= "b" unless $n;
+    unless ($n > 5) {
+        $s .= "c";
+    } else {
+        $s .= "d";
+    }
+    return $s;
+}
+#### ternary_nested | conditions | same | |
+use strict;
+use warnings;
+no warnings qw(numeric uninitialized);
+
+sub f {
+    my $n = shift;
+    return !defined $n ? "undef" : $n > 0 ? "pos" : $n < 0 ? "neg" : "nul";
+}
+#### while_until | boucles | same | | [["f", [5]], ["f", [0]], ["f", [1]]]
+use strict;
+use warnings;
+
+sub f {
+    my $n = shift;
+    my $i = 0;
+    my $s = 0;
+    while ($i < $n) {
+        $i++;
+        next if $i == 2;
+        $s += $i;
+        last if $s > 6;
+    }
+    my $j = 0;
+    until ($j >= 3) { $j++ }
+    return "$i $s $j";
+}
+#### c_style_for | boucles | same | | [["f", [5]], ["f", [0]], ["f", [12]]]
+use strict;
+use warnings;
+
+sub f {
+    my $n = shift;
+    my $s = "";
+    for (my $i = 0; $i < $n; $i += 2) {
+        next if $i == 4;
+        $s .= $i;
+        last if $i >= 8;
+    }
+    return $s;
+}
+#### foreach_loops | boucles | same | | [["f", [3]], ["f", [0]]]
+use strict;
+use warnings;
+
+sub f {
+    my $n = shift;
+    my @t = (5, 3, 8);
+    my $s = "";
+    foreach my $v (@t) { $s .= $v }
+    for my $i (1 .. $n) { $s .= "-$i" }
+    for (reverse 1 .. 2) { $s .= "r$_" }
+    $s .= "m$_" for 7, 9;
+    for my $c ("a" .. "c") { $s .= $c }
+    return $s;
+}
+#### range_rules | boucles | same | | [["f", [1, 5]], ["f", [5, 1]], ["f", [1.5, 4.2]], ["f", ["a", "e"]], ["f", ["08", "11"]], ["f", ["aa", "ad"]]]
+use strict;
+use warnings;
+
+sub f {
+    my ($a1, $b1) = @_;
+    my @r = ($a1 .. $b1);
+    return scalar(@r) . ":" . join(",", @r);
+}
+#### nested_loops_last | boucles | same | | [["f", [3]], ["f", [5]]]
+use strict;
+use warnings;
+
+sub f {
+    my $n = shift;
+    my $out = "";
+    for my $i (1 .. $n) {
+        for my $j (1 .. $n) {
+            next if $j == $i;
+            last if $j > 3;
+            $out .= "$i$j ";
+        }
+    }
+    return $out;
+}
+#### array_basics | listes | same | | [["f", [2]], ["f", [-1]], ["f", [10]], ["f", [-10]]]
+use strict;
+use warnings;
+no warnings 'uninitialized';
+
+sub f {
+    my $i = shift;
+    my @t = (10, 20, 30);
+    my $n = @t;
+    my $v = $t[$i];
+    $t[5] = 60;
+    return join(",", $n, defined $v ? $v : "undef", scalar(@t), $#t, $t[-1], defined $t[4] ? "def" : "undef");
+}
+#### array_store_negative | listes | same | | [["f", [-1]], ["f", [-3]], ["f", [-4]], ["f", [1]]]
+use strict;
+use warnings;
+
+sub f {
+    my $i = shift;
+    my @t = (1, 2, 3);
+    $t[$i] = "x";
+    return "@t";
+}
+#### push_pop_shift_unshift | listes | same | |
+use strict;
+use warnings;
+no warnings 'uninitialized';
+
+sub f {
+    my $x = shift;
+    my @t = (1, 2);
+    my $n = push @t, $x, 3;
+    my $last = pop @t;
+    unshift @t, "début";
+    my $first = shift @t;
+    my @vide;
+    my $rien = pop @vide;
+    return "$n $last $first @t " . (defined $rien ? "?" : "undef");
+}
+#### splice_reverse_join | listes | same | | [["f", [1, 2]], ["f", [0, 0]], ["f", [-2, 1]], ["f", [3, 10]]]
+use strict;
+use warnings;
+
+sub f {
+    my ($pos, $n) = @_;
+    my @t = (1 .. 6);
+    my @retires = splice(@t, $pos, $n, "x", "y");
+    return join("|", "@retires", "@t", join("-", reverse @t));
+}
+#### sort_default_and_blocks | listes | same | | [["f", []]]
+use strict;
+use warnings;
+
+sub f {
+    my @t = (10, 9, 2, "b", "a", "B", 33, 1.5);
+    my @s1 = sort @t;
+    my @n = (10, 9, 2, 33, 1.5, -4);
+    my @s2 = sort { $a <=> $b } @n;
+    my @s3 = sort { $b <=> $a } @n;
+    my @s4 = sort { length($a) <=> length($b) or $a cmp $b } qw(ccc a bb aa b);
+    return join(" | ", "@s1", "@s2", "@s3", "@s4");
+}
+#### map_grep | comprehensions | same | | [["f", [3]], ["f", [0]]]
+use strict;
+use warnings;
+
+sub f {
+    my $k = shift;
+    my @t = (1 .. 6);
+    my @carres = map { $_ * $_ } @t;
+    my @pairs = grep { $_ % 2 == 0 } @t;
+    my @mots = grep { /a/ } qw(chat chien rat);
+    my @sans = grep { !/a/ } qw(chat chien rat);
+    my @doubles = map { ($_, $_) } 1 .. $k;
+    my $nb = grep { $_ > 2 } @t;
+    my @expr = map $_ + 1, @t;
+    return join(" | ", "@carres", "@pairs", "@mots", "@sans", "@doubles", $nb, "@expr");
+}
+#### list_util | listes | same | | [["f", [3]], ["f", [0]]]
+use strict;
+use warnings;
+use List::Util qw(sum sum0 max min maxstr minstr first reduce any all none uniq product);
+
+sub f {
+    my $n = shift;
+    my @t = (3, 1, 4, 1, 5, 9, 2, 6);
+    my @vide = ();
+    my $s = sum(@vide);
+    my $p = first { $_ > $n } @t;
+    my @u = uniq(@t);
+    return join(" ", sum(@t), sum0(@vide), max(@t), min(@t), maxstr("pomme", "poire"), minstr("b", "a"),
+        defined $s ? "def" : "undef", defined $p ? $p : "undef", reduce { $a * $b } 1 .. 5,
+        (any { $_ == 9 } @t) ? "oui" : "non", (all { $_ > 0 } @t) ? "oui" : "non", (none { $_ > 100 } @t) ? "oui" : "non",
+        scalar(@u), product(1 .. $n));
+}
+#### posix_floor_ceil | primitifs | same | | [["f", [2.5]], ["f", [-2.5]], ["f", [3]], ["f", ["7.9"]]]
+use strict;
+use warnings;
+use POSIX qw(floor ceil fmod);
+
+sub f {
+    my $x = shift;
+    return join(" ", floor($x), ceil($x), fmod($x, 2), int($x), abs($x), sqrt(16), int(-$x));
+}
+#### math_functions | primitifs | same | | [["f", [1]], ["f", [0.5]], ["f", [2]]]
+use strict;
+use warnings;
+
+sub f {
+    my $x = shift;
+    return join(" ", exp($x), log($x), sqrt($x), sin($x), cos($x), atan2($x, 1), int(10 / 3), abs(-$x));
+}
+#### math_errors | exceptions | same | | [["f", [0]], ["f", [-1]], ["f", [4]]]
+use strict;
+use warnings;
+
+sub f {
+    my $x = shift;
+    return sqrt($x) + log($x);
+}
+#### regex_match_captures | chaines | same | | [["f", ["Le chat mange"]], ["f", ["rien"]], ["f", ["a1 b22 c333"]]]
+use strict;
+use warnings;
+
+sub f {
+    my $s = shift;
+    my $out = "";
+    if ($s =~ /(\w+)\s+(\w+)/) {
+        $out .= "[$1|$2]";
+    }
+    $out .= "après:" . (defined $1 ? $1 : "undef");
+    $out .= " nombre" if $s =~ /\d/;
+    $out .= " non" if $s !~ /chat/;
+    $out .= " i" if $s =~ /LE/i;
+    return $out;
+}
+#### regex_list_context | chaines | same | | [["f", ["a=1,b=2"]], ["f", ["aucun"]], ["f", ["x=9"]]]
+use strict;
+use warnings;
+
+sub f {
+    my $s = shift;
+    my @tout = ($s =~ /(\w)=(\d)/g);
+    my @nombres = ($s =~ /\d/g);
+    my ($cle, $valeur) = $s =~ /(\w)=(\d)/;
+    my @rien = ($s =~ /zzz/);
+    return join("|", "@tout", "@nombres", defined $cle ? "$cle:$valeur" : "undef", scalar(@rien));
+}
+#### regex_substitution | chaines | same | | [["f", ["hello world"]], ["f", ["aaa"]], ["f", ["xyz"]]]
+use strict;
+use warnings;
+
+sub f {
+    my $s = shift;
+    my $t = $s;
+    my $n = ($t =~ s/o/0/g);
+    my $u = $s;
+    $u =~ s/(\w+)/<$1>/;
+    my $v = $s =~ s/a/A/gr;
+    (my $w = $s) =~ s/^\s+//;
+    return join("|", $t, $n ? $n : "aucun", $u, $v, $w);
+}
+#### regex_classes_anchors | chaines | same | | [["f", ["  abc123  "]], ["f", ["Tab\there"]], ["f", [""]]]
+use strict;
+use warnings;
+
+sub f {
+    my $s = shift;
+    my $t = $s;
+    $t =~ s/^\s+|\s+$//g;
+    my @mots = ($s =~ /([[:alpha:]]+)/g);
+    my $fin = $s =~ /\d\z/ ? "chiffre-fin" : "autre";
+    my $h = $s =~ /\h/ ? "h" : "-";
+    return "[$t] @mots $fin $h";
+}
+#### die_and_eval | exceptions | same | | [["f", [0]], ["f", [1]], ["f", [2]]]
+use strict;
+use warnings;
+
+sub verifie {
+    my $n = shift;
+    die "Nombre négatif\n" if $n < 0;
+    die "zéro interdit" if $n == 0;
+    return $n * 10;
+}
+
+sub f {
+    my $n = shift;
+    my $r = eval { verifie($n - 1) };
+    if ($@) {
+        return "erreur : $@";
+    }
+    return "ok : $r";
+}
+#### die_messages | exceptions | same | | [["f", [0]], ["f", [1]], ["f", [2]], ["f", [3]]]
+use strict;
+use warnings;
+
+sub f {
+    my $n = shift;
+    die "simple\n" if $n == 0;
+    die "avec ligne" if $n == 1;
+    die "liste ", "de ", $n, "\n" if $n == 2;
+    die;
+}
+#### eval_value_and_error | exceptions | same | | [["f", [4]], ["f", [0]]]
+use strict;
+use warnings;
+
+sub f {
+    my $d = shift;
+    my $v = eval { 12 / $d };
+    my $msg = $@;
+    eval { die "deuxième\n" };
+    my $second = $@;
+    eval { 1 };
+    return (defined $v ? $v : "undef") . "|$msg|$second|[$@]";
+}
+#### eval_or_do | exceptions | same | | [["f", [1]], ["f", [0]]]
+use strict;
+use warnings;
+
+sub risque {
+    my $n = shift;
+    die "raté\n" unless $n;
+    return 1;
+}
+
+sub f {
+    my $n = shift;
+    my $etat = "ok";
+    eval { risque($n); 1 } or $etat = "échec : $@";
+    return $etat;
+}
+#### uncaught_die_in_call | exceptions | same | | [["f", ["x"]], ["f", [5]]]
+use strict;
+use warnings;
+no warnings 'numeric';
+
+sub f {
+    my $v = shift;
+    my @t = (1, 2, 3);
+    $t[-5] = $v;
+    return "@t";
+}
+#### warn_to_stderr | exceptions | same | | [["f", [1]]]
+use strict;
+use warnings;
+
+sub f {
+    my $n = shift;
+    warn "attention\n";
+    print STDERR "erreur standard\n";
+    return $n + 1;
+}
+#### program_with_main | modules | same | |
+#!/usr/bin/perl
+use strict;
+use warnings;
+
+sub double {
+    my $n = shift;
+    return $n * 2;
+}
+
+sub main {
+    for my $i (1 .. 3) {
+        print "double($i) = ", double($i), "\n";
+    }
+    return 0;
+}
+
+main() unless caller;
+#### top_level_program | modules | same | |
+use strict;
+use warnings;
+
+my @notes = (12, 15.5, 9);
+my $total = 0;
+$total += $_ for @notes;
+printf "Moyenne : %.2f\n", $total / @notes;
+print "Notes : @notes\n";
+
+sub f {
+    my $x = shift;
+    return $x;
+}
+#### program_die_exit | exceptions | same | |
+use strict;
+use warnings;
+
+sub verifie {
+    my $n = shift;
+    die "Valeur invalide : $n\n" if $n > 2;
+    return $n;
+}
+
+sub main {
+    for my $i (1 .. 5) {
+        print "ok ", verifie($i), "\n";
+    }
+}
+
+main() unless caller;
+#### module_exporter | modules | same | | [["f", [4]], ["f", [0]]]
+--- lib/Calcul.pm
+package Calcul;
+use strict;
+use warnings;
+use Exporter 'import';
+our @EXPORT_OK = qw(carre cube MAX);
+use constant MAX => 100;
+
+sub carre {
+    my $n = shift;
+    return $n * $n;
+}
+
+sub cube {
+    my $n = shift;
+    return carre($n) * $n;
+}
+
+1;
+--- main.pl
+use strict;
+use warnings;
+use lib 'lib';
+use Calcul qw(carre cube MAX);
+
+sub f {
+    my $n = shift;
+    return carre($n) + cube($n) + MAX;
+}
+#### module_qualified_call | modules | same | | [["f", ["ab"]], ["f", [""]]]
+--- lib/Texte/Outils.pm
+package Texte::Outils;
+use strict;
+use warnings;
+
+sub crie {
+    my $s = shift;
+    return uc($s) . "!";
+}
+
+1;
+--- main.pl
+use strict;
+use warnings;
+use lib 'lib';
+use Texte::Outils;
+
+sub f {
+    my $s = shift;
+    return Texte::Outils::crie($s) . Texte::Outils::crie("x");
+}
+#### module_list_sub | modules | same | | [["f", [3]]]
+--- lib/Listes.pm
+package Listes;
+use strict;
+use warnings;
+use Exporter 'import';
+our @EXPORT = qw(jusqua);
+
+sub jusqua {
+    my $n = shift;
+    return (1 .. $n);
+}
+
+1;
+--- main.pl
+use strict;
+use warnings;
+use lib 'lib';
+use Listes;
+
+sub f {
+    my $n = shift;
+    my @t = jusqua($n);
+    return scalar(@t) . ":" . join(",", jusqua($n + 1));
+}
+#### module_program | modules | same | |
+--- lib/Stats.pm
+package Stats;
+use strict;
+use warnings;
+use Exporter 'import';
+our @EXPORT_OK = qw(moyenne);
+
+sub moyenne {
+    my @n = @_;
+    die "liste vide\n" unless @n;
+    my $t = 0;
+    $t += $_ for @n;
+    return $t / @n;
+}
+
+1;
+--- main.pl
+use strict;
+use warnings;
+use lib 'lib';
+use Stats qw(moyenne);
+
+sub main {
+    print "Moyenne : ", moyenne(10, 12, 15), "\n";
+    my $r = eval { moyenne() };
+    print "Erreur : $@";
+}
+
+main() unless caller;
+#### hash_refused | dictionnaires | blocked | HASH_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my %h = (a => 1, b => 2);
+    return $h{a};
+}
+#### hash_element_refused | dictionnaires | blocked | HASH_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my $x = shift;
+    return "$x{cle}";
+}
+#### hashref_refused | dictionnaires | blocked | HASH_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my $h = { a => 1 };
+    return 1;
+}
+#### env_refused | dictionnaires | blocked | HASH_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    return $ENV{HOME};
+}
+#### array_ref_refused | listes | blocked | REFERENCE_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my $r = [1, 2, 3];
+    return 1;
+}
+#### reference_refused | listes | blocked | REFERENCE_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my @t = (1, 2);
+    my $r = \@t;
+    return 1;
+}
+#### array_slice_refused | listes | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub f {
+    my @t = (1, 2, 3);
+    my @u = @t[0, 1];
+    return "@u";
+}
+#### bless_refused | classes | blocked | CLASS_UNSUPPORTED |
+package Point;
+use strict;
+use warnings;
+
+sub new {
+    my ($class, $x) = @_;
+    return bless {}, $class;
+}
+
+1;
+#### method_call_refused | classes | blocked | REFERENCE_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my $o = shift;
+    return $o->valeur();
+}
+#### parent_refused | heritage | blocked | CLASS_UNSUPPORTED |
+package Enfant;
+use strict;
+use warnings;
+use parent -norequire, 'Parent';
+
+1;
+#### anonymous_sub_refused | fonctions_anonymes | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub f {
+    my $double = sub { return $_[0] * 2 };
+    return 1;
+}
+#### local_refused | variables | blocked | LOCAL_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    local $_ = 3;
+    return $_;
+}
+#### our_variable_refused | variables | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+our $compteur = 0;
+
+sub f {
+    return 1;
+}
+#### undeclared_variable_refused | variables | blocked | UNDEFINED_VARIABLE |
+sub f {
+    $total = 3;
+    return $total;
+}
+#### wantarray_refused | fonctions | blocked | CONTEXT_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    return wantarray ? (1, 2) : 0;
+}
+#### list_sub_scalar_context_refused | fonctions | blocked | CONTEXT_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub paire {
+    return (1, 2);
+}
+
+sub f {
+    my $n = paire();
+    return $n;
+}
+#### bare_return_list_context_refused | fonctions | blocked | CONTEXT_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub peut_etre {
+    my $n = shift;
+    return unless $n;
+    return $n;
+}
+
+sub f {
+    my @t = (peut_etre(0), 1);
+    return scalar(@t);
+}
+#### args_alias_refused | fonctions | blocked | ARGS_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    $_[0] = 5;
+    return 1;
+}
+#### foreach_alias_refused | boucles | blocked | ALIAS_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my @t = (1, 2, 3);
+    for my $v (@t) {
+        $v *= 2;
+    }
+    return "@t";
+}
+#### loop_label_refused | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub f {
+    EXTERNE: for my $i (1 .. 3) {
+        for my $j (1 .. 3) {
+            next EXTERNE if $j == 2;
+        }
+    }
+    return 1;
+}
+#### do_block_refused | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub f {
+    my $i = 0;
+    do { $i++ } while ($i < 3);
+    return $i;
+}
+#### eval_string_refused | exceptions | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub f {
+    my $r = eval "1 + 2";
+    return $r;
+}
+#### bitwise_refused | primitifs | blocked | BITWISE_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my $n = shift;
+    return $n & 0xFF;
+}
+#### incdec_in_expression_refused | primitifs | blocked | INCDEC_IN_EXPRESSION |
+use strict;
+use warnings;
+
+sub f {
+    my $i = 0;
+    my $j = $i++ + 1;
+    return $j;
+}
+#### file_io_refused | modules | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub f {
+    open(my $fh, '<', 'donnees.txt') or die "Impossible : $!";
+    return 1;
+}
+#### stdin_refused | modules | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub f {
+    my $ligne = <STDIN>;
+    return $ligne;
+}
+#### heredoc_refused | chaines | blocked | HEREDOC_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my $t = <<FIN;
+texte
+FIN
+    return $t;
+}
+#### transliteration_refused | chaines | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub f {
+    my $s = shift;
+    (my $t = $s) =~ tr/a-z/A-Z/;
+    return $t;
+}
+#### regex_variable_refused | chaines | blocked | REGEX_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my ($s, $motif) = @_;
+    return $s =~ /$motif/ ? 1 : 0;
+}
+#### regex_eval_refused | chaines | blocked | REGEX_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my $s = shift;
+    $s =~ s/(\d+)/$1 * 2/e;
+    return $s;
+}
+#### rand_refused | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub f {
+    return int(rand(10));
+}
+#### unknown_module_refused | modules | blocked | IMPORT_UNRESOLVED |
+use strict;
+use warnings;
+use Mon::Module;
+
+sub f {
+    return 1;
+}
+#### library_module_refused | modules | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+use Data::Dumper;
+
+sub f {
+    return 1;
+}
+#### require_refused | modules | blocked | REQUIRE_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    require Carp;
+    return 1;
+}
+#### utf8_accents_refused | chaines | blocked | NON_ASCII_STRING |
+use strict;
+use warnings;
+use utf8;
+
+sub f {
+    return "Été";
+}
+#### threads_refused | async | blocked | CLASS_UNSUPPORTED |
+use strict;
+use warnings;
+use threads;
+
+sub f {
+    my $t = threads->create(sub { return 1 });
+    return $t->join();
+}
+#### sub_attribute_refused | decorateurs | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub f :lvalue {
+    my $x;
+}
+#### closure_iterator_refused | generateurs | blocked | UNSUPPORTED_CONSTRUCT |
+use strict;
+use warnings;
+
+sub compteur {
+    my $n = 0;
+    return sub { return $n++ };
+}
+#### nested_structure_refused | types_complexes | blocked | REFERENCE_UNSUPPORTED |
+use strict;
+use warnings;
+
+sub f {
+    my @matrice = ([1, 2], [3, 4]);
+    return $matrice[1][0];
+}

@@ -38,10 +38,10 @@ _OPERATORS = {"+": "_rb_add", "-": "_rb_sub", "*": "_rb_mul", "/": "_rb_div", "%
               "<": "_rb_lt", "<=": "_rb_le", ">": "_rb_gt", ">=": "_rb_ge", "==": "_rb_eq"}
 
 
-@lru_cache(maxsize=1)
-def _chunks() -> tuple[list[str], dict[str, int], list[tuple[str, set[str]]]]:
-    """The top-level definitions of rbrt.py: their order, the names each defines, the names each uses."""
-    source = _RUNTIME.read_text(encoding="utf-8")
+@lru_cache(maxsize=4)
+def _chunks(runtime: Path = _RUNTIME) -> tuple[list[str], dict[str, int], list[tuple[str, set[str]]]]:
+    """The top-level definitions of a runtime file (rbrt.py, plrt.py): their order, the names each defines, the names each uses."""
+    source = runtime.read_text(encoding="utf-8")
     tree = ast.parse(source)
     lines = source.splitlines()
     chunks: list[tuple[str, set[str]]] = []
@@ -77,9 +77,9 @@ def _chunks() -> tuple[list[str], dict[str, int], list[tuple[str, set[str]]]]:
     return order, owner, chunks
 
 
-def runtime_code(needed: set[str]) -> str:
-    """The definitions of rbrt.py that `needed` uses, directly or not, in the order of the file."""
-    order, owner, chunks = _chunks()
+def runtime_code(needed: set[str], runtime: Path = _RUNTIME) -> str:
+    """The definitions of the runtime file that `needed` uses, directly or not, in the order of the file."""
+    order, owner, chunks = _chunks(runtime)
     wanted: set[int] = set()
     todo = [owner[n] for n in needed if n in owner]
     while todo:

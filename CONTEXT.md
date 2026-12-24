@@ -8,14 +8,14 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.12.0** (non publiée), Ruby → Python **pas encore commité** (arbre de travail ; dernier commit `e24b972`, documentation de C++ → Rust). `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.13.0** (non publiée), Perl → Python **pas encore commité** (arbre de travail ; dernier commit `ecee737`, Ruby → Python, poussé). `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.5.1**, le 2026-12-21 (`v0.5.1` sur GitHub), avec `codetranslator_0.5.1_amd64.deb` et `SHA256SUMS`. Elle ne contient que Python ↔ TypeScript. |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
-| **Moteur** | `0.12.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
-| **Sens disponibles** | 9, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python. |
-| **Conformité** | 999/999 cas conformes à l'attendu, 61,6 s, enregistrés le 2026-12-24 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 238 tests (2026-12-23), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, Bubblewrap 0.12.0). |
+| **Moteur** | `0.13.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
+| **Sens disponibles** | 10, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python. |
+| **Conformité** | 1117/1117 cas conformes à l'attendu, 71,0 s, enregistrés le 2026-12-24 (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 283 tests (2026-12-24), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` 0.5.1 (service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -31,13 +31,14 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 | C → Rust | 67 | 42 | 1 | 24 | 351 | `c_to_rust.txt` (un projet par cas) |
 | C++ → Rust | 99 | 63 | 1 | 35 | 547 | `cpp_to_rust.txt` (un projet par cas) |
 | Ruby → Python | 113 | 72 | 3 | 38 | 952 | `ruby_to_python.txt` (comparaison stricte : 947 identiques, 5 différents dans les cas avertis) |
+| Perl → Python | 118 | 79 | 0 | 39 | 1087 | `perl_to_python.txt` (comparaison stricte + `PERL_NUMBER`, `DIE_EXIT_STATUS` : 1087 identiques) |
 
 Un catalogue de couche (`python_to_java.txt`, `python_to_cpp.txt`) garde le **même code** que le catalogue Python et ne
 change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la cible.
 
 ### Connecteurs enregistrés
 
-`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `demo-exp` 0.1.0-exp.
+`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `demo-exp` 0.1.0-exp.
 
 ---
 
@@ -100,7 +101,8 @@ un couple l'exige.
 | 0.10.0 | C → Rust | `644b018` | 67 | `test_phase5_c_to_rust.py` |
 | 0.11.0 | C++ → Rust | `73ed603` | 99 | `test_phase5_cpp_to_rust.py` |
 | — | Documentation | `e24b972` | — | — |
-| 0.12.0 | Ruby → Python | à commiter | 113 | `test_phase5_ruby_to_python.py` |
+| 0.12.0 | Ruby → Python | `ecee737` | 113 | `test_phase5_ruby_to_python.py` |
+| 0.13.0 | Perl → Python | à commiter | 118 | `test_phase5_perl_to_python.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -218,7 +220,7 @@ un couple l'exige.
     détecté « C++ vers Rust » (2 modules traduits, en-tête intégré, rustc accepte le projet, programme identique en
     sandbox ; `perimeter` non appelée faute de valeurs de test pour un vecteur de structures).
 
-- **Ruby → Python (0.12.0, pas encore commité)** — premier langage dynamique en source :
+- **Ruby → Python (0.12.0, commit `ecee737`)** — premier langage dynamique en source :
   - Analyseur (`languages/ruby/`) : `lexer.py` (fins de ligne significatives, chaînes `'…'`/`"…#{…}"`, `%w`,
     commentaires, `=begin`), `parser.py` (descente récursive, priorités de Ruby, modificateurs, blocs `{}`/`do`,
     `case`/`when`, `begin`/`rescue`/`ensure`), `names.py` (noms Python, mots réservés), `lower.py` (abaissement vers
@@ -245,9 +247,38 @@ un couple l'exige.
     `main.rb`/`lib/stats.rb` détecté « vers Python » (2 modules traduits, programme et 24 appels identiques en
     sandbox, messages d'erreur de Ruby compris).
 
+- **Perl → Python (0.13.0, pas encore commité)** — deuxième langage dynamique en source, même méthode que Ruby :
+  - Analyseur (`languages/perl/`) : `lexer.py` (sigils, chaînes `'…'`/`"…"`/`q`/`qq`/`qw`, motifs `m//`/`s///` et leurs
+    délimiteurs, POD et `__END__` ignorés), `parser.py` (descente récursive, priorités de Perl, opérateurs de liste,
+    modificateurs, `not`/`and`/`or`, noms de subs et constantes connus pour lire les mots nus), `regex.py` (motif Perl
+    → `re` de Python, toujours `re.ASCII` ; refus de `\p`, `\G`, `(?{…})`, `/e`, motifs interpolés), `names.py`,
+    `lower.py` (abaissement vers l'IR : opérations → appels d'opérateur `pl`, subs → `fn`, types d'expression `int`,
+    `num`, `str`, `list`…, portées de captures, valeur implicite des subs, contexte de liste ou scalaire),
+    `frontend.py` (fichier, projet par `use lib` + `use Module`, `@INC` partagé, résumé), `adapter.py`.
+  - Générateur : `languages/python/from_perl.py` (`PerlPythonGenerator`, choisi par `PythonAdapter` quand la
+    provenance est `perl`) ; fonctions `_pl_*` de `languages/python/plrt.py`, copiées par `runtime_code` (partagé avec
+    Ruby). Python direct quand les types le permettent (`for i in range(1, 6)`, comparaisons de chaînes connues),
+    compréhensions pour `map`/`grep`/`first`/`any`, f-strings pour l'interpolation.
+  - Faits de Perl 5.40 vérifiés par l'interpréteur et reproduits : `undef` en arithmétique prend le chemin flottant ;
+    `-""` et `-undef` donnent `0` et non `-0` ; `%` suit `pp_modulo` (entiers jusqu'à 2^64, sinon flottants arrondis,
+    signe du diviseur) ; `**` donne un entier quand bits(base) × exposant ≤ 64 et que la base n'est pas une puissance
+    de 2 ; `quotemeta` échappe les octets ≥ 128 d'une chaîne d'octets ; `die` non rattrapé sort avec `$!` (2 après
+    `use lib`) ou 255 ; une chaîne sans `use utf8` est faite des octets du fichier.
+  - Validation : harnais `harness.pl` (JSON::PP ; entier ou flottant lu dans les drapeaux de la valeur ; contexte de
+    liste ou scalaire par sub, transmis par le plan ; `use lib` du projet ajoutés à `@INC`) ; comparaison `strict="perl"`
+    (`compare.py`) avec les règles `PERL_NUMBER` et `DIE_EXIT_STATUS` ; valeurs de test `scalar` et listes pour les
+    subs à `@_` (`engine/conformance/cases.py`) ; politiques `perl-check`/`perl-run`.
+  - Projets : `.pl`/`.pm` dans `TARGETS` (vers Python seulement), résolveur `ModuleResolver._perl` (spécificateur
+    `dossiers;Module`), lanceur `perl main.pl` → `python run.py main`, découpage en éléments (`_perl_spans`).
+  - Suite : catalogue `perl_to_python.txt` (118 cas) ; tests `tests/test_phase5_perl_to_python.py` (23), dont des
+    comparaisons différentielles avec `perl` (opérateurs, fonctions, `sprintf`, `split`, incrément magique, 410 flottants).
+  - Essayé dans l'application : exemple `notes.pl` (compilation ok) ; projet `main.pl`/`lib/Stats.pm` détecté « vers
+    Python » (2 modules traduits sans diagnostic, `perl -c` et `compile` réussis, programme et 19 appels identiques en
+    sandbox, aucun élément non vérifié).
+
 ---
 
-## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust et Ruby → Python)
+## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python et Perl → Python)
 
 1. **Sandbox** : outil dans `BubblewrapRunner.tools` (`sandbox/bubblewrap.py`), version dans `tool_versions`,
    politiques `(langage, "check")` et `(langage, "run")` dans `sandbox/policy.py`.
@@ -273,7 +304,7 @@ un couple l'exige.
    (`package.json`, `package-lock.json` ×2, `pyproject.toml`, `ENGINE_VERSION` et textes de phase dans
    `engine/core/__init__.py`), README, CHANGELOG, CONTEXT, `docs/roadmap.md`, puis proposer le couple suivant.
 
-### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C, C++ et Ruby)
+### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C, C++, Ruby et Perl)
 
 1. **Analyseur** `languages/<source>/` (ou `languages/<langage>/source/` si le langage est déjà une cible) : lexique,
    analyse syntaxique, abaissement vers l'IR où **toutes les règles implicites deviennent explicites** ; une
@@ -301,6 +332,12 @@ un couple l'exige.
    tests différentiels (des différences n'apparaissent qu'ainsi : ordre des opérandes d'une comparaison, messages,
    conversions). Comparer sans normalisation (`strict`), donner aux paramètres des valeurs de plusieurs types,
    partager les classes d'exception entre modules.
+8. **Leçons de Perl** : lire l'algorithme de l'interpréteur plutôt que sa documentation (les drapeaux IV/NV décident
+   de l'affichage et de la voie entière ou flottante) ; sonder chaque cas limite avec `perl -MB` ; quand une
+   différence n'est pas observable par le programme (5 contre 5.0 en Perl) ou dépend d'un état caché (`$!`), la
+   nommer par une règle de comparaison au lieu de l'ignorer ; charger un module seul dans le harnais exige le même
+   environnement que dans le programme (`@INC`) ; une valeur de contexte (liste ou scalaire) doit accompagner chaque
+   appel.
 
 ---
 
@@ -332,16 +369,17 @@ un couple l'exige.
 
 ### 5.1 📦 Paquet et release (priorité)
 
-1. **Nouvelle release** : les versions 0.6.0 à 0.11.0 ne sont pas publiées. Construire le paquet
-   (`npm run build:deb` → `release/codetranslator_0.11.0_amd64.deb`), l'installer
-   (`sudo apt install ./release/codetranslator_0.11.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
-   (`v0.11.0`) sur demande.
+1. **Nouvelle release** : les versions 0.6.0 à 0.13.0 ne sont pas publiées. Construire le paquet
+   (`npm run build:deb` → `release/codetranslator_0.13.0_amd64.deb`), l'installer
+   (`sudo apt install ./release/codetranslator_0.13.0_amd64.deb`), l'essayer, puis créer la préversion GitHub
+   (`v0.13.0`) sur demande.
    - Vérifier que le paquet trouve `javac`/`java`, `g++`, `gcc` et `rustc` (sinon le sens concerné reste « non
      vérifié ») et que la sandbox monte bien leurs chemins hors de l'arbre de développement ; `rustc` de rustup est
      dans le dossier personnel (`~/.rustup`), trouvé par `rustc --print sysroot`. Les sens C → Rust et C++ → Rust
      demandent aussi les bibliothèques des sanitizers de gcc (`libasan`, `libubsan`) : à vérifier sur une machine
      sans outils de développement. **Pas encore essayé.**
-   - Le paquet devra mentionner dans sa description les neuf sens et les outils qu'ils demandent (dont `ruby`).
+   - Le paquet devra mentionner dans sa description les dix sens et les outils qu'ils demandent (dont `ruby` et
+     `perl` ; Perl → Python a besoin des modules du cœur `JSON::PP`, `List::Util`, `POSIX` dans `/usr/share/perl/5.*`).
    - Le correctif du lanceur (le navigateur écrivait dans le terminal) n'est pas dans le `.deb` 0.5.1.
 2. **Finir l'essai du paquet installé** : `codetranslator`, `status`, le service et le dossier de données
    fonctionnent ; restent l'entrée de menu, `stop`, la désinstallation et la réinstallation.
@@ -360,12 +398,12 @@ un couple l'exige.
 8. **Compilateurs hors sandbox** : sans sandbox, `tsc`, `javac` et `g++` tournent sur la machine avec un environnement
    réduit ; risque diminué, pas supprimé (`CODETRANSLATOR_REQUIRE_SANDBOX=1` l'interdit).
 9. **A21, partiel** : la référence FastAPI n'expose ni projets importés, ni validation, ni assistance IA, ni les
-    sens JavaScript, Java, C++, C → Rust et C++ → Rust (non vérifié).
+    sens JavaScript, Java, C++, C → Rust, C++ → Rust, Ruby → Python et Perl → Python (non vérifié).
 10. **`mypy` non strict** : le corps des fonctions sans annotation n'est pas vérifié.
 11. **Divers** : la traduction d'un projet refait l'analyse de l'import ; le message d'une division décimale par zéro
     diffère entre langages (avertissement) ; `bun.lock` est obsolète (`package-lock.json` fait référence) ; le
     workflow GitHub n'a jamais tourné.
-12. **Durée de la suite** : 61,6 s pour 999 cas (59,9 s avant Ruby → Python, dont les 113 cas coûtent environ 4 s seuls ; 44,5 s avant C++ → Rust ; les 68 cas JavaScript → TypeScript coûtent
+12. **Durée de la suite** : 71,0 s pour 1117 cas (61,6 s avant Perl → Python, dont les 118 cas coûtent environ 5 s seuls ; 59,9 s avant Ruby → Python, dont les 113 cas coûtent environ 4 s seuls ; 44,5 s avant C++ → Rust ; les 68 cas JavaScript → TypeScript coûtent
     environ 4 s, les 67 cas C → Rust environ 8 s seuls, les 99 cas C++ → Rust environ 15 s seuls, un projet par cas,
     en parallèle). Une unité C++ passe par `g++ -fsyntax-only`
     puis deux passages qui compilent chacun le programme de comparaison ; un en-tête `pyrt` précompilé ou une
@@ -377,14 +415,16 @@ un couple l'exige.
     connecteurs, `pyrt`, les fonctions `__py*`, les catalogues de couche, le dialecte JavaScript et l'inférence,
     l'analyseur C (`languages/c/`), l'analyseur C++ qui le prolonge (`languages/cpp/source/`) et le générateur Rust
     (`languages/rust/`), l'analyseur Ruby (`languages/ruby/`) et le générateur Python depuis Ruby (`from_ruby.py`,
-    `rbrt.py`, type `dynamic`), avec les conventions d'IR qu'ils ajoutent.
+    `rbrt.py`, type `dynamic`), l'analyseur Perl (`languages/perl/`) et le générateur Python depuis Perl
+    (`from_perl.py`, `plrt.py`, opérateurs `pl`/`fn`, type `scalar`), avec les conventions d'IR qu'ils ajoutent.
 14. `docs/architecture/overview.md`, `projects.md` (lanceurs Java, C++, Cargo ; en-têtes `merged` ; structure d'un
     en-tête rattachée au `.cpp` du même nom), `security.md` (politiques `java-*`, `cpp-*`, `c-*`, `rust-*`, outil
     `native`, montage de `g++`, `gcc`, `as`, `ld` et de la chaîne rustup sur `/opt/rust`, sanitizers) ne parlent ni
     de Java, ni de C++, ni de C, ni de Rust, ni de Ruby (politiques `ruby-*`, harnais `harness.rb`, comparaison
-    stricte). Aucun document de `docs/` ne mentionne encore Rust ni Ruby.
+    stricte), ni de Perl (politiques `perl-*`, harnais `harness.pl`, règles `PERL_NUMBER` et `DIE_EXIT_STATUS`,
+    montage de `/usr/share/perl/5.*`). Aucun document de `docs/` ne mentionne encore Rust, Ruby ni Perl.
 15. `docs/audit/phase-4.1-conformance.md` décrit la suite à 245 cas (état de l'audit, à garder) : ajouter une page
-    ou une section pour la suite actuelle (neuf sens, 999 cas, catalogues de couche).
+    ou une section pour la suite actuelle (dix sens, 1117 cas, catalogues de couche).
 
 ### 5.4 🔤 Langages (Phase 5)
 
@@ -392,7 +432,12 @@ un couple l'exige.
     d'insertion et `nil` pour une clé absente), symboles, `Struct` et classes simples, `format`/`%`, méthodes de
     chaîne restantes (`gsub`, `split` avec motif), blocs de plusieurs instructions dans `map`/`select`, `yield` vers un
     bloc unique, chaînes modifiables (aujourd'hui avertissement `STRING_MUTATION`).
-17. **Ensuite, possibles sur cette machine** :
+17. **Perl → Python : fait (0.13.0)**, voir §2. Pistes pour l'étendre : hachages → `dict` (ordre non garanti en
+    Perl : `keys` devra être trié ou refusé), références de tableaux (`\@t`, `[...]`, `$r->[0]`), `local $_`, `wantarray`
+    pour les subs à double contexte, tranches `@t[...]`, `sort` par nom de sub, `printf`/`sprintf` vectoriels,
+    `do { } while`, étiquettes de boucle, lecture de fichiers et de `<STDIN>` (entrée du harnais à prévoir),
+    avertissements de `use warnings` (aujourd'hui non reproduits, seulement documentés).
+17 bis. **Ensuite, possibles sur cette machine** :
     - Étendre C++ → Rust : `std::string` → `String`, `std::map` → `BTreeMap`, plusieurs constructeurs, `enum class`
       → `enum`, références locales, exceptions → `Result`. Valeurs de test pour les structures et les vecteurs de
       structures (aujourd'hui `rust_driver` les déclare « sans valeur de test » : une fonction comme `perimeter` de
@@ -401,9 +446,8 @@ un couple l'exige.
       corps.
     - Étendre C → Rust : `struct` → `struct`, `enum` → constantes ou `enum`, pointeurs en paramètre de sortie →
       `&mut`, chaînes `const char *` → `&str`.
-    - Autres langages déjà présents (vérifié le 2026-12-24 par `command -v`) : **Perl 5** (`/usr/bin/perl`, 5.40.1, celui
-      du système) ; ni Lua, Go, PHP, Kotlin, R, Octave ni .NET. Perl → Python serait possible sans installation,
-      avec la même méthode que Ruby (langage dynamique, fonctions de sémantique comparées à l'interpréteur).
+    - Autres langages présents (vérifié le 2026-12-24 par `command -v`) : aucun en dehors de ceux déjà traduits (Perl 5
+      est fait) ; ni Lua, Go, PHP, Kotlin, R, Octave ni .NET. Les prochains couples demandent donc une installation.
 18. **Demandent une installation (avec accord)** : Java → Kotlin (`kotlinc`), PHP → Python (`php`), R → Python
     (`Rscript`), MATLAB → Python (Octave), C# → Java (.NET). Windows 11 et macOS sont disponibles si un couple l'exige.
 19. **Constructions encore bloquées partout** (prochaines extensions du sous-ensemble) : classes et héritage,
@@ -466,6 +510,17 @@ un couple l'exige.
     n'est pas parcouru ; le code produit est plus long que le source (fonctions `_rb_*`) et moins idiomatique, au
     profit de la fidélité.
 
+24 sexies. **Perl → Python** : sous-ensemble sans hachages, références, objets, `local`, `wantarray`, fichiers ni
+    entrée standard (voir §2) ; les avertissements de `use warnings` (« isn't numeric », « uninitialized ») ne sont
+    pas écrits par la traduction ; une sub appelée de l'extérieur avec plus d'arguments qu'elle n'en lit lève une
+    `TypeError` en Python (les appels internes au projet sont pris en compte : `*_pl_rest`) ; un flottant entier
+    ≥ 1e15 déjà lu par un opérateur numérique s'affiche en entier chez Perl (cache IV de la variable), en notation
+    `1e+15` dans la traduction ; le code de sortie d'un `die` non rattrapé est toujours 255 (Perl : `$!` s'il est
+    non nul) ; le numéro de ligne d'un message de `die` est celui de l'instruction, pas toujours celui que Perl donne
+    pour une expression sur plusieurs lignes (non observé dans le catalogue) ; `sort` sans bloc compare comme `cmp`
+    mais l'ordre d'éléments égaux suit Python (stable) ; le code produit est plus long que le source (fonctions
+    `_pl_*`).
+
 ### 5.6 🖥️ Fonctionnalités et plateformes
 
 25. **Fenêtre de bureau** : `apps/desktop` (Tauri 2) n'est qu'un squelette, ni construit ni testé ; il faut
@@ -474,9 +529,9 @@ un couple l'exige.
 
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 
-1. ✅ **Ruby → Python** (0.12.0) fait ; à commiter et pousser sur demande.
-2. 📦 **Release 0.12.0** : paquet (vérifier que `ruby` est trouvé dans la sandbox du paquet installé), essai du
-   paquet installé avec tous les sens, préversion GitHub (point 1), sur demande.
+1. ✅ **Perl → Python** (0.13.0) fait ; à commiter et pousser sur demande.
+2. 📦 **Release 0.13.0** : paquet (vérifier que `ruby` et `perl` avec ses modules du cœur sont trouvés dans la sandbox
+   du paquet installé), essai du paquet installé avec tous les sens, préversion GitHub (point 1), sur demande.
 3. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant la release.
 4. 📥 **Couples qui demandent une installation** (point 18), un à la fois, en demandant l'accord avant chaque
    téléchargement : Java → Kotlin semble le plus proche de l'existant (Java est déjà une cible).
@@ -489,8 +544,8 @@ un couple l'exige.
 - 🧪 Développement : `npm run dev` (port 3000, configuration `codetranslator-dev` de `.claude/launch.json`).
   Paquet installé : `codetranslator` (port 3210).
 - 📦 Paquet : `npm run build:deb` → `release/` (ignoré par git) ; le build déballe, lance et teste le paquet.
-- ✅ Validation : `npm run validate` (environ 80 s, 260 tests). Conformité seule : `python3 -m engine.conformance.suite`
+- ✅ Validation : `npm run validate` (environ 80 s, 283 tests). Conformité seule : `python3 -m engine.conformance.suite`
   (`--write` pour enregistrer, environ 60 s).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
-  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby).
+  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl).
 - 📚 Audits : `docs/audit/phase-4.1-*.md`. Feuille de route : `docs/roadmap.md`. Historique : `CHANGELOG.md`.
