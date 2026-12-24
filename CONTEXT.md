@@ -16,7 +16,7 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 | **Sens disponibles** | 11, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin. |
 | **Conformité** | 1234/1234 cas conformes à l'attendu, 211,2 s, enregistrés le 2026-12-24 (`engine/conformance/results/conformance.json`). |
 | **Dernière validation** | `npm run validate` : **VALIDÉ**, 301 tests en 223 s (2026-12-24), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, Bubblewrap 0.12.0). |
-| **Paquet installé sur la machine** | `codetranslator` 0.5.1 (service sur le port 3210) ; 0.14.0 à installer par l'utilisateur (`sudo`). |
+| **Paquet installé sur la machine** | `codetranslator` 0.14.0 (installé le 2026-12-24 par `sudo apt install`, mise à jour depuis 0.5.1 ; service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
 
@@ -420,9 +420,11 @@ un couple l'exige.
    `no_difference` sur cette machine) ; installation simulée par `apt-get -s` (mise à jour de 0.5.1 acceptée).
    Corrigé à cette occasion : le lanceur imposait un `PATH` système, le service installé ne trouvait pas le `rustc`
    de rustup ; `~/.cargo/bin` et `~/.local/bin` sont ajoutés après les dossiers du système.
-   - **Reste à faire** : l'installation réelle (`codetranslator stop`, puis
-     `sudo apt install ./release/codetranslator_0.14.0_amd64.deb`, demande `sudo`, donc l'utilisateur) et l'essai du
-     service installé dans les onze sens.
+   - **Installé et essayé** le 2026-12-24 : mise à jour 0.5.1 → 0.14.0 par `sudo apt install` (avis sans
+     conséquence d'apt : le `.deb` du dossier personnel est lu en root, `_apt` n'y ayant pas accès) ; le service
+     systemd reçoit `PATH=/usr/local/bin:/usr/bin:/bin:~/.cargo/bin:~/.local/bin` ; les onze sens passent sur le
+     service installé (`no_difference`, outils trouvés : tsc, javac, g++, gcc, rustc, ruby, perl, kotlinc).
+   - Petit reste : `/api/v1/health` répond encore `"phase": "4"` (texte figé dans `server.ts`).
    - Les sens C → Rust et C++ → Rust demandent les bibliothèques des sanitizers de gcc (`libasan`, `libubsan`) : à
      vérifier sur une machine sans outils de développement. `kotlinc` n'est pas un paquet Debian : documenté dans le
      README (cherché dans `~/.local/opt/kotlinc`, `~/.local/bin`, `/opt/kotlinc`…), pas embarqué.
@@ -595,7 +597,7 @@ un couple l'exige.
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 
 1. ✅ **Java → Kotlin** (0.14.0) fait, commité (`2b62871`) et poussé.
-2. 📦 **Release 0.14.0** : préversion publiée ; reste l'installation réelle et l'essai du paquet installé (point 1).
+2. 📦 **Release 0.14.0** : préversion publiée, installée et essayée dans les onze sens (point 1).
 3. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant la release.
 4. 📥 **Couples qui demandent une installation** (point 18), un à la fois, en demandant l'accord avant chaque
    téléchargement : PHP → Python semble le plus proche de l'existant (même méthode que Ruby et Perl).
