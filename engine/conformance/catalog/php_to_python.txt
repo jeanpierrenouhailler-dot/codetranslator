@@ -440,6 +440,16 @@ function f(array $t) {
     $u = ajoute($t);
     return [$t, $u];
 }
+#### chained_assignment_copies_arrays | fonctions | same | | [["f", [[1, 2]]], ["f", [[]]], ["f", [{"a": 1}]]]
+<?php
+function f(array $t) {
+    $a = $b = $t;
+    $a[] = 3;
+    $m = ["x" => 0];
+    $m["y"] = $c = $b;
+    $c[] = 4;
+    return [$a, $b, $c, $m];
+}
 #### variadic_functions | fonctions | same | | [["f", []]]
 <?php
 function somme(...$nombres) {

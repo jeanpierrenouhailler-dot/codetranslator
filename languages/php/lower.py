@@ -572,7 +572,8 @@ class Lowerer:
     def value(self, node: N) -> IRExpression:
         """An expression whose value is stored or kept: an array read from a variable is copied (PHP arrays are values)."""
         result = self.expr(node)
-        if _is_lvalue_read(node) and _type(result) in ("array", "any"):
+        # $a = $b = [...]: the inner assignment gives the array of $b, which $a must not share.
+        if (_is_lvalue_read(node) or node.kind == "assign") and _type(result) in ("array", "any"):
             return self.php("cp", node, result, typ=_type(result))
         return result
 

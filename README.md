@@ -1,8 +1,10 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.13.0-blue)
+![Version](https://img.shields.io/badge/version-0.15.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.14.0-lightgrey)
-![Conformité](https://img.shields.io/badge/conformit%C3%A9-1117%2F1117%20cas-brightgreen)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-1365%2F1365%20cas-brightgreen)
+![Sens](https://img.shields.io/badge/sens%20de%20traduction-12-blueviolet)
+![Validation locale](https://img.shields.io/badge/npm%20run%20validate-VALID%C3%89-success)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
 ![Plateforme](https://img.shields.io/badge/sandbox-Linux%20x86--64-FCC624?logo=linux&logoColor=black)
@@ -13,7 +15,7 @@ déterministe, sans IA obligatoire et sans service distant.
 
 > [!IMPORTANT]
 > **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
-> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1117 cas** exécutés en sandbox. Aucun langage n'est
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1365 cas** exécutés en sandbox, dans **douze sens**. Aucun langage n'est
 > pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
 > jamais deviné.
 >
@@ -28,7 +30,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 | | |
 | --- | --- |
 | 🔀 **Sens de traduction** | 12, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin ; PHP → Python |
-| 🧪 **Conformité** | 1364/1364 cas conformes à l'attendu, exécutés en sandbox (environ 200 s, dont l'essentiel pour `kotlinc`) |
+| 🧪 **Conformité** | 1365/1365 cas conformes à l'attendu, exécutés en sandbox (environ 200 s, dont l'essentiel pour `kotlinc`) |
 | ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 323 tests, aucun ignoré (environ 4 min) |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
@@ -41,6 +43,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 - [⚙️ Comment ça marche](#️-comment-ça-marche)
 - [🔀 Sens de traduction](#-sens-de-traduction)
 - [🔍 Exemple : C++ → Rust](#-exemple--c--rust)
+- [🐘 Exemple : PHP → Python](#-exemple--php--python)
 - [🧩 Ce qui est traduit, ce qui est bloqué](#-ce-qui-est-traduit-ce-qui-est-bloqué)
 - [🛡️ Sandbox et validation](#️-sandbox-et-validation)
 - [🤖 Assistance IA facultative](#-assistance-ia-facultative)
@@ -74,17 +77,19 @@ flowchart LR
     A --> IR["📐 IR v0.3.0<br/>typée et versionnée"]
     IR --> R["⚖️ Règles d'équivalence<br/>bloquer plutôt que deviner"]
     R --> G["🏗️ Générateur déterministe"]
-    G --> C["🧰 Vrai compilateur<br/>tsc · javac · g++ · rustc"]
+    G --> C["🧰 Vrai compilateur<br/>tsc · javac · g++ · rustc · kotlinc · compile de Python"]
     C --> X["🛡️ Sandbox<br/>source et cible exécutées<br/>avec les mêmes entrées"]
     X --> V["📊 Rapport<br/>identique · normalisé · différent"]
 ```
 
 1. 🔎 **Analyse** : chaque langage source a son analyseur (module `ast` pour Python, analyseurs écrits à la main pour
-   TypeScript, JavaScript, C et C++). Une construction hors du sous-ensemble est **bloquée** avec un diagnostic.
+   TypeScript, JavaScript, C, C++, Ruby, Perl, Java et PHP). Une construction hors du sous-ensemble est **bloquée**
+   avec un diagnostic.
 2. 📐 **IR** : une représentation intermédiaire unique, où les règles implicites du langage source deviennent
-   explicites (conversions du C, références du C++, véracité de Python…).
+   explicites (conversions du C et de Java, références du C++, véracité de Python, copies des tableaux de PHP…).
 3. 🏗️ **Génération** : un générateur déterministe par langage cible ; le même code donne toujours la même sortie.
-4. 🧰 **Compilation** : le code produit est vérifié par le compilateur du langage cible, dans la sandbox.
+4. 🧰 **Compilation** : le code produit est vérifié par le compilateur du langage cible, dans la sandbox (pour un
+   module Python : `ast.parse` et `compile`, qui ne vérifient pas les types).
 5. 🛡️ **Comparaison** : source et cible sont exécutées avec les mêmes appels, tests et programmes ; les écarts sont
    signalés. Un rapport n'est **jamais** une preuve d'équivalence.
 
@@ -123,7 +128,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | 💎 Ruby → 🐍 Python | Modules Python qui gardent la sémantique de Ruby (fonctions `_rb_*`) | `ast.parse`, `compile` | 113 | 72 / 3 / 38 |
 | 🐪 Perl → 🐍 Python | Modules Python qui gardent la sémantique de Perl 5 (fonctions `_pl_*`) | `ast.parse`, `compile` | 118 | 79 / 0 / 39 |
 | ☕ Java → 🟣 Kotlin | Kotlin pour la JVM 21 : `object`, `class` + `companion object`, conversions explicites | `kotlinc` | 117 | 76 / 0 / 41 |
-| 🐘 PHP → 🐍 Python | Modules Python qui gardent la sémantique de PHP 8.4 (fonctions `_php_*`) | `ast.parse`, `compile` | 130 | 93 / 0 / 37 |
+| 🐘 PHP → 🐍 Python | Modules Python qui gardent la sémantique de PHP 8.4 (fonctions `_php_*`) | `ast.parse`, `compile` | 131 | 94 / 0 / 37 |
 
 - **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
   utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
@@ -193,7 +198,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   (`declare(strict_types=1)` de l'appelant, coercition sinon, `TypeError` avec le même message, « called in … on
   line N » compris) ; une exception non rattrapée écrit `PHP Fatal error:  Uncaught …` et sort avec le code 255,
   sans la pile d'appels. Les fonctions `_php_*` sont comparées à `php` par des tests différentiels (opérateurs,
-  conversions, `sprintf`, `number_format`, affichage de 400 flottants tirés au hasard). Classes (hors exceptions),
+  conversions, `sprintf`, `number_format`, affichage de 412 flottants dont 400 tirés au hasard). Classes (hors exceptions),
   références `&`, `global`, `static`, espaces de noms, `include`, expressions régulières, `json_*`, `mb_*`, hasard,
   date, fichiers, générateurs et `switch` qui « tombe » dans le cas suivant sont bloqués ; les avertissements et
   dépréciations de PHP ne sont pas reproduits.
@@ -268,6 +273,78 @@ pub fn normalize(values: &mut Vec<i32>, floor: i32) {
 
 </td></tr>
 </table>
+
+## 🐘 Exemple : PHP → Python
+
+Un fichier PHP et le Python que le moteur en tire (sans les fonctions `_php_*` copiées en tête du module). Les deux
+programmes écrivent exactement la même chose ; à noter : `$copie` reçoit **une copie** du tableau, comme en PHP, et
+`strlen("été")` compte 5 octets.
+
+<table>
+<tr><th>🐘 PHP 8.4</th><th>🐍 Python généré</th></tr>
+<tr><td>
+
+```php
+<?php
+declare(strict_types=1);
+
+function compte(array $mots): array {
+    $c = [];
+    foreach ($mots as $mot) {
+        $c[$mot] = ($c[$mot] ?? 0) + 1;
+    }
+    arsort($c);
+    return $c;
+}
+
+function moyenne(array $notes): float {
+    if (count($notes) === 0) {
+        throw new InvalidArgumentException(
+            "aucune note");
+    }
+    return array_sum($notes) / count($notes);
+}
+
+$copie = $notes = [12, 17];
+$copie[] = 20;
+print_r(compte(explode(" ",
+    "le chat et le chien")));
+echo moyenne($notes), " ", count($notes),
+    " ", strlen("été"), "\n";
+```
+
+</td><td>
+
+```python
+def compte(mots):
+    c = _PhpArray()
+    for mot in mots.values():
+        c[_php_key(mot)] = _php_add(
+            c[_php_key(mot)] if c[_php_key(mot)] is not None else 0, 1)
+    _php_arsort(c)
+    return c
+
+
+def moyenne(notes):
+    if len(notes) == 0:
+        raise InvalidArgumentException("aucune note")
+    return _php_return(_php_div(_php_array_sum(notes), len(notes)),
+                       "float", "moyenne", True)
+
+
+_php_sys.excepthook = _php_uncaught
+copie = (notes := _PhpArray([12, 17])).copy()
+copie.append(20)
+_php_print_r(compte(_php_explode(" ", "le chat et le chien")))
+_php_echo(moyenne(notes), " ", len(notes), " ",
+          len(_php_b("été")), "\n")
+```
+
+</td></tr>
+</table>
+
+Sortie des deux programmes : le tableau `[le] => 2, [chat] => 1, [et] => 1, [chien] => 1` écrit par `print_r`, puis
+`14.5 2 5`. Les appels sont vérifiés comme en PHP : `moyenne("12")` lèverait la même `TypeError`, au même message.
 
 ## 🧩 Ce qui est traduit, ce qui est bloqué
 
@@ -443,8 +520,8 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
 
 > [!NOTE]
-> Sans JDK, sans g++, sans gcc ou sans rustc, le sens concerné ne peut pas être vérifié : le résultat le dit, il n'est
-> jamais présenté comme vérifié. `rustc` installé par rustup est trouvé dans `~/.rustup`.
+> Sans JDK, g++, gcc, rustc, ruby, perl, php ou kotlinc, le sens concerné ne peut pas être vérifié : le résultat le
+> dit, il n'est jamais présenté comme vérifié. `rustc` installé par rustup est trouvé dans `~/.rustup`.
 
 ### Commandes
 
@@ -455,7 +532,7 @@ npm ci
 # Serveur de développement Web + API SQLite : http://localhost:3000, accessible depuis cette machine seulement
 npm run dev
 
-# ✅ Validation complète avant un commit : tous les contrôles en parallèle (environ une minute).
+# ✅ Validation complète avant un commit : tous les contrôles en parallèle (environ 4 minutes).
 # Il n'y a pas de CI distante. ruff et mypy en font partie s'ils sont installés :
 #   uv tool install ruff==0.8.6 && uv tool install mypy==2.5.0
 npm run validate
@@ -475,7 +552,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité : dix sens, 1117 cas, projets traduits en parallèle (environ 70 s, sandbox requise)
+# Suite de conformité : douze sens, 1365 cas, projets traduits en parallèle (environ 3 min 30, sandbox requise)
 # --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
 python3 -m engine.conformance.suite --write
@@ -488,7 +565,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 323 tests, aucun ignoré, conformité 1364/1364 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 323 tests, aucun ignoré, conformité 1365/1365 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -526,7 +603,7 @@ Le serveur écoute sur `127.0.0.1` : il n'est accessible que depuis cette machin
 | --- | --- |
 | `CODETRANSLATOR_HOST` | Adresse d'écoute. Une adresse non locale (`0.0.0.0`, adresse du réseau) exige un jeton. |
 | `CODETRANSLATOR_ACCESS_TOKEN` | Jeton d'accès (24 à 200 caractères `A-Z a-z 0-9 . _ ~ -`). Sans lui, un jeton aléatoire est affiché au démarrage. |
-| `CODETRANSLATOR_REQUIRE_SANDBOX=1` | Sans sandbox, ne lance pas les compilateurs (`tsc`, `javac`, `g++`, `rustc`) sur la machine : la compilation reste « non vérifiée ». |
+| `CODETRANSLATOR_REQUIRE_SANDBOX=1` | Sans sandbox, ne lance pas les compilateurs (`tsc`, `javac`, `g++`, `rustc`, `kotlinc`) sur la machine : la compilation reste « non vérifiée ». |
 
 Même avec le jeton, l'import d'un dossier local et l'exécution restent réservés à la machine elle-même. Voir
 [SECURITY.md](SECURITY.md) et [l'audit de sécurité](docs/audit/phase-4.1-security.md).
@@ -572,7 +649,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 🐪 Perl → 🐍 Python | 0.13.0 | ✅ fait |
 | ☕ Java → 🟣 Kotlin | 0.14.0 | ✅ fait (`kotlinc` 2.5.0 installé dans `~/.local/opt`) |
 | 🐘 PHP → 🐍 Python | 0.15.0 | ✅ fait (`php-cli` 8.4 installé par apt) |
-| 📈 R → 🐍 Python | — | 📥 demande `Rscript` |
+| 📈 R → 🐍 Python | — | 🔜 proposé ensuite, 📥 demande `Rscript` (paquet `r-base-core`) |
 | 🧮 MATLAB → 🐍 Python | — | 📥 demande Octave |
 | 🟪 C# → ☕ Java | — | 📥 demande .NET |
 

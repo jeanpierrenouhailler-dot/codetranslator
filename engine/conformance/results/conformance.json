@@ -1,8 +1,8 @@
 {
  "format": "codetranslator-conformance-suite/1",
- "fingerprint": "5f1d966437297019f709d5af0fd3938367d5c1561740ed630e163d955462d0dc",
- "created_at": "2026-12-24T21:40:24+00:00",
- "duration_s": 196.3,
+ "fingerprint": "b287e4b6d8a7784a22f97946a0a3b896ae3748e81ebb81d5013432165043f752",
+ "created_at": "2026-12-24T22:19:47+00:00",
+ "duration_s": 194.9,
  "command": "python3 -m engine.conformance.suite --write",
  "environment": {
   "platform": "Linux-6.12.122+deb13-amd64-x86_64-with-glibc2.41",
@@ -31379,6 +31379,27 @@
      "warnings": [],
      "compared": 13,
      "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "chained_assignment_copies_arrays",
+     "construct": "fonctions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
      "normalized": 0,
      "different": 0,
      "not_comparable": 0,

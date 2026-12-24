@@ -179,6 +179,9 @@ class SingleFileTests(unittest.TestCase):
         mine = user_code(python("<?php\nfunction f(array $a) {\n    $b = $a;\n    $b[] = 1;\n    return $b;\n}\n"))
         self.assertIn("b = a.copy()", mine)
         self.assertIn("b.append(1)", mine)
+        # $a = $b = [...]: the two variables hold two arrays.
+        mine = user_code(python("<?php\nfunction f() {\n    $a = $b = [1];\n    $a[] = 2;\n    return $b;\n}\n"))
+        self.assertIn("a = (b := _PhpArray([1])).copy()", mine)
 
     def test_what_python_cannot_express_is_refused(self) -> None:
         self.assertIn("CLASS_UNSUPPORTED", codes("<?php\nclass P { public $x; }\n"))
