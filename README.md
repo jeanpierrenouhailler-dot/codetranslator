@@ -20,16 +20,16 @@ déterministe, sans IA obligatoire et sans service distant.
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.14.0**, préversion publiée le 2026-12-24 avec un paquet Debian (précédente : 0.5.1, 2026-12-21).
+📍 **Version 0.15.0** (non publiée). Dernière préversion publiée : **0.14.0** (2026-12-24), avec un paquet Debian.
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
 
 | | |
 | --- | --- |
-| 🔀 **Sens de traduction** | 11, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin |
-| 🧪 **Conformité** | 1234/1234 cas conformes à l'attendu, exécutés en sandbox (environ 211 s, dont 140 s pour `kotlinc`) |
-| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 301 tests, aucun ignoré (environ 4 min) |
+| 🔀 **Sens de traduction** | 12, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin ; PHP → Python |
+| 🧪 **Conformité** | 1364/1364 cas conformes à l'attendu, exécutés en sandbox (environ 200 s, dont l'essentiel pour `kotlinc`) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 323 tests, aucun ignoré (environ 4 min) |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
 
@@ -100,12 +100,13 @@ flowchart LR
 | 💎 **Ruby** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 🐪 **Perl** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | ☕ **Java** | ⛔ | ⛔ | ⛔ | — | ⛔ | ⛔ | ✅ |
+| 🐘 **PHP** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 
 ✅ disponible (expérimental, sous-ensemble) · ⛔ pas encore. Rust et Kotlin ne sont pas encore des langages source.
 
 ## 🔀 Sens de traduction
 
-Onze sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Douze sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -122,6 +123,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | 💎 Ruby → 🐍 Python | Modules Python qui gardent la sémantique de Ruby (fonctions `_rb_*`) | `ast.parse`, `compile` | 113 | 72 / 3 / 38 |
 | 🐪 Perl → 🐍 Python | Modules Python qui gardent la sémantique de Perl 5 (fonctions `_pl_*`) | `ast.parse`, `compile` | 118 | 79 / 0 / 39 |
 | ☕ Java → 🟣 Kotlin | Kotlin pour la JVM 21 : `object`, `class` + `companion object`, conversions explicites | `kotlinc` | 117 | 76 / 0 / 41 |
+| 🐘 PHP → 🐍 Python | Modules Python qui gardent la sémantique de PHP 8.4 (fonctions `_php_*`) | `ast.parse`, `compile` | 130 | 93 / 0 / 37 |
 
 - **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
   utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
@@ -181,9 +183,23 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   composées) sont comparées entre `java` et le Kotlin produit par des tests différentiels. `null`, génériques,
   interfaces, héritage hors exceptions, surcharges, lambdas, `Map`, imports statiques, `switch` qui « tombe » dans
   le cas suivant et `==` entre chaînes sont bloqués.
+- **PHP → Python** : PHP a ses propres règles, que Python n'a pas : chaînes d'octets (`strlen("été")` vaut 5),
+  chaînes numériques (`"10" == "1e1"` est vrai, `"abc" == 0` est faux depuis PHP 8), entiers de 64 bits qui
+  deviennent des flottants (`PHP_INT_MAX + 1`), affichage des flottants (`7 / 2` donne `3.5`, `8 / 2` donne `4`),
+  tableaux ordonnés à clés entières ou chaînes, **copiés** à l'affectation et au passage en paramètre (`$b = $a` puis
+  `$b[] = 1` ne change pas `$a`). La traduction garde ces règles avec des fonctions `_php_*` et une classe
+  `_PhpArray` partagée par tous les modules du programme ; elle écrit du Python direct (`len(t)`, `i += 1`,
+  `t[j + 1]`, `a * 2`) quand les types déduits le permettent. Les types déclarés sont vérifiés comme en PHP
+  (`declare(strict_types=1)` de l'appelant, coercition sinon, `TypeError` avec le même message, « called in … on
+  line N » compris) ; une exception non rattrapée écrit `PHP Fatal error:  Uncaught …` et sort avec le code 255,
+  sans la pile d'appels. Les fonctions `_php_*` sont comparées à `php` par des tests différentiels (opérateurs,
+  conversions, `sprintf`, `number_format`, affichage de 400 flottants tirés au hasard). Classes (hors exceptions),
+  références `&`, `global`, `static`, espaces de noms, `include`, expressions régulières, `json_*`, `mb_*`, hasard,
+  date, fichiers, générateurs et `switch` qui « tombe » dans le cas suivant sont bloqués ; les avertissements et
+  dépréciations de PHP ne sont pas reproduits.
 - Rust et Kotlin ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
-  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby et Perl vers Python, Java vers Kotlin (Java
-  l'est aussi comme cible depuis Python).
+  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby, Perl et PHP vers Python, Java vers Kotlin
+  (Java l'est aussi comme cible depuis Python).
 
 ## 🔍 Exemple : C++ → Rust
 
@@ -333,6 +349,33 @@ méthodes, classes internes et anonymes, `enum`, `record`, `Map`/`Set`, `Optiona
 statiques, `switch` avec chute ou `break` au milieu d'un cas, `==` entre chaînes, `instanceof`, tableaux d'objets
 sans initialiseur, entrée standard, fichiers, threads.
 
+### 🐘 Depuis PHP 8 (vers Python)
+
+✅ **Traduit** : `<?php`, `declare(strict_types=1)`, `const` et `define` littéral, fonctions (paramètres typés,
+nullables `?int`, unions `int|float`, valeurs par défaut, `...$reste`, type de retour vérifié), fonctions anonymes
+et fléchées (`use` par valeur, appel par `$f(...)`), noms de fonctions passés en rappel (`array_map('trim', $t)`),
+variables, tableaux
+(`[]`, clés, `$t[] = …`, création implicite de tableaux imbriqués, `unset`, `list()` et `[$a, $b] = …`, `...` dans
+un tableau), chaînes (interpolation `"$x"` et `"{$t['k']}"`, `.`, `.=`, indices `$s[0]` et `$s[-1]` en lecture),
+opérateurs (`==` et `===`, `<=>`, `??`, `??=`, `?:`, `**`, `%`, `intdiv`, `and`/`or`/`xor`), conversions `(int)`,
+`(float)`, `(string)`, `(bool)`, `(array)`, `if`/`elseif`/`else`, `while`, `do … while`, `for`, `foreach` (valeurs
+ou clés et valeurs), `break`, `continue`, `switch` sans chute, `match` (avec `UnhandledMatchError`), `try`/`catch`
+(plusieurs types, sans variable)/`finally`, `throw` (aussi en expression), exceptions de PHP et classes d'exception
+du projet (`class E extends RuntimeException {}`), `getMessage()`, `getCode()`, `echo`, `print`, `printf`,
+`sprintf`, `print_r`, `var_dump`, `var_export`, une centaine de fonctions de chaînes, de nombres et de tableaux
+(`str_*`, `substr`, `explode`, `implode`, `array_*`, `sort`/`usort`/`ksort`…, `range`, `min`, `max`, `round`,
+`number_format`…), `require_once`/`require` d'un fichier du projet (chemin littéral ou `__DIR__ . '/x.php'`),
+`exit(n)` au niveau du programme.
+
+⛔ **Bloqué, avec un diagnostic** : classes avec membres, objets, interfaces, traits, `enum`, `readonly`, attributs,
+références `&` (paramètres, `foreach`, affectations), `global`, `static`, variables variables (`$$x`), `namespace` et
+`use`, `include`, chemins de `require` calculés, HTML hors des balises PHP, documents `<<<`, `@`, générateurs
+(`yield`), fibres, `goto`, `switch` qui tombe dans le cas suivant ou à `break` au milieu d'un cas, `break 2`,
+modification d'un caractère de chaîne (`$s[0] = 'x'`), appel d'une fonction par un nom rangé dans une variable
+(`$f = 'nom'; $f()`), `++` dans une expression, `exit` dans une fonction, fonctions
+inconnues ou non reproduites (expressions régulières `preg_*`, `json_*`, `mb_*`, `rand`, `shuffle`, `time`, `date`,
+fichiers, entrée standard, `array_walk`, `call_user_func`, `compact`/`extract`…), nombre d'arguments incorrect.
+
 ## 🛡️ Sandbox et validation
 
 - 🐧 **Linux x86-64 uniquement** : Bubblewrap, espaces de noms, filtre seccomp, limites cgroup relues dans le noyau,
@@ -374,8 +417,9 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - 💾 Données : `~/.local/share/codetranslator`. `sudo apt remove codetranslator` ne les supprime pas.
 - 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
-- 🧰 Le paquet contient les onze sens. Chacun demande les outils de ses deux langages, que le paquet ne fournit pas :
-  JDK 21 (Java, Kotlin), `g++` et `gcc` (C, C++), `rustc` (Rust, par rustup), `ruby`, `perl` et `kotlinc`. Ils sont
+- 🧰 Le paquet 0.14.0 contient onze sens (PHP → Python arrivera avec le prochain). Chacun demande les outils de ses
+  deux langages, que le paquet ne fournit pas : JDK 21 (Java, Kotlin), `g++` et `gcc` (C, C++), `rustc` (Rust, par
+  rustup), `ruby`, `perl`, `php` (paquet `php-cli`) et `kotlinc`. Ils sont
   cherchés dans les dossiers du système, puis dans `~/.cargo/bin` et `~/.local/bin` ; `kotlinc` aussi dans
   `~/.local/opt/kotlinc`. Sans eux, la traduction reste possible mais n'est pas vérifiée, et le résultat le dit.
 
@@ -394,6 +438,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | g++, rustc | Sens C++ → Rust (g++ avec les sanitizers et `-D_GLIBCXX_ASSERTIONS`) | 14.2, 1.100.1 |
 | ruby | Sens Ruby → Python (lancé avec `--disable-gems`) | 3.3.14 |
 | perl | Sens Perl → Python (modules du cœur seulement : `JSON::PP`, `List::Util`, `POSIX`) | 5.40.1 |
+| php | Sens PHP → Python (paquet `php-cli`, lancé avec `-n` : extensions du cœur seulement, sans `php.ini`) | 8.4.29 |
 | kotlinc | Sens Java → Kotlin (compilateur lancé par le `java` du système ; cherché dans `PATH`, `~/.local/opt/kotlinc`, `/usr/local/lib/kotlinc`, `/opt/kotlinc` ou `CODETRANSLATOR_KOTLIN_HOME`) | 2.5.0 |
 | ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
 
@@ -443,7 +488,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 301 tests, aucun ignoré, conformité 1234/1234 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 323 tests, aucun ignoré, conformité 1364/1364 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -455,8 +500,8 @@ ou **ÉCHEC**. Dernier verdict : VALIDÉ, 301 tests, aucun ignoré, conformité 
 │   ├── analysis/        │   analyse, graphe de dépendances
 │   ├── project/         │   import, traduction, export de projets
 │   ├── validation/      │   règles d'équivalence sémantique
-│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java/Kotlin, C++, natif C/C++/Rust, Ruby, Perl)
-├── languages/           🔤 Connecteurs : python, typescript, javascript, java (cible et source), cpp (cible et source), c, rust, ruby, perl, kotlin, demo-exp
+│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java/Kotlin, C++, natif C/C++/Rust, Ruby, Perl, PHP)
+├── languages/           🔤 Connecteurs : python, typescript, javascript, java (cible et source), cpp (cible et source), c, rust, ruby, perl, php, kotlin, demo-exp
 ├── sandbox/             🛡️  Bubblewrap, seccomp, cgroups, politiques par langage
 ├── ai/                  🤖 Assistance IA facultative : fournisseurs, protection des données, contrôles
 ├── backend/             🐍 Référence FastAPI + SQLite
@@ -526,7 +571,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 💎 Ruby → 🐍 Python | 0.12.0 | ✅ fait |
 | 🐪 Perl → 🐍 Python | 0.13.0 | ✅ fait |
 | ☕ Java → 🟣 Kotlin | 0.14.0 | ✅ fait (`kotlinc` 2.5.0 installé dans `~/.local/opt`) |
-| 🐘 PHP → 🐍 Python | — | 📥 demande `php` |
+| 🐘 PHP → 🐍 Python | 0.15.0 | ✅ fait (`php-cli` 8.4 installé par apt) |
 | 📈 R → 🐍 Python | — | 📥 demande `Rscript` |
 | 🧮 MATLAB → 🐍 Python | — | 📥 demande Octave |
 | 🟪 C# → ☕ Java | — | 📥 demande .NET |

@@ -1,0 +1,1220 @@
+# Catalogue de conformité PHP -> Python.
+# Chaque cas est traduit dans un projet, puis la source (php 8.4, lancé avec -n) et sa traduction (python3) sont
+# exécutées dans la sandbox avec les mêmes entrées. Sans appels déclarés, un paramètre sans type reçoit plusieurs sortes
+# de valeurs (entiers, flottant, chaînes numériques ou non, null, booléen, tableaux) ; un paramètre typé reçoit des
+# valeurs de son type. Valeurs rendues, sorties, tableaux modifiés et exceptions (classe et message) sont comparés.
+# Format : #### id | construction | same/warned/blocked | CODES | [["fonction", [arguments]], ...]
+#### local_variables | variables | same | |
+<?php
+function f($a) {
+    $b = $a * 3;
+    $c = $b + 7;
+    return $c - 1;
+}
+#### undefined_variable_is_null | variables | same | | [["f", [true]], ["f", [false]]]
+<?php
+function f($flag) {
+    if ($flag) {
+        $x = "défini";
+    }
+    return $x ?? "absent";
+}
+#### compound_assignment | variables | same | | [["f", [3]], ["f", [-4]], ["f", [2.5]], ["f", ["7"]], ["f", ["12abc"]]]
+<?php
+function f($n) {
+    $t = 10;
+    $t += $n;
+    $t -= 2;
+    $t *= $n;
+    $s = "v";
+    $s .= $t;
+    return $s;
+}
+#### null_coalescing_assignment | variables | same | | [["f", [null]], ["f", [0]], ["f", ["x"]]]
+<?php
+function f($v) {
+    $v ??= "défaut";
+    $n = null;
+    $n ??= 5;
+    return "$v/$n";
+}
+#### list_destructuring | variables | same | | [["f", [1, 2]], ["f", ["a", null]]]
+<?php
+function f($x, $y) {
+    [$x, $y] = [$y, $x];
+    list($p, $q) = [10, 20, 30];
+    [$r, , $s] = [1, 2, 3];
+    return "$x-$y-$p-$q-$r-$s";
+}
+#### file_constants | variables | same | | [["f", [2]], ["f", [0.5]]]
+<?php
+const TAUX = 0.2;
+const NOM = "taxe";
+define("LIMITE", 100);
+
+function f($montant) {
+    return NOM . " " . ($montant * TAUX) . " max " . LIMITE;
+}
+#### predefined_constants | variables | same | | [["f", []]]
+<?php
+function f() {
+    return [PHP_INT_MAX, PHP_INT_MIN, PHP_INT_SIZE, PHP_FLOAT_EPSILON, M_PI, PHP_EOL];
+}
+#### global_refused | variables | blocked | GLOBAL_UNSUPPORTED |
+<?php
+$total = 0;
+function f($x) {
+    global $total;
+    $total += $x;
+    return $total;
+}
+#### static_variable_refused | variables | blocked | STATIC_UNSUPPORTED |
+<?php
+function f() {
+    static $n = 0;
+    return ++$n;
+}
+#### variable_variables_refused | variables | blocked | UNSUPPORTED_CONSTRUCT |
+<?php
+function f($nom) {
+    $$nom = 5;
+    return 1;
+}
+#### integer_arithmetic | primitifs | same | | [["f", [7, 2]], ["f", [-7, 2]], ["f", [7, -2]], ["f", [0, 5]], ["f", [9223372036854775807, 1]]]
+<?php
+function f(int $a, int $b) {
+    return [$a + $b, $a - $b, $a * $b, $a % $b, intdiv($a, $b), $a / $b, $a ** 2];
+}
+#### integer_overflow_to_float | primitifs | same | | [["f", [9223372036854775807]], ["f", [-9223372036854775807]], ["f", [3037000500]]]
+<?php
+function f(int $n) {
+    $double = $n * 2;
+    $plus = $n + 1;
+    $carre = $n * $n;
+    return [$double, $plus, $carre, is_float($plus)];
+}
+#### division_results | primitifs | same | | [["f", [10, 2]], ["f", [10, 4]], ["f", [1, 3]], ["f", [-9, 3]], ["f", [5, 0]]]
+<?php
+function f($a, $b) {
+    return $a / $b;
+}
+#### modulo_and_intdiv_errors | primitifs | same | | [["f", [10, 3]], ["f", [-10, 3]], ["f", [10, 0]], ["f", [-9223372036854775807, -1]]]
+<?php
+function f(int $a, int $b) {
+    try {
+        return [$a % $b, intdiv($a, $b)];
+    } catch (DivisionByZeroError $e) {
+        return get_class($e) . " : " . $e->getMessage();
+    } catch (ArithmeticError $e) {
+        return get_class($e) . " : " . $e->getMessage();
+    }
+}
+#### power_operator | primitifs | same | | [["f", [2, 10]], ["f", [2, -1]], ["f", [0, -1]], ["f", [-2, 63]], ["f", [2, 64]], ["f", [3, 0]]]
+<?php
+function f(int $base, int $exp) {
+    return $base ** $exp;
+}
+#### float_arithmetic | primitifs | same | |
+<?php
+function f(float $x) {
+    return [$x + 0.1, $x * 3, $x / 4, -$x, $x - 1e10, fmod($x, 0.75)];
+}
+#### numeric_strings_in_arithmetic | primitifs | same | |
+<?php
+function f($v) {
+    try {
+        return $v + 1;
+    } catch (TypeError $e) {
+        return "TypeError : " . $e->getMessage();
+    }
+}
+#### increment_and_decrement | primitifs | same | |
+<?php
+function f($v) {
+    $a = $v;
+    $a++;
+    $b = $v;
+    $b--;
+    return [$a, $b];
+}
+#### string_increment | primitifs | same | | [["f", ["a"]], ["f", ["Az"]], ["f", ["zz"]], ["f", ["a9"]], ["f", [""]], ["f", ["Zz9"]]]
+<?php
+function f(string $s) {
+    $s++;
+    return $s;
+}
+#### loose_comparisons | primitifs | same | | [["f", [0, "a"]], ["f", ["1", "01"]], ["f", ["10", "1e1"]], ["f", [100, "1e2"]], ["f", [null, false]], ["f", ["abc", "abd"]], ["f", [[1, 2], [1, 2]]], ["f", [true, "x"]], ["f", ["", null]], ["f", [" 1", 1]]]
+<?php
+function f($a, $b) {
+    return [$a == $b, $a != $b, $a < $b, $a <= $b, $a > $b, $a >= $b, $a <=> $b];
+}
+#### strict_comparisons | primitifs | same | | [["f", [1, "1"]], ["f", [1, 1.0]], ["f", [null, null]], ["f", ["a", "a"]], ["f", [[1], [1]]], ["f", [[1, 2], {"1": 2, "0": 1}]]]
+<?php
+function f($a, $b) {
+    return [$a === $b, $a !== $b];
+}
+#### truthiness | primitifs | same | |
+<?php
+function f($v) {
+    $mots = [];
+    if ($v) {
+        $mots[] = "vrai";
+    } else {
+        $mots[] = "faux";
+    }
+    $mots[] = $v ? 1 : 0;
+    $mots[] = !$v;
+    $mots[] = $v ?: "défaut";
+    return $mots;
+}
+#### logical_operators | primitifs | same | | [["f", [true, false]], ["f", [0, "a"]], ["f", ["0", []]], ["f", [1, 2]]]
+<?php
+function f($a, $b) {
+    return [$a && $b, $a || $b, $a xor $b, !$a, $a and $b, $a or $b];
+}
+#### bitwise_refused | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+<?php
+function f($a, $b) {
+    return $a & $b;
+}
+#### reference_assignment_refused | primitifs | blocked | REFERENCE_UNSUPPORTED |
+<?php
+function f($a) {
+    $b = &$a;
+    $b = 2;
+    return $a;
+}
+#### string_functions | chaines | same | | [["f", ["Bonjour le monde"]], ["f", [""]], ["f", ["  espaces  "]], ["f", ["été"]]]
+<?php
+function f(string $s) {
+    return [strlen($s), strtoupper($s), strtolower($s), ucfirst($s), lcfirst($s), ucwords($s), trim($s), strrev($s)];
+}
+#### string_search | chaines | same | | [["f", ["banana", "an"]], ["f", ["banana", "x"]], ["f", ["", ""]], ["f", ["Été", "t"]]]
+<?php
+function f(string $s, string $n) {
+    return [strpos($s, $n), strrpos($s, $n), stripos($s, strtoupper($n)), str_contains($s, $n), str_starts_with($s, $n),
+        str_ends_with($s, $n), substr_count($s, "a")];
+}
+#### substr_variants | chaines | same | | [["f", ["abcdef"]], ["f", ["ab"]], ["f", [""]]]
+<?php
+function f(string $s) {
+    return [substr($s, 1), substr($s, -2), substr($s, 1, 3), substr($s, -3, -1), substr($s, 10), substr($s, 0, -10)];
+}
+#### string_offsets | chaines | same | | [["f", ["abc", 0]], ["f", ["abc", -1]], ["f", ["abc", 5]], ["f", ["é", 0]]]
+<?php
+function f(string $s, int $i) {
+    return $s[$i];
+}
+#### interpolation | chaines | same | | [["f", ["Ana", 3]], ["f", ["", 0]], ["f", ["x", -1.5]]]
+<?php
+function f($nom, $n) {
+    $t = ["a" => "un", "b" => ["c" => "deux"]];
+    $l = [10, 20];
+    return "Nom : $nom, n = {$n}, $t[a] {$t['b']['c']} $l[1] \$nom \t\\";
+}
+#### escape_sequences | chaines | same | | [["f", []]]
+<?php
+function f() {
+    return ["a\nb", 'a\nb', "\x41\u{e9}\101", 'it\'s', "tab\there", "\$x"];
+}
+#### concatenation_and_conversion | chaines | same | |
+<?php
+function f($v) {
+    return "[" . $v . "]";
+}
+#### str_pad_repeat_split | chaines | same | | [["f", ["7", 3]], ["f", ["abc", 2]], ["f", ["", 4]]]
+<?php
+function f(string $s, int $n) {
+    return [str_pad($s, $n + 3, "0", STR_PAD_LEFT), str_pad($s, $n + 3, "-*"), str_pad($s, $n + 4, ".", STR_PAD_BOTH),
+        str_repeat($s, $n), str_split($s . "xyz", 2)];
+}
+#### explode_implode_replace | chaines | same | | [["f", ["a,b,,c"]], ["f", [""]], ["f", ["un"]]]
+<?php
+function f(string $s) {
+    $parts = explode(",", $s);
+    return [$parts, implode("|", $parts), explode(",", $s, 2), explode(",", $s, -1), str_replace(",", ";", $s),
+        str_replace(["a", "b"], ["1", "2"], $s)];
+}
+#### sprintf_formats | chaines | same | | [["f", [3.14159]], ["f", [-2.5]], ["f", [0.0]], ["f", [1234567.891]]]
+<?php
+function f(float $x) {
+    return [sprintf("%.2f", $x), sprintf("%08.3f", $x), sprintf("%-8s|", "ab"), sprintf("%5d", (int)$x), sprintf("%x %o %b", 255, 8, 5),
+        sprintf("%e", $x), sprintf("%+d %+d", 5, -5), sprintf("%'*10s", "pad"), sprintf("%u", -1), sprintf("%1\$s %1\$s", "re"),
+        sprintf("%g", $x), sprintf("%c", 65), sprintf("%%")];
+}
+#### printf_and_echo | chaines | same | | [["f", ["Ana", 3]], ["f", ["", 0]]]
+<?php
+function f($nom, $n) {
+    echo "Bonjour ", $nom, "\n";
+    print "n = $n\n";
+    $taille = printf("%s a %d ans\n", $nom, $n);
+    return $taille;
+}
+#### string_comparison_functions | chaines | same | | [["f", ["a", "b"]], ["f", ["B", "a"]], ["f", ["abc", "abc"]], ["f", ["10", "9"]]]
+<?php
+function f(string $a, string $b) {
+    return [strcmp($a, $b), strcasecmp($a, $b), $a < $b, $a == $b, ord($a), chr(ord($a) + 1)];
+}
+#### heredoc_refused | chaines | blocked | HEREDOC_UNSUPPORTED |
+<?php
+function f() {
+    return <<<TXT
+bonjour
+TXT;
+}
+#### regex_refused | chaines | blocked | FUNCTION_UNSUPPORTED |
+<?php
+function f($s) {
+    return preg_match('/a+/', $s);
+}
+#### string_offset_assignment_refused | chaines | blocked | STRING_OFFSET_UNSUPPORTED |
+<?php
+function f() {
+    $s = "abc";
+    $s[0] = "x";
+    return $s;
+}
+#### mbstring_refused | chaines | blocked | FUNCTION_UNSUPPORTED |
+<?php
+function f($s) {
+    return mb_strlen($s);
+}
+#### casts | conversions | same | |
+<?php
+function f($v) {
+    try {
+        return [(int)$v, (float)$v, (bool)$v, (string)$v];
+    } catch (Error $e) {
+        return get_class($e);
+    }
+}
+#### string_to_number_casts | conversions | same | | [["f", ["12abc"]], ["f", ["1.5e3xyz"]], ["f", ["  42"]], ["f", ["0x1A"]], ["f", ["9999999999999999999"]], ["f", ["-0"]], ["f", [".5"]], ["f", ["abc"]]]
+<?php
+function f(string $s) {
+    return [(int)$s, (float)$s, intval($s), floatval($s), is_numeric($s), $s == 0];
+}
+#### float_display | conversions | same | | [["f", [0.1]], ["f", [1.0]], ["f", [-0.0]], ["f", [1e20]], ["f", [1e15]], ["f", [0.00001]], ["f", [123456789.12345678]], ["f", [1.5e-7]]]
+<?php
+function f(float $x) {
+    $s = "echo: " . $x . " | ";
+    $s .= var_export($x, true) . " | ";
+    $s .= print_r($x, true) . " | ";
+    $s .= strval($x / 3);
+    return $s;
+}
+#### var_dump_output | conversions | same | | [["f", [1]], ["f", ["é"]], ["f", [null]], ["f", [{"0": 1, "a": [true, 2.5]}]], ["f", [-0.0]]]
+<?php
+function f($v) {
+    var_dump($v);
+    var_dump(1.0, 0.1 + 0.2, false);
+    return null;
+}
+#### print_r_and_var_export | conversions | same | | [["f", [[1, 2, {"x": null, "y": false}]]], ["f", [[]]], ["f", ["texte"]]]
+<?php
+function f($v) {
+    print_r($v);
+    echo "\n";
+    var_export($v);
+    echo "\n";
+    return print_r($v, true);
+}
+#### number_format_and_rounding | conversions | same | | [["f", [1234567.891]], ["f", [2.5]], ["f", [-2.5]], ["f", [1.955]], ["f", [0.5]], ["f", [-0.4]]]
+<?php
+function f(float $x) {
+    return [number_format($x), number_format($x, 2), number_format($x, 2, ",", " "), round($x), round($x, 1), floor($x), ceil($x),
+        abs($x), (int)$x];
+}
+#### gettype_and_type_tests | conversions | same | |
+<?php
+function f($v) {
+    return [gettype($v), get_debug_type($v), is_int($v), is_float($v), is_string($v), is_bool($v), is_array($v), is_null($v),
+        is_numeric($v)];
+}
+#### functions_and_recursion | fonctions | same | | [["f", [0]], ["f", [1]], ["f", [10]], ["f", [20]]]
+<?php
+function fact(int $n): int {
+    return $n <= 1 ? 1 : $n * fact($n - 1);
+}
+
+function f(int $n) {
+    return fact($n);
+}
+#### functions_declared_after_use | fonctions | same | | [["f", [3]]]
+<?php
+function f(int $n) {
+    return double($n) + 1;
+}
+
+function double(int $x): int {
+    return $x * 2;
+}
+#### typed_parameters_are_coerced | fonctions | same | | [["f", []]]
+<?php
+function g(int $n, float $x, string $s, bool $b) {
+    return [$n, $x, $s, $b];
+}
+
+function f() {
+    return [g("5", 3, 7, 1), g(5.0, "2.5", 1.5, "0"), g(true, false, true, 0)];
+}
+#### typed_parameter_type_errors | fonctions | same | | [["f", ["abc"]], ["f", [1.5]], ["f", [null]], ["f", [[1]]], ["f", ["7"]]]
+<?php
+function carre(int $n): int {
+    return $n * $n;
+}
+
+function f($v) {
+    try {
+        return carre($v);
+    } catch (TypeError $e) {
+        return substr($e->getMessage(), 0, strpos($e->getMessage(), ", called"));
+    }
+}
+#### strict_types_mode | fonctions | same | | [["f", [5]], ["f", ["5"]], ["f", [5.0]]]
+<?php
+declare(strict_types=1);
+
+function demi(float $x): float {
+    return $x / 2;
+}
+
+function f($v) {
+    try {
+        return demi($v);
+    } catch (TypeError $e) {
+        return substr($e->getMessage(), 0, strpos($e->getMessage(), ", called"));
+    }
+}
+#### return_types | fonctions | same | | [["f", [1]], ["f", [2]], ["f", [3]]]
+<?php
+function g(int $k): ?int {
+    return $k == 1 ? null : $k;
+}
+
+function h(int $k): float {
+    return $k * 2;
+}
+
+function texte(int $k): string {
+    return $k;
+}
+
+function f(int $k) {
+    return [g($k), h($k), texte($k)];
+}
+#### return_type_error | fonctions | same | | [["f", [1]], ["f", [0]]]
+<?php
+function g(int $k): int {
+    if ($k == 0) {
+        return "abc";
+    }
+    return $k;
+}
+
+function f(int $k) {
+    try {
+        return g($k);
+    } catch (TypeError $e) {
+        return $e->getMessage();
+    }
+}
+#### void_function | fonctions | same | | [["f", [2]]]
+<?php
+function affiche(int $n): void {
+    echo "valeur : $n\n";
+}
+
+function f(int $n) {
+    $r = affiche($n);
+    return $r;
+}
+#### arrays_are_passed_by_value | fonctions | same | | [["f", [[1, 2, 3]]], ["f", [[]]], ["f", [{"a": 1}]]]
+<?php
+function ajoute(array $t): array {
+    $t[] = 99;
+    $t["n"] = count($t);
+    return $t;
+}
+
+function f(array $t) {
+    $u = ajoute($t);
+    return [$t, $u];
+}
+#### variadic_functions | fonctions | same | | [["f", []]]
+<?php
+function somme(...$nombres) {
+    $total = 0;
+    foreach ($nombres as $n) {
+        $total += $n;
+    }
+    return $total;
+}
+
+function f() {
+    $liste = [4, 5];
+    return [somme(), somme(1, 2, 3), somme(...$liste), somme(1, ...$liste)];
+}
+#### argument_count_refused | fonctions | blocked | ARGUMENT_COUNT |
+<?php
+function g($a, $b) {
+    return $a + $b;
+}
+
+function f() {
+    return g(1);
+}
+#### named_arguments_refused | fonctions | blocked | UNSUPPORTED_CONSTRUCT |
+<?php
+function g($a, $b = 2) {
+    return $a + $b;
+}
+
+function f() {
+    return g(b: 3, a: 1);
+}
+#### by_reference_parameter_refused | fonctions | blocked | REFERENCE_UNSUPPORTED |
+<?php
+function f(&$x) {
+    $x++;
+    return $x;
+}
+#### nested_function_refused | fonctions | blocked | NESTED_FUNCTION |
+<?php
+function f() {
+    function g() {
+        return 1;
+    }
+    return g();
+}
+#### unknown_function_refused | fonctions | blocked | UNDEFINED_FUNCTION |
+<?php
+function f() {
+    return frobnicate(1);
+}
+#### default_parameters | parametres_defaut | same | | [["f", ["Ana"]], ["f", ["Léo", "Salut"]], ["f", ["Bo", "Hé", "!"]]]
+<?php
+function f(string $nom, string $formule = "Bonjour", ?string $fin = null) {
+    return "$formule $nom" . ($fin ?? ".");
+}
+#### default_values_kinds | parametres_defaut | same | | [["f", []], ["f", [[1]]], ["f", [[], 3]]]
+<?php
+function g(array $liste = [], int $n = 2, $x = null, float $taux = 1) {
+    return [$liste, $n, $x, $taux];
+}
+
+function f(...$args) {
+    return g(...$args);
+}
+#### arrow_functions | fonctions_anonymes | same | | [["f", [3]], ["f", [-1]]]
+<?php
+function f(int $k) {
+    $fois = fn($x) => $x * $k;
+    $plus = fn($a, $b = 10) => $a + $b;
+    return [$fois(4), $plus(1), $plus(1, 2), array_map(fn($v) => $v + $k, [1, 2, 3])];
+}
+#### closures_with_use | fonctions_anonymes | same | | [["f", [2]]]
+<?php
+function f(int $facteur) {
+    $mult = function ($x) use ($facteur) {
+        return $x * $facteur;
+    };
+    $facteur = 100;
+    return [$mult(5), $facteur];
+}
+#### arrow_functions_capture_by_value | fonctions_anonymes | same | | [["f", []]]
+<?php
+function f() {
+    $t = [1, 2];
+    $g = fn() => count($t);
+    $t[] = 3;
+    return [$g(), count($t)];
+}
+#### named_function_callbacks | fonctions_anonymes | same | | [["f", [["b", "A", "c"]]], ["f", [[]]]]
+<?php
+function majuscule(string $s): string {
+    return strtoupper($s);
+}
+
+function f(array $mots) {
+    $a = array_map('majuscule', $mots);
+    $b = array_map('strtolower', $mots);
+    usort($mots, 'strcmp');
+    return [$a, $b, $mots];
+}
+#### closure_modifying_variable_refused | fonctions_anonymes | blocked | REFERENCE_UNSUPPORTED |
+<?php
+function f() {
+    $n = 0;
+    $inc = function () use (&$n) {
+        $n++;
+    };
+    $inc();
+    return $n;
+}
+#### closure_with_statements_refused | fonctions_anonymes | blocked | CLOSURE_UNSUPPORTED |
+<?php
+function f($t) {
+    return array_map(function ($x) {
+        $y = $x * 2;
+        return $y + 1;
+    }, $t);
+}
+#### if_elseif_else | conditions | same | |
+<?php
+function f($n) {
+    if ($n > 10) {
+        return "grand";
+    } elseif ($n > 0) {
+        return "petit";
+    } else if ($n === 0) {
+        return "zéro";
+    } else {
+        return "autre";
+    }
+}
+#### ternary_and_null_coalescing | conditions | same | |
+<?php
+function f($v) {
+    $a = $v ? "oui" : "non";
+    $b = $v ?? "nul";
+    $c = $v ?: "faux";
+    $t = ["k" => $v];
+    $d = $t["k"] ?? "absent";
+    $e = $t["z"] ?? "absent";
+    return [$a, $b, $c, $d, $e];
+}
+#### switch_statement | conditions | same | |
+<?php
+function f($v) {
+    switch ($v) {
+        case 1:
+        case 2:
+            $r = "un ou deux";
+            break;
+        case "abc":
+            $r = "texte";
+            break;
+        case null:
+            $r = "nul";
+            break;
+        default:
+            $r = "autre";
+    }
+    return $r;
+}
+#### switch_with_return | conditions | same | | [["f", [0]], ["f", [1]], ["f", [5]]]
+<?php
+function f(int $n) {
+    switch ($n % 3) {
+        case 0:
+            return "fizz";
+        case 1:
+            return "un";
+        default:
+            return "autre";
+    }
+}
+#### match_expression | conditions | same | |
+<?php
+function f($v) {
+    try {
+        return match ($v) {
+            1, 2 => "petit",
+            "abc" => "texte",
+            null => "nul",
+            true => "vrai",
+            default => "autre",
+        };
+    } catch (\UnhandledMatchError $e) {
+        return $e->getMessage();
+    }
+}
+#### match_true_and_unhandled | conditions | same | | [["f", [95]], ["f", [72]], ["f", [10]], ["f", [-5]]]
+<?php
+function f(int $note) {
+    try {
+        return match (true) {
+            $note >= 90 => "A",
+            $note >= 70 => "B",
+            $note >= 0 => "C",
+        };
+    } catch (UnhandledMatchError $e) {
+        return get_class($e) . " : " . $e->getMessage();
+    }
+}
+#### switch_fallthrough_refused | conditions | blocked | SWITCH_FALLTHROUGH |
+<?php
+function f($v) {
+    $r = "";
+    switch ($v) {
+        case 1:
+            $r .= "a";
+        case 2:
+            $r .= "b";
+            break;
+    }
+    return $r;
+}
+#### for_loops | boucles | same | | [["f", [5]], ["f", [0]], ["f", [-1]]]
+<?php
+function f(int $n) {
+    $s = "";
+    for ($i = 0; $i < $n; $i++) {
+        $s .= $i;
+    }
+    for ($i = $n, $j = 0; $i > $j; $i -= 2, $j++) {
+        $s .= "[$i,$j]";
+    }
+    return $s;
+}
+#### while_and_do_while | boucles | same | | [["f", [5]], ["f", [0]]]
+<?php
+function f(int $n) {
+    $r = [];
+    $i = $n;
+    while ($i > 0) {
+        $r[] = $i;
+        $i -= 2;
+    }
+    do {
+        $r[] = "d$i";
+        $i++;
+    } while ($i < 2);
+    return $r;
+}
+#### break_and_continue | boucles | same | | [["f", [10]], ["f", [3]]]
+<?php
+function f(int $n) {
+    $r = [];
+    for ($i = 0; $i < 100; $i++) {
+        if ($i % 2 == 0) {
+            continue;
+        }
+        if ($i > $n) {
+            break;
+        }
+        $r[] = $i;
+    }
+    $k = 0;
+    do {
+        $k++;
+        if ($k == 2) {
+            continue;
+        }
+        $r[] = "k$k";
+    } while ($k < 4);
+    return $r;
+}
+#### foreach_keys_and_values | boucles | same | | [["f", [{"a": 1, "b": 2}]], ["f", [[5, 6]]], ["f", [[]]]]
+<?php
+function f(array $t) {
+    $r = [];
+    foreach ($t as $k => $v) {
+        $r[] = "$k=$v";
+    }
+    foreach ($t as $v) {
+        $r[] = $v * 2;
+    }
+    return $r;
+}
+#### foreach_over_a_copy | boucles | same | | [["f", [[1, 2, 3]]]]
+<?php
+function f(array $t) {
+    foreach ($t as $k => $v) {
+        $t[] = $v * 10;
+        $t[$k] = $v + 1;
+    }
+    return $t;
+}
+#### continue_in_switch_inside_loop | boucles | same | | [["f", [[1, 2, 3, 4, 5, 6]]]]
+<?php
+function f(array $t) {
+    $r = "";
+    foreach ($t as $v) {
+        switch ($v % 3) {
+            case 0:
+                $r .= "F";
+                continue 2;
+            case 1:
+                $r .= "u";
+                break;
+            default:
+                $r .= "-";
+        }
+        $r .= $v;
+    }
+    return $r;
+}
+#### nested_break_refused | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+<?php
+function f() {
+    for ($i = 0; $i < 3; $i++) {
+        for ($j = 0; $j < 3; $j++) {
+            if ($j == 1) {
+                break 2;
+            }
+        }
+    }
+    return $i;
+}
+#### foreach_by_reference_refused | boucles | blocked | REFERENCE_UNSUPPORTED |
+<?php
+function f($t) {
+    foreach ($t as &$v) {
+        $v *= 2;
+    }
+    return $t;
+}
+#### alternative_syntax_refused | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+<?php
+function f($n) {
+    $r = 0;
+    while ($n > 0):
+        $r += $n;
+        $n--;
+    endwhile;
+    return $r;
+}
+#### list_operations | listes | same | | [["f", [[3, 1, 2]]], ["f", [[]]], ["f", [["b", "a"]]]]
+<?php
+function f(array $t) {
+    $t[] = 10;
+    array_push($t, 20, 30);
+    $premier = array_shift($t);
+    $dernier = array_pop($t);
+    array_unshift($t, "début");
+    return [$t, $premier, $dernier, count($t), in_array(10, $t), array_search(20, $t)];
+}
+#### array_functions | listes | same | | [["f", [[3, 1, 4, 1, 5, 9, 2, 6]]], ["f", [[]]], ["f", [[2, "2", 2.0]]]]
+<?php
+function f(array $t) {
+    return [array_sum($t), array_product($t), array_reverse($t), array_slice($t, 1, 3), array_unique($t), array_values(array_unique($t)),
+        $t ? max($t) : null, $t ? min($t) : null, array_chunk($t, 3), array_fill(5, 2, "x"), range(1, 3)];
+}
+#### map_filter_reduce | listes | same | | [["f", [[1, 2, 3, 4, 5, 6]]], ["f", [[]]], ["f", [[0, "", null, "0", "a"]]]]
+<?php
+function f(array $t) {
+    $pairs = array_filter($t, fn($x) => $x % 2 == 0);
+    return [array_map(fn($x) => $x * $x, $t), $pairs, array_values($pairs), array_filter($t),
+        array_reduce($t, fn($acc, $x) => $acc + $x, 0), array_map(fn($a, $b) => "$a$b", $t, array_reverse($t))];
+}
+#### sorting | listes | same | | [["f", [[3, "10", 1, "abc", 2.5, true]]], ["f", [{"b": 2, "a": 3, "c": 1}]], ["f", [[]]]]
+<?php
+function f(array $t) {
+    $a = $t;
+    sort($a);
+    $b = $t;
+    rsort($b);
+    $c = $t;
+    asort($c);
+    $d = $t;
+    arsort($d);
+    $e = $t;
+    ksort($e);
+    $g = $t;
+    krsort($g);
+    $h = $t;
+    usort($h, fn($x, $y) => strcmp((string)$x, (string)$y));
+    return [$a, $b, $c, $d, $e, $g, $h];
+}
+#### copies_on_assignment | listes | same | | [["f", []]]
+<?php
+function f() {
+    $a = [1, [2, 3]];
+    $b = $a;
+    $b[0] = 100;
+    $b[1][0] = 200;
+    $c = $a[1];
+    $c[] = 4;
+    return [$a, $b, $c];
+}
+#### range_variants | listes | same | | [["f", []]]
+<?php
+function f() {
+    return [range(0, 10, 3), range(5, 1), range('a', 'e'), range(0, 1, 0.25), range('A', 'C', 1)];
+}
+#### array_spread_and_unpacking | listes | same | | [["f", []]]
+<?php
+function f() {
+    $a = [1, 2];
+    $b = ["x" => 1, 3];
+    return [[...$a, ...$b, 9], [0, ...$a]];
+}
+#### array_walk_refused | listes | blocked | FUNCTION_UNSUPPORTED |
+<?php
+function f($t) {
+    array_walk($t, fn($v) => print($v));
+    return $t;
+}
+#### shuffle_refused | listes | blocked | FUNCTION_UNSUPPORTED |
+<?php
+function f($t) {
+    shuffle($t);
+    return $t;
+}
+#### associative_arrays | dictionnaires | same | | [["f", ["chat"]], ["f", ["chien"]], ["f", ["5"]]]
+<?php
+function f(string $cle) {
+    $t = ["chat" => "miaou", "chien" => "ouaf", 5 => "cinq"];
+    $t["oiseau"] = "cui";
+    unset($t["chien"]);
+    return [$t[$cle] ?? "inconnu", isset($t[$cle]), array_key_exists($cle, $t), array_keys($t), array_values($t), count($t)];
+}
+#### array_key_normalization | dictionnaires | same | | [["f", []]]
+<?php
+function f() {
+    $t = [];
+    $t["5"] = "a";
+    $t[true] = "b";
+    $t[2.7] = "c";
+    $t[null] = "d";
+    $t["05"] = "e";
+    $t["-3"] = "g";
+    $t[] = "h";
+    return $t;
+}
+#### word_count | dictionnaires | same | | [["f", ["le chat et le chien et le loup"]], ["f", [""]]]
+<?php
+function f(string $texte) {
+    $compte = [];
+    foreach (explode(" ", $texte) as $mot) {
+        if ($mot === "") {
+            continue;
+        }
+        $compte[$mot] = ($compte[$mot] ?? 0) + 1;
+    }
+    arsort($compte);
+    return $compte;
+}
+#### nested_arrays | dictionnaires | same | | [["f", ["db"]], ["f", ["x"]]]
+<?php
+function f(string $section) {
+    $config = ["db" => ["hote" => "localhost", "port" => 5432], "cache" => ["actif" => false]];
+    $config["db"]["user"] = "admin";
+    $config["log"]["niveau"] = "info";
+    return [$config[$section]["hote"] ?? "-", isset($config[$section]["port"]), empty($config["cache"]["actif"]), $config];
+}
+#### array_key_functions | dictionnaires | same | | [["f", [{"a": 1, "b": 2, "c": 1}]], ["f", [[]]]]
+<?php
+function f(array $t) {
+    return [array_flip($t), array_key_first($t), array_key_last($t), array_is_list($t), array_count_values($t),
+        array_combine(array_keys($t), array_keys($t)), array_merge($t, ["z" => 9, 7]), $t + ["a" => 0, "q" => 5],
+        array_diff($t, [1]), array_intersect($t, [1]), array_column([["id" => 3, "v" => "x"], ["id" => 4, "v" => "y"]], "v")];
+}
+#### objects_refused | dictionnaires | blocked | CLASS_UNSUPPORTED |
+<?php
+function f() {
+    $o = new stdClass();
+    return $o;
+}
+#### json_refused | dictionnaires | blocked | FUNCTION_UNSUPPORTED |
+<?php
+function f($t) {
+    return json_encode($t);
+}
+#### class_refused | classes | blocked | CLASS_UNSUPPORTED |
+<?php
+class Point {
+    public $x = 0;
+}
+
+function f() {
+    return 1;
+}
+#### interface_refused | classes | blocked | CLASS_UNSUPPORTED |
+<?php
+interface Forme {
+    public function aire(): float;
+}
+#### exception_subclasses | heritage | same | | [["f", [0]], ["f", [1]], ["f", [2]], ["f", [3]]]
+<?php
+class AppException extends RuntimeException {}
+class NonTrouve extends AppException {}
+class Invalide extends InvalidArgumentException {}
+
+function lance(int $k) {
+    if ($k == 1) {
+        throw new NonTrouve("absent", 404);
+    }
+    if ($k == 2) {
+        throw new Invalide("mauvais");
+    }
+    if ($k == 3) {
+        throw new AppException("général");
+    }
+    return "ok";
+}
+
+function f(int $k) {
+    try {
+        return lance($k);
+    } catch (NonTrouve $e) {
+        return "NT " . $e->getMessage() . " " . $e->getCode();
+    } catch (AppException | LogicException $e) {
+        return get_class($e) . " " . $e->getMessage() . " " . ($e instanceof RuntimeException ? "runtime" : "logic");
+    }
+}
+#### trait_refused | heritage | blocked | CLASS_UNSUPPORTED |
+<?php
+trait Salue {
+    public function salut() { return "salut"; }
+}
+#### try_catch_finally | exceptions | same | | [["f", [1]], ["f", [0]], ["f", [-1]]]
+<?php
+function f(int $n) {
+    $trace = [];
+    try {
+        $trace[] = "début";
+        if ($n < 0) {
+            throw new DomainException("négatif");
+        }
+        $trace[] = intdiv(10, $n);
+    } catch (DivisionByZeroError $e) {
+        $trace[] = "division : " . $e->getMessage();
+    } catch (Exception $e) {
+        $trace[] = get_class($e) . " : " . $e->getMessage();
+    } finally {
+        $trace[] = "fin";
+    }
+    return $trace;
+}
+#### uncaught_exception_in_function | exceptions | same | | [["f", [5]], ["f", [-5]]]
+<?php
+function f(int $n) {
+    if ($n < 0) {
+        throw new InvalidArgumentException("valeur négative : $n");
+    }
+    return sqrt($n);
+}
+#### builtin_errors | exceptions | same | |
+<?php
+function f($v) {
+    try {
+        return [strlen($v), count($v)];
+    } catch (TypeError $e) {
+        return get_class($e) . " : " . $e->getMessage();
+    }
+}
+#### throw_as_expression | exceptions | same | | [["f", [null]], ["f", ["x"]]]
+<?php
+function f($v) {
+    try {
+        $r = $v ?? throw new LengthException("vide");
+        return $r;
+    } catch (LengthException $e) {
+        return "erreur " . $e->getMessage();
+    }
+}
+#### catch_without_variable_and_rethrow | exceptions | same | | [["f", [1]], ["f", [2]]]
+<?php
+function g(int $k) {
+    try {
+        throw new RuntimeException("r$k");
+    } catch (RuntimeException $e) {
+        if ($k == 2) {
+            throw new LogicException("relancée", 7, $e);
+        }
+        return "attrapée";
+    }
+}
+
+function f(int $k) {
+    try {
+        return g($k);
+    } catch (LogicException) {
+        return "logique";
+    }
+}
+#### exception_message_from_error | exceptions | same | | [["f", []]]
+<?php
+function f() {
+    $r = [];
+    try {
+        $x = "abc" * 2;
+    } catch (TypeError $e) {
+        $r[] = $e->getMessage();
+    }
+    try {
+        $x = 1 % 0;
+    } catch (DivisionByZeroError $e) {
+        $r[] = $e->getMessage();
+    }
+    try {
+        $x = [] + 1;
+    } catch (TypeError $e) {
+        $r[] = $e->getMessage();
+    }
+    return $r;
+}
+#### program_with_uncaught_exception | exceptions | same | |
+--- main.php
+<?php
+require_once 'verifie.php';
+
+echo verifie(3), "\n";
+echo verifie(-1), "\n";
+echo "jamais\n";
+--- verifie.php
+<?php
+function verifie(int $age) {
+    if ($age < 0) {
+        throw new RangeException("âge impossible : $age");
+    }
+    return "ok";
+}
+#### error_suppression_refused | exceptions | blocked | UNSUPPORTED_CONSTRUCT |
+<?php
+function f($t) {
+    return @$t["x"];
+}
+#### require_once_project | modules | same | | [["f", [10]], ["f", [-1]]]
+--- lib/outils.php
+<?php
+declare(strict_types=1);
+
+const TVA = 0.2;
+
+class MontantNegatif extends DomainException {}
+
+function ttc(float $ht): float {
+    if ($ht < 0) {
+        throw new MontantNegatif("négatif : $ht");
+    }
+    return round($ht * (1 + TVA), 2);
+}
+--- facture.php
+<?php
+require_once __DIR__ . '/lib/outils.php';
+
+function f($montant) {
+    try {
+        return ttc($montant) . " (TVA " . TVA . ")";
+    } catch (MontantNegatif $e) {
+        return "refusé : " . $e->getMessage();
+    }
+}
+#### require_chain | modules | same | | [["f", [3]]]
+--- base.php
+<?php
+function base(int $n): int {
+    return $n * 10;
+}
+--- milieu.php
+<?php
+require_once 'base.php';
+
+function milieu(int $n): int {
+    return base($n) + 1;
+}
+--- haut.php
+<?php
+require_once __DIR__ . '/milieu.php';
+
+function f(int $n) {
+    return [milieu($n), base($n)];
+}
+#### program_entry_point | modules | same | |
+--- lib/stats.php
+<?php
+function moyenne(array $notes): float {
+    return $notes ? array_sum($notes) / count($notes) : 0.0;
+}
+--- main.php
+<?php
+require_once 'lib/stats.php';
+
+$classe = ["Ana" => [12, 15.5, 9], "Léo" => [18, 17], "Zoé" => []];
+foreach ($classe as $nom => $notes) {
+    printf("%-4s %5.2f\n", $nom, moyenne($notes));
+}
+echo "Fin\n";
+#### program_exit_status | modules | same | |
+--- main.php
+<?php
+require_once 'seuil.php';
+
+echo "avant\n";
+if (depasse(3)) {
+    exit(4);
+}
+echo "après\n";
+--- seuil.php
+<?php
+function depasse(int $n): bool {
+    return $n > 2;
+}
+#### namespace_refused | modules | blocked | NAMESPACE_UNSUPPORTED |
+<?php
+namespace App\Outils;
+
+function f() {
+    return 1;
+}
+#### include_refused | modules | blocked | INCLUDE_UNSUPPORTED |
+<?php
+include 'autre.php';
+
+function f() {
+    return 1;
+}
+#### require_unresolved | modules | blocked | IMPORT_UNRESOLVED |
+<?php
+require_once 'vendor/autoload.php';
+
+function f() {
+    return 1;
+}
+#### require_dynamic_path_refused | modules | blocked | IMPORT_UNRESOLVED |
+--- a.php
+<?php
+$nom = "b";
+require_once $nom . '.php';
+--- b.php
+<?php
+function g() {
+    return 2;
+}
+#### inline_html_refused | modules | blocked | INLINE_HTML_UNSUPPORTED |
+<h1>Titre</h1>
+<?php
+function f() {
+    return 1;
+}
+#### array_map_list_building | comprehensions | same | | [["f", [5]], ["f", [0]]]
+<?php
+function f(int $n) {
+    $carres = array_map(fn($i) => $i * $i, range(1, max($n, 1)));
+    $pairs = array_values(array_filter($carres, fn($c) => $c % 2 == 0));
+    $table = array_combine(range(1, count($carres)), $carres);
+    return [$carres, $pairs, $table];
+}
+#### generator_refused | generateurs | blocked | GENERATOR_UNSUPPORTED |
+<?php
+function f($n) {
+    for ($i = 0; $i < $n; $i++) {
+        yield $i;
+    }
+}
+#### attribute_refused | decorateurs | blocked | ATTRIBUTE_UNSUPPORTED |
+<?php
+#[Deprecated]
+function f() {
+    return 1;
+}
+#### fibers_refused | async | blocked | CLASS_UNSUPPORTED |
+<?php
+function f() {
+    $fiber = new Fiber(fn() => 1);
+    return $fiber;
+}
+#### enum_refused | types_complexes | blocked | CLASS_UNSUPPORTED |
+<?php
+enum Couleur {
+    case Rouge;
+    case Vert;
+}
+#### union_and_nullable_types | types_complexes | same | |
+<?php
+function f(int|string $v, ?array $t = null) {
+    return [gettype($v), $t === null ? "sans tableau" : count($t)];
+}

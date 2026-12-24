@@ -11,6 +11,7 @@ import io
 import json
 import math
 import os
+import re
 import sys
 import unittest
 
@@ -23,7 +24,40 @@ def emit(**event):
     OUT.flush()
 
 
+# PHP mode (a program translated from PHP): a string is its bytes, one character each; an array is a _PhpArray,
+# the class every translated module shares (sys.modules["_php_errors"].array).
+PHP = False
+_PHP_KEY = re.compile(r"(?:0|-?[1-9][0-9]*)\Z")
+
+
+def php_array_class():
+    shared = sys.modules.get("_php_errors")
+    return getattr(shared, "array", None)
+
+
+def php_value(value):
+    """A value of the plan (JSON) as the translation holds it, as PHP's json_decode(…, true) gives it to the source."""
+    if isinstance(value, str):
+        return value.encode("utf-8").decode("latin-1")
+    array = php_array_class()
+    if isinstance(value, list) and array is not None:
+        return array([php_value(v) for v in value])
+    if isinstance(value, dict) and array is not None:
+        items = array()
+        for key, item in value.items():
+            number = int(key) if _PHP_KEY.match(key) and -(2 ** 63) <= int(key) < 2 ** 63 else None
+            items[number if number is not None else php_value(key)] = php_value(item)
+        return items
+    return value
+
+
 def encode(value, depth=0):
+    if PHP and type(value).__name__ == "_PhpArray" and type(value) is php_array_class():
+        if len(value) > LIMIT or depth >= 20:
+            return {"t": "opaque", "v": "array"}
+        if list(value.keys()) == list(range(len(value))):
+            return {"t": "array", "v": [encode(v, depth + 1) for v in value.values()]}
+        return {"t": "map", "v": [[encode(k), encode(v, depth + 1)] for k, v in value.items()]}
     if value is None:
         return {"t": "null"}
     if isinstance(value, bool):
@@ -80,7 +114,7 @@ def calls(plan):
             except BaseException as exc:
                 emit(id=case["id"], state="unavailable", error=error(exc))
                 continue
-            args = case["args"]
+            args = [php_value(a) for a in case["args"]] if PHP else case["args"]
             try:
                 result["value"] = encode(function(*args))
             except BaseException as exc:
@@ -126,5 +160,6 @@ if __name__ == "__main__":
     with open("/opt/ct/plan.json", encoding="utf-8") as handle:
         PLAN = json.load(handle)
     sys.path[0] = os.getcwd()
+    PHP = bool(PLAN.get("php"))
     {"compile": compile_all, "calls": calls, "tests": tests}[sys.argv[1]](PLAN)
     emit(id="", state="end")

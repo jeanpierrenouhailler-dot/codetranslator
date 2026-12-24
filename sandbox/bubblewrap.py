@@ -158,6 +158,15 @@ def _system_perl() -> str | None:
     return None
 
 
+def _system_php() -> str | None:
+    """The PHP interpreter of the system (php-cli): under /usr, run with -n (no php.ini, no extension module loaded)."""
+    for candidate in ("/usr/bin/php", "/usr/local/bin/php"):
+        path = Path(candidate).resolve()
+        if path.is_file() and path.is_relative_to("/usr"):
+            return str(path)
+    return None
+
+
 def _system_ruby() -> str | None:
     """The Ruby interpreter of the system: under /usr, with its library (libruby) and standard library."""
     for candidate in ("/usr/bin/ruby", "/usr/local/bin/ruby"):
@@ -228,6 +237,12 @@ class BubblewrapRunner(SandboxRunner):
             # packages) and /etc/perl are not mounted: results must not depend on what the host installed.
             core = {str(p): str(p) for p in Path("/usr/share/perl").glob("5.*") if p.is_dir()}
             found["perl"] = (["/opt/tools/perl"], {perl: "/opt/tools/perl", **core})
+        php = _system_php()
+        if php:
+            # -n: no php.ini (/etc/php is not mounted) and only the extensions built into the interpreter, the same on every
+            # machine. Warnings go to stderr, as with the php-cli of Debian (display_errors off, log_errors on).
+            found["php"] = (["/opt/tools/php", "-n", "-d", "display_errors=0", "-d", "log_errors=1", "-d", "error_reporting=32767"],
+                            {php: "/opt/tools/php"})
         compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
         if compilers:
             found["tsc"] = (["/opt/tsc/tsc"], {str(compilers[0].resolve().parent): "/opt/tsc"})
@@ -237,7 +252,7 @@ class BubblewrapRunner(SandboxRunner):
         versions = {}
         tools = (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version"), ("g++", "--version"),
                  ("gcc", "--version"), ("rustc", "--version"), ("ruby", "--version"), ("kotlinc", "-version"),
-                 ("perl", "--version"))
+                 ("perl", "--version"), ("php", "--version"))
         wanted = set(only) if only is not None else None
         for tool, flag in tools:
             if tool in self.tools and (wanted is None or tool in wanted):

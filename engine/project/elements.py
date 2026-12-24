@@ -41,7 +41,7 @@ _TS_START = {"import", "export", "function", "class", "const", "let", "var", "in
 
 def split_elements(language: str, text: str, outline: ModuleOutline) -> list[Element]:
     spans = (_python_spans(text) if language == "python" else _ruby_spans(text) if language == "ruby" else
-             _perl_spans(text) if language == "perl" else _typescript_spans(text))
+             _perl_spans(text) if language == "perl" else _php_spans(text) if language == "php" else _typescript_spans(text))
     elements = []
     for start, end, is_import in spans:
         symbols = [s for s in outline.symbols if start <= s.line <= end]
@@ -119,6 +119,26 @@ def _perl_spans(text: str) -> list[tuple[int, int, bool]]:
         while end + 1 < len(lines) and (lines[end + 1][:1].isspace() and lines[end + 1].strip() or re.match(r"[}\])]", lines[end + 1])):
             end += 1
         spans.append((index + 1, end + 1, line.startswith(("use ", "no ", "require "))))
+        index = end + 1
+    return spans
+
+
+def _php_spans(text: str) -> list[tuple[int, int, bool]]:
+    """Top-level statements of a PHP file, by their layout: a statement starts at the first column; the indented lines
+    and the closing lines (`}`, `)`, `]`) that follow belong to it. <?php, ?> and comments are skipped."""
+    lines = text.split("\n")
+    spans: list[tuple[int, int, bool]] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        stripped = line.strip()
+        if not stripped or line[0].isspace() or stripped.startswith(("<?php", "?>", "//", "#", "/*", "*")):
+            index += 1
+            continue
+        end = index
+        while end + 1 < len(lines) and (lines[end + 1][:1].isspace() and lines[end + 1].strip() or re.match(r"[}\])]", lines[end + 1])):
+            end += 1
+        spans.append((index + 1, end + 1, line.startswith(("require", "include"))))
         index = end + 1
     return spans
 

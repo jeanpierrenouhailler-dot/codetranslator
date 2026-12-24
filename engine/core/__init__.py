@@ -15,7 +15,7 @@ from engine.validation.semantics import check_module_semantics
 from sandbox import select_runner
 from languages.registry import LanguageRegistry
 
-ENGINE_VERSION = "0.14.0-phase5"
+ENGINE_VERSION = "0.15.0-phase5"
 
 
 @dataclass(frozen=True)
@@ -169,7 +169,7 @@ class TranslationEngine:
                     f"La traduction entre '{request.source_language}' et '{request.target_language}' "
                     "n'est pas disponible. Sens implémentés (sous-ensembles définis) : Python → TypeScript, "
                     "TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, "
-                    "C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin."
+                    "C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python."
                 ),
                 translated_code=None,
                 ai_used=False,

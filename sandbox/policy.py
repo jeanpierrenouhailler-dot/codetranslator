@@ -149,6 +149,13 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
         name="perl-run", timeout_seconds=10, max_cpu_seconds=8, max_memory_mb=256, max_processes=16,
         allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
     ),
+    ("php", "check"): ExecutionPolicy(  # php -l for each file, started by the harness: parsed, nothing executed
+        name="php-check", timeout_seconds=30, max_cpu_seconds=30, max_memory_mb=256, max_processes=16, max_stdout_bytes=MB,
+    ),
+    ("php", "run"): ExecutionPolicy(
+        name="php-run", timeout_seconds=10, max_cpu_seconds=8, max_memory_mb=256, max_processes=16,
+        allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+    ),
 }
 
 

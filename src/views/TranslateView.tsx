@@ -157,6 +157,40 @@ public class Notes {
 }
 `;
 
+const PHP_SAMPLE = `<?php
+// Exemple : PHP -> Python ; tableaux, chaînes d'octets, conversions et exceptions gardent la sémantique de PHP 8.4
+declare(strict_types=1);
+
+const SEUIL = 10;
+
+function moyenne(array $notes): float {
+    if (count($notes) === 0) {
+        throw new InvalidArgumentException("aucune note");
+    }
+    return array_sum($notes) / count($notes);
+}
+
+function mention(float $m): string {
+    return match (true) {
+        $m >= 16 => "très bien",
+        $m >= 12 => "bien",
+        $m >= SEUIL => "passable",
+        default => "insuffisant",
+    };
+}
+
+$classe = ["Ana" => [12, 17, 8.5], "Léo" => [18, 16], "Zoé" => []];
+foreach ($classe as $nom => $notes) {
+    try {
+        $m = moyenne($notes);
+        printf("%-4s %5.2f %s\\n", $nom, $m, mention($m));
+    } catch (InvalidArgumentException $e) {
+        echo "$nom : ", $e->getMessage(), "\\n";
+    }
+}
+echo strlen("é"), " ", "10" == "1e1" ? "égaux" : "différents", " ", intdiv(7, 2), " ", 7 / 2, "\\n";
+`;
+
 const PERL_SAMPLE = `#!/usr/bin/perl
 # Exemple : Perl -> Python ; nombres-chaînes, undef, die/eval et affichage gardent la sémantique de Perl
 use strict;
@@ -326,7 +360,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
   }, []);
 
   // Only Python and TypeScript translate into each other: other directions have no way back.
-  const canSwap = !['javascript', 'c', 'cpp', 'ruby', 'perl', 'java'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang);
+  const canSwap = !['javascript', 'c', 'cpp', 'ruby', 'perl', 'java', 'php'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang);
 
   const handleSwapDirection = () => {
     if (!canSwap) return;
@@ -352,9 +386,9 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     if (val === 'java') setTargetLang('kotlin');
     if (val === 'javascript') setTargetLang('typescript');
     if (val === 'c' || val === 'cpp') setTargetLang('rust');
-    if (val === 'ruby' || val === 'perl') setTargetLang('python');
+    if (val === 'ruby' || val === 'perl' || val === 'php') setTargetLang('python');
     setFilePath(
-      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c', cpp: 'examples/account.cpp', ruby: 'examples/notes.rb', perl: 'examples/notes.pl', java: 'examples/Notes.java' }[val] ??
+      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c', cpp: 'examples/account.cpp', ruby: 'examples/notes.rb', perl: 'examples/notes.pl', java: 'examples/Notes.java', php: 'examples/notes.php' }[val] ??
         'examples/sample.ctdemo',
     );
     setOutcome(null);
@@ -437,7 +471,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     }
   };
 
-  const monacoSourceLang = ['typescript', 'javascript', 'c', 'cpp', 'ruby', 'perl', 'java'].includes(sourceLang) ? sourceLang : 'python';
+  const monacoSourceLang = ['typescript', 'javascript', 'c', 'cpp', 'ruby', 'perl', 'java', 'php'].includes(sourceLang) ? sourceLang : 'python';
   const monacoTargetLang = ['typescript', 'javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang) ? targetLang : 'python';
 
   return (
@@ -448,7 +482,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python et Java → Kotlin (sans IA), avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin et PHP → Python (sans IA), avec validation cible réelle.
           </p>
         </div>
         <div
@@ -503,6 +537,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 <option value="ruby">Ruby (sous-ensemble)</option>
                 <option value="perl">Perl 5 (sous-ensemble)</option>
                 <option value="java">Java 21 (sous-ensemble)</option>
+                <option value="php">PHP 8 (sous-ensemble)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -528,12 +563,12 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 }}
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="typescript" disabled={['c', 'cpp', 'ruby', 'perl', 'java'].includes(sourceLang)}>TypeScript (sous-ensemble)</option>
+                <option value="typescript" disabled={['c', 'cpp', 'ruby', 'perl', 'java', 'php'].includes(sourceLang)}>TypeScript (sous-ensemble)</option>
                 <option value="javascript" disabled={sourceLang !== 'python'}>JavaScript (depuis Python)</option>
                 <option value="java" disabled={sourceLang !== 'python'}>Java (depuis Python)</option>
                 <option value="cpp" disabled={sourceLang !== 'python'}>C++ (depuis Python)</option>
                 <option value="rust" disabled={!['c', 'cpp'].includes(sourceLang)}>Rust (depuis C ou C++)</option>
-                <option value="python" disabled={['javascript', 'c', 'cpp', 'java'].includes(sourceLang)}>Python (depuis TypeScript, Ruby ou Perl)</option>
+                <option value="python" disabled={['javascript', 'c', 'cpp', 'java'].includes(sourceLang)}>Python (depuis TypeScript, Ruby, Perl ou PHP)</option>
                 <option value="kotlin" disabled={sourceLang !== 'java'}>Kotlin (depuis Java)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
@@ -711,6 +746,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
               className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
             >
               Perl → Python
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('php');
+                setTargetLang('python');
+                setFilePath('examples/notes.php');
+                setSourceCode(PHP_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              PHP → Python
             </button>
             <span aria-hidden="true">·</span>
             <button

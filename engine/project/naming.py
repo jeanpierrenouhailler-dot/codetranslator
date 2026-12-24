@@ -77,7 +77,7 @@ def plan_layout(paths: list[str], source: str, occupied: set[str], target_langua
 
     directories = {d for p in paths for d in _ancestors(p) if d}
     for path in sorted(paths):
-        stem = re.sub(r"\.(ts|rb|pl|pm)$", "", path)  # TypeScript, Ruby or Perl, towards Python
+        stem = re.sub(r"\.(ts|rb|pl|pm|php)$", "", path)  # TypeScript, Ruby, Perl or PHP, towards Python
         original = stem.split("/")
         segments = [_python_identifier(s) for s in original]
         if segments[0] in sys.stdlib_module_names:

@@ -33,7 +33,34 @@ _VALUES: dict[str, list[Any]] = {
     "f64": [1.5, 0.0, -2.25, 3.0, 0.1, 100.0], "f32": [1.5, 0.0, -2.25, 3.0, 0.5, 100.0],
     # Java (to Kotlin): a char is a string of one UTF-16 unit; letters, a digit, a space and an accented letter.
     "char": ["a", "Z", "0", " ", "é"],
+    # PHP: a parameter without a type accepts any value: numbers, numeric strings or not, null, booleans, arrays
+    # (lists and associative arrays).
+    "php_value": [1, "abc", None, 0, "", -2.5, [1, 2], True, "12", 7, {"a": 1, "b": "x"}, "0"],
+    "php_array": [[3, 1, 2], [], ["a"], {"x": 1, "y": 2}, [1.5, "2", None]],
 }
+_PHP_KINDS = {"int": "int", "float": "float", "string": "string", "bool": "bool", "array": "php_array"}
+
+
+def _php_pool(declared: str) -> list[Any] | None:
+    """The values of a typed PHP parameter: those of its type only (int, ?string, int|float…), so that PHP converts
+    none of them and raises no TypeError (the translation checks the types where the function is called)."""
+    if declared in ("", "mixed"):
+        return _VALUES["php_value"]
+    kinds = declared.lstrip("?").split("|")
+    pools: list[list[Any]] = [[None]] if declared.startswith("?") or "null" in kinds else []
+    for kind in kinds:
+        if kind == "null":
+            continue
+        if kind == "false" or kind == "true":
+            pools.append([kind == "true"])
+        elif kind in _PHP_KINDS:
+            pools.append(_VALUES[_PHP_KINDS[kind]])
+        else:
+            return None  # callable, iterable, a class: no predefined values
+    values: list[Any] = []
+    for row in range(max(len(p) for p in pools)):  # interleaved: each kind is tried in the first rows
+        values.extend(p[row] for p in pools if row < len(p))
+    return values
 
 
 def _pool(type_ref: IRType | None) -> list[Any] | None:
@@ -41,6 +68,8 @@ def _pool(type_ref: IRType | None) -> list[Any] | None:
         return None
     if type_ref.name in _VALUES:
         return _VALUES[type_ref.name]
+    if type_ref.name.startswith("php:"):
+        return _php_pool(type_ref.name[4:])
     if type_ref.name in ("array", "vec", "java.list") and len(type_ref.type_args) == 1:  # a slice (C), a std::vector (C++), a List (Java)
         items = _pool(type_ref.type_args[0])
         if items:

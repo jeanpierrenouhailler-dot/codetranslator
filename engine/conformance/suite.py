@@ -46,8 +46,9 @@ DIRECTIONS = {
     "ruby->python": ("ruby", "python", "ruby_to_python.txt"),
     "perl->python": ("perl", "python", "perl_to_python.txt"),
     "java->kotlin": ("java", "kotlin", "java_to_kotlin.txt"),
+    "php->python": ("php", "python", "php_to_python.txt"),
 }
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c", "cpp": ".cpp", "ruby": ".rb", "perl": ".pl", "java": ".java"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c", "cpp": ".cpp", "ruby": ".rb", "perl": ".pl", "java": ".java", "php": ".php"}
 CONSTRUCTS = {
     "variables": "Variables et constantes",
     "primitifs": "Types primitifs et opérateurs",
@@ -73,7 +74,7 @@ CONSTRUCTS = {
 # Everything whose change can change a result. Line endings are normalized.
 _FINGERPRINTED = (
     "languages/base.py", "languages/registry.py", "languages/python", "languages/typescript", "languages/javascript",
-    "languages/java", "languages/cpp", "languages/c", "languages/rust", "languages/ruby", "languages/perl", "languages/kotlin", "engine/families.py", "engine/ir", "engine/validation",
+    "languages/java", "languages/cpp", "languages/c", "languages/rust", "languages/ruby", "languages/perl", "languages/kotlin", "languages/php", "engine/families.py", "engine/ir", "engine/validation",
     "engine/core", "engine/project", "engine/analysis", "engine/translation", "engine/conformance/catalog",
     "engine/conformance/harness", "engine/conformance/cases.py", "engine/conformance/compare.py",
     "engine/conformance/validator.py", "engine/conformance/suite.py", "engine/conformance/native_driver.py",
@@ -185,7 +186,23 @@ def _run_project(cases: list[Case], target: str, service: Any, folder: Path) -> 
             ][:5],
             "target_checks": {k: report[k]["target"]["status"] for k in ("syntax", "compilation")},
         }
+        if observed[case.id]["not_comparable"] or not observed[case.id]["compared"]:
+            observed[case.id]["not_compared"] = _why_not_compared(case, behaviour, report)
     return observed
+
+
+def _why_not_compared(case: Case, behaviour: list[dict[str, Any]], report: dict[str, Any]) -> str:
+    """What the report says about a case that was not compared: kept so that a failure can be understood afterwards."""
+    reasons = [f"{f['function']} : {f.get('reason') or 'non comparable'}" for f in behaviour if f["outcome"] == "not_comparable"]
+    reasons += [f"{u['element']} : {u['reason']}" for u in report.get("unverified", []) if u.get("path") in case.files]
+    reasons += [
+        f"{log['label']} : {log['status']}" + (f", limites {', '.join(log['limits_hit'])}" if log.get("limits_hit") else "")
+        + (f", {log['message']}" if log.get("message") else "") + (f", code {log['exit_code']}" if log.get("exit_code") else "")
+        for log in report.get("logs", []) if log.get("status") != "completed" or log.get("limits_hit") or log.get("exit_code")
+    ]
+    if not behaviour:
+        reasons.append("aucun appel de fonction dans le rapport")
+    return " ; ".join(dict.fromkeys(reasons))[:800]
 
 
 def judge(case: Case, seen: dict[str, Any]) -> tuple[bool, str]:
@@ -207,7 +224,8 @@ def judge(case: Case, seen: dict[str, Any]) -> tuple[bool, str]:
     if seen["different"]:
         return False, f"{seen['different']} différence(s) observée(s) sans avertissement attendu."
     if seen["not_comparable"] or not seen["compared"]:
-        return False, "Comportement non comparé."
+        why = seen.get("not_compared")
+        return False, "Comportement non comparé." + (f" {why}" if why else "")
     return True, ""
 
 

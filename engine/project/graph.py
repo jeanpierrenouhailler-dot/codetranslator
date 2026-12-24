@@ -37,6 +37,8 @@ class ModuleResolver:
             return self._ruby(importer, specifier)
         if self.language == "perl":
             return self._perl(specifier)
+        if self.language == "php":
+            return self._php(importer, specifier)
         if self.language == "java":
             from languages.java.source.frontend import resolve_java
 
@@ -65,6 +67,15 @@ class ModuleResolver:
             candidate = posixpath.normpath(posixpath.join(folder, relative))
             if candidate in self.paths and not candidate.startswith(".."):
                 return Resolution("internal", candidate)
+        return Resolution("unresolved")
+
+    def _php(self, importer: str, specifier: str) -> Resolution:
+        """require_once 'lib/x.php': from the root of the project (where the program runs), then from the folder of the file;
+        the IR and the outline give __DIR__ . '/x.php' as a path from the root."""
+        for candidate in (specifier, posixpath.join(posixpath.dirname(importer), specifier)):
+            normal = posixpath.normpath(candidate)
+            if normal in self.paths and normal.endswith(".php") and not normal.startswith(".."):
+                return Resolution("internal", normal)
         return Resolution("unresolved")
 
     def _c(self, importer: str, specifier: str) -> Resolution:

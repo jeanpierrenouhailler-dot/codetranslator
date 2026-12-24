@@ -381,7 +381,7 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
             if directory and f"{directory}/__init__.py" not in taken:
                 files[f"{directory}/__init__.py"] = ""
 
-    suffix, tool = {"ruby": (".rb", "ruby"), "perl": (".pl", "perl")}.get(model.source_language, (".ts", "node"))
+    suffix, tool = {"ruby": (".rb", "ruby"), "perl": (".pl", "perl"), "php": (".php", "php")}.get(model.source_language, (".ts", "node"))
     entries: dict[str, str] = {}
     for entry in model.graph.entry_points:
         path = entry["path"]

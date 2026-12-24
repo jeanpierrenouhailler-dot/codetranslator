@@ -26,11 +26,12 @@ REPEAT = 2  # each side runs twice: a result that varies on its own cannot be co
 _HARNESS = Path(__file__).with_name("harness")
 _LOG_LIMIT = 20_000
 _SIDE = {"source": "source", "target": "cible"}
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb", "perl": ".pl", "kotlin": ".kt"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb", "perl": ".pl", "kotlin": ".kt", "php": ".php"}
 # Tools of each language, whose versions go into the report.
 _TOOLS = {
     "python": ("python",), "typescript": ("node", "tsc"), "javascript": ("node", "tsc"), "java": ("java",), "cpp": ("g++",),
     "c": ("gcc",), "rust": ("rustc",), "ruby": ("ruby",), "perl": ("perl",), "kotlin": ("kotlinc",),
+    "php": ("php",),
 }
 _GCC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:\s][^:]*\.(?:[ch]|cpp|cc|cxx|hpp|hh)):(?P<line>\d+):(?:\d+:)? (?:fatal )?error: (?P<message>.*)$")
 _JAVAC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:]+\.java):(?P<line>\d+): error: (?P<message>.*)$")
@@ -113,6 +114,8 @@ def _harness_command(session: _Session, language: str, is_source: bool) -> tuple
         return "ruby", "/opt/ct/harness.rb", (), {"harness.rb": (_HARNESS / "harness.rb").read_text(encoding="utf-8")}
     if language == "perl":
         return "perl", "/opt/ct/harness.pl", (), {"harness.pl": (_HARNESS / "harness.pl").read_text(encoding="utf-8")}
+    if language == "php":
+        return "php", "/opt/ct/harness.php", (), {"harness.php": (_HARNESS / "harness.php").read_text(encoding="utf-8")}
     if language in ("java", "kotlin"):  # Kotlin: the same harness, with the Kotlin compiler on its class path
         return language, _JAVA_HARNESS, (), {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8")}
     if language == "cpp":  # cxx.py compiles /opt/ct/driver.cpp, written for each plan by _observe
@@ -184,7 +187,7 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
     syntax: list[dict[str, str]] = []
     build: list[dict[str, str]] = []
     label = f"Vérification {'de la source' if side == 'source' else 'de la cible'}"
-    if language in ("python", "ruby", "perl"):
+    if language in ("python", "ruby", "perl", "php"):
         tool, entry, _, support = _harness_command(session, language, side == "source")
         support["plan.json"] = json.dumps({"files": files, **_perl_inc(language, folder)})
         result = session.run(label, side, language, "check", folder, tool, entry, ("compile",), support)
@@ -202,6 +205,9 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
         if language == "perl":
             messages = ("Analyse par l'interpréteur (perl -c)",
                         "Compilation par perl -c (use et blocs BEGIN exécutés, use strict appliqué). Perl ne vérifie pas les types.")
+        if language == "php":
+            messages = ("Analyse par l'interpréteur (php -l)",
+                        "Compilation en opcodes par php -l. PHP vérifie les types déclarés à l'exécution seulement.")
     elif language == "java":
         from languages.java.validator import _SYNTAX
 
@@ -422,7 +428,7 @@ def _compare_functions(
                  **({"context": contexts.get((c["path"], c["function"]), "scalar")} if model.source_language == "perl" else {}),
                  **({"class": model.linked[c["path"]].module.name} if model.source_language == "java" else {})}
                 for c in group
-            ], **({"raw_names": True} if model.source_language == "java" else {})}
+            ], **({"raw_names": True} if model.source_language == "java" else {}), **({"php": True} if model.source_language == "php" else {})}
             for attempt in range(REPEAT):
                 events, status = _observe(session, side, language, folders[side], "calls", plan, f"Appels de {named} ({_SIDE[side]}, passage {attempt + 1})")
                 observed[side].append(_call_results(events, status, ids))
@@ -443,6 +449,10 @@ def _target_name(model: ProjectModel, side: str, name: str) -> str:
         from languages.perl.names import python_function_name as perl_python_name
 
         return perl_python_name(name)
+    if side == "target" and model.source_language == "php":
+        from languages.php.names import python_function_name as php_python_name
+
+        return php_python_name(name)
     return name
 
 
@@ -451,7 +461,7 @@ def _strict(model: ProjectModel) -> bool | str:
     Perl: the same, except that 5 and 5.0 are one Perl number, and the exit status of an uncaught die ($!)."""
     if model.source_language == "perl":
         return "perl"
-    return model.source_language in ("ruby", "java")  # Java and Kotlin: the same JVM values
+    return model.source_language in ("ruby", "java", "php")  # Java and Kotlin: the same JVM values; PHP: 5 and 5.0 differ too
 
 
 def _judge(first: dict[str, dict[str, Any]], varies: list[str], strict: bool | str = False) -> dict[str, Any]:
@@ -484,7 +494,8 @@ def _run_tests(session: _Session, model: ProjectModel, folders: dict[str, Path],
                    for p in paths if side == "source" or p in targets]
         found: dict[str, dict[str, Any]] = {}
         if modules:
-            plan = {"modules": modules, **({"raw_names": True} if model.source_language == "java" else {})}
+            plan = {"modules": modules, **({"raw_names": True} if model.source_language == "java" else {}),
+                    **({"php": True} if model.source_language == "php" else {})}
             events, status = _observe(session, side, language, folders[side], "tests", plan, f"Tests ({_SIDE[side]})")
             for event in events:
                 if event.get("id"):
@@ -537,7 +548,7 @@ def _entry_commands(
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         main = command.split()[-1] if command else None
         return (_JAVA_HARNESS, "program", main or ""), (_JAVA_HARNESS, "program", main) if main else None
-    if model.source_language in ("ruby", "perl"):  # ruby x.rb or perl x.pl, then python run.py x (the launcher of the Python project)
+    if model.source_language in ("ruby", "perl", "php"):  # ruby x.rb, perl x.pl or php x.php, then python run.py x (the launcher of the Python project)
         for script in translation["launch_scripts"]:
             parts = (script["target_command"] or "").split(" ", 2)
             if script["name"] == path and len(parts) == 3:
@@ -559,7 +570,7 @@ def _compare_programs(
 ) -> list[dict[str, Any]]:
     results = []
     tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++", "c": "native", "rust": "native", "ruby": "ruby", "perl": "perl",
-            "kotlin": "kotlin"}
+            "kotlin": "kotlin", "php": "php"}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in targets:

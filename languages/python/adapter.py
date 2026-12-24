@@ -123,6 +123,10 @@ class PythonAdapter(LanguageAdapter):
             from .from_perl import PerlPythonGenerator
 
             return PerlPythonGenerator().generate(module)
+        if module.provenance.source_language == "php":  # PHP's semantics, reproduced by the helpers of phprt.py
+            from .from_php import PhpPythonGenerator
+
+            return PhpPythonGenerator().generate(module)
         return PythonGenerator().generate(module)
 
     def validate(self, file_path: str, content: str) -> ValidationReport:
