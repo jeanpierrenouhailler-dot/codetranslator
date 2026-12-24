@@ -111,10 +111,14 @@ class PythonAdapter(LanguageAdapter):
         return outline_python(file_path, content)
 
     def generate_from_ir(self, module: IRModule) -> str:
-        code, _ = PythonGenerator().generate(module)
-        return code
+        code, _ = self.generate_from_ir_with_diagnostics(module)
+        return str(code)
 
     def generate_from_ir_with_diagnostics(self, module: IRModule):
+        if module.provenance.source_language == "ruby":  # Ruby's semantics, reproduced by the helpers of rbrt.py
+            from .from_ruby import RubyPythonGenerator
+
+            return RubyPythonGenerator().generate(module)
         return PythonGenerator().generate(module)
 
     def validate(self, file_path: str, content: str) -> ValidationReport:

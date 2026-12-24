@@ -125,6 +125,15 @@ def _system_python() -> tuple[str, dict[str, str]] | None:
     return None
 
 
+def _system_ruby() -> str | None:
+    """The Ruby interpreter of the system: under /usr, with its library (libruby) and standard library."""
+    for candidate in ("/usr/bin/ruby", "/usr/local/bin/ruby"):
+        path = Path(candidate).resolve()
+        if path.is_file() and path.is_relative_to("/usr"):
+            return str(path)
+    return None
+
+
 class BubblewrapRunner(SandboxRunner):
     name = "bubblewrap"
 
@@ -167,6 +176,10 @@ class BubblewrapRunner(SandboxRunner):
                 # Compile, then run each case or the program, in the same sandbox: /opt/ct/native.py drives both.
                 mounts = {python[0]: "/opt/tools/python3", **gcc[1], **(gxx[1] if gxx else {}), **({rust: "/opt/rust"} if rust else {})}
                 found["native"] = (["/opt/tools/python3", "-E", "-s", "-B", "/opt/ct/native.py"], mounts)
+        ruby = _system_ruby()
+        if ruby:
+            # --disable-gems: no gem is loaded; libruby and the standard library are under /usr/lib (already visible).
+            found["ruby"] = (["/opt/tools/ruby", "--disable-gems"], {ruby: "/opt/tools/ruby"})
         compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
         if compilers:
             found["tsc"] = (["/opt/tsc/tsc"], {str(compilers[0].resolve().parent): "/opt/tsc"})
@@ -175,7 +188,7 @@ class BubblewrapRunner(SandboxRunner):
     def tool_versions(self, only: Iterable[str] | None = None) -> dict[str, str]:
         versions = {}
         tools = (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version"), ("g++", "--version"),
-                 ("gcc", "--version"), ("rustc", "--version"))
+                 ("gcc", "--version"), ("rustc", "--version"), ("ruby", "--version"))
         wanted = set(only) if only is not None else None
         for tool, flag in tools:
             if tool in self.tools and (wanted is None or tool in wanted):

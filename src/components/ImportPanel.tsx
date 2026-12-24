@@ -143,7 +143,7 @@ export function ImportPanel({ onImported }: { onImported: (id: string) => void }
             <option value="java">Java (depuis Python)</option>
             <option value="cpp">C++ (depuis Python)</option>
             <option value="rust">Rust (depuis C ou C++)</option>
-            <option value="python">Python (depuis TypeScript)</option>
+            <option value="python">Python (depuis TypeScript ou Ruby)</option>
           </select>
         </label>
         <label className={LABEL}>

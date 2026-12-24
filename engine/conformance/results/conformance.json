@@ -1,8 +1,8 @@
 {
  "format": "codetranslator-conformance-suite/1",
- "fingerprint": "1c8084cd91a0e481969262ea259f7dc7dc425ac8b47408acda8652544d25dd64",
- "created_at": "2026-12-23T21:59:21+00:00",
- "duration_s": 59.9,
+ "fingerprint": "c3ad09e9a9ddb0e07680b7e1d81e807fb44450d71534bd56913637e9dcb083b0",
+ "created_at": "2026-12-24T09:57:29+00:00",
+ "duration_s": 61.6,
  "command": "python3 -m engine.conformance.suite --write",
  "environment": {
   "platform": "Linux-6.12.122+deb13-amd64-x86_64-with-glibc2.41",
@@ -16,7 +16,8 @@
    "java": "openjdk 21.0.13.1 2026-11-17",
    "g++": "x86_64-linux-gnu-g++-14 (Debian 14.2.0-19) 14.2.0",
    "gcc": "x86_64-linux-gnu-gcc-14 (Debian 14.2.0-19) 14.2.0",
-   "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+   "ruby": "ruby 3.3.14 (2026-11-19 revision f4c37f481b) [x86_64-linux-gnu]"
   }
  },
  "directions": {
@@ -21738,6 +21739,2597 @@
      "target_checks": {
       "syntax": "passed",
       "compilation": "passed"
+     }
+    }
+   ]
+  },
+  "ruby->python": {
+   "source": "ruby",
+   "target": "python",
+   "cases": [
+    {
+     "id": "locals_and_constants",
+     "construct": "variables",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "multiple_assignment",
+     "construct": "variables",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "compound_assignment",
+     "construct": "variables",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "variable_set_in_branch",
+     "construct": "variables",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "or_assignment",
+     "construct": "variables",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "global_variable",
+     "construct": "variables",
+     "expect": "blocked",
+     "expected_codes": [
+      "GLOBAL_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "GLOBAL_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "instance_variable_top_level",
+     "construct": "variables",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "integer_arithmetic",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 15,
+     "identical": 15,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "float_division",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 14,
+     "identical": 14,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "float_modulo_zero",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "power",
+     "construct": "primitifs",
+     "expect": "warned",
+     "expected_codes": [
+      "RATIONAL_POWER"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [
+      "RATIONAL_POWER"
+     ],
+     "compared": 13,
+     "identical": 12,
+     "normalized": 0,
+     "different": 1,
+     "not_comparable": 0,
+     "differences": [
+      {
+       "function": "f",
+       "args": [
+        -2
+       ],
+       "differences": [
+        "exception"
+       ]
+      }
+     ],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "big_integers",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "comparisons",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "ordering",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 16,
+     "identical": 16,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "truthiness",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "logical_operators",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "numeric_predicates",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 14,
+     "identical": 14,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "integer_predicates",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "float_special_values",
+     "construct": "primitifs",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "spaceship_operator",
+     "construct": "primitifs",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "bitwise_operators",
+     "construct": "primitifs",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "rational_literal",
+     "construct": "primitifs",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "interpolation",
+     "construct": "chaines",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "string_methods",
+     "construct": "chaines",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 14,
+     "identical": 14,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "string_search",
+     "construct": "chaines",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "string_operators",
+     "construct": "chaines",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "string_repeat_errors",
+     "construct": "chaines",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 14,
+     "identical": 14,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "string_index",
+     "construct": "chaines",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "split_join",
+     "construct": "chaines",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "single_and_double_quotes",
+     "construct": "chaines",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 2,
+     "identical": 2,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "shovel_on_string",
+     "construct": "chaines",
+     "expect": "blocked",
+     "expected_codes": [
+      "MUTABLE_STRING_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "MUTABLE_STRING_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "heredoc",
+     "construct": "chaines",
+     "expect": "blocked",
+     "expected_codes": [
+      "HEREDOC_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "HEREDOC_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "format_string",
+     "construct": "chaines",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "to_s_to_i_to_f",
+     "construct": "conversions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "string_to_number",
+     "construct": "conversions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 16,
+     "identical": 16,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "kernel_integer_float",
+     "construct": "conversions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 16,
+     "identical": 16,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "puts_print_p",
+     "construct": "conversions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 15,
+     "identical": 15,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "inspect_escapes",
+     "construct": "conversions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "float_to_s",
+     "construct": "conversions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 17,
+     "identical": 17,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "rounding",
+     "construct": "conversions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 17,
+     "identical": 17,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "rounding_errors",
+     "construct": "conversions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "recursion",
+     "construct": "fonctions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 14,
+     "identical": 14,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "implicit_return_value",
+     "construct": "fonctions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "predicate_method_name",
+     "construct": "fonctions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 20,
+     "identical": 20,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "call_before_definition_in_body",
+     "construct": "fonctions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 16,
+     "identical": 16,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "python_builtin_names",
+     "construct": "fonctions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 19,
+     "identical": 19,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "command_call_without_parentheses",
+     "construct": "fonctions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 18,
+     "identical": 18,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "arity_mismatch",
+     "construct": "fonctions",
+     "expect": "blocked",
+     "expected_codes": [
+      "ARITY_MISMATCH"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "ARITY_MISMATCH"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "nested_definition",
+     "construct": "fonctions",
+     "expect": "blocked",
+     "expected_codes": [
+      "NESTED_DEF_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "NESTED_DEF_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "yield_block",
+     "construct": "fonctions",
+     "expect": "blocked",
+     "expected_codes": [
+      "BLOCK_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "BLOCK_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "redefine_kernel_method",
+     "construct": "fonctions",
+     "expect": "blocked",
+     "expected_codes": [
+      "RESERVED_NAME"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "RESERVED_NAME"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "endless_method",
+     "construct": "fonctions",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "default_parameters",
+     "construct": "parametres_defaut",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 14,
+     "identical": 14,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "default_not_literal",
+     "construct": "parametres_defaut",
+     "expect": "blocked",
+     "expected_codes": [
+      "DEFAULT_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "DEFAULT_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "splat_parameter",
+     "construct": "parametres_defaut",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "keyword_parameter",
+     "construct": "parametres_defaut",
+     "expect": "blocked",
+     "expected_codes": [
+      "HASH_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "HASH_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "map_select_reject",
+     "construct": "fonctions_anonymes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "block_predicates",
+     "construct": "fonctions_anonymes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "inject_and_sum",
+     "construct": "fonctions_anonymes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "sort_by_max_by",
+     "construct": "fonctions_anonymes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "block_closure",
+     "construct": "fonctions_anonymes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "block_shadowing_outer_name",
+     "construct": "fonctions_anonymes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 10,
+     "identical": 10,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "stabby_lambda",
+     "construct": "fonctions_anonymes",
+     "expect": "blocked",
+     "expected_codes": [
+      "LAMBDA_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "LAMBDA_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "symbol_to_proc",
+     "construct": "fonctions_anonymes",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "if_elsif_else",
+     "construct": "conditions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "unless_and_modifiers",
+     "construct": "conditions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "ternary_and_if_expression",
+     "construct": "conditions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "case_when",
+     "construct": "conditions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 16,
+     "identical": 16,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "case_without_subject",
+     "construct": "conditions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "pattern_matching",
+     "construct": "conditions",
+     "expect": "blocked",
+     "expected_codes": [
+      "PATTERN_MATCHING_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "PATTERN_MATCHING_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "while_until",
+     "construct": "boucles",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "for_in_range",
+     "construct": "boucles",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "times_upto_downto",
+     "construct": "boucles",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "each_and_each_with_index",
+     "construct": "boucles",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "loop_break_next",
+     "construct": "boucles",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "each_char",
+     "construct": "boucles",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "do_while",
+     "construct": "boucles",
+     "expect": "blocked",
+     "expected_codes": [
+      "DO_WHILE_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "DO_WHILE_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "array_basics",
+     "construct": "listes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "array_mutation",
+     "construct": "listes",
+     "expect": "warned",
+     "expected_codes": [
+      "STRING_MUTATION"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [
+      "STRING_MUTATION"
+     ],
+     "compared": 11,
+     "identical": 9,
+     "normalized": 0,
+     "different": 2,
+     "not_comparable": 0,
+     "differences": [
+      {
+       "function": "f",
+       "args": [
+        "abc"
+       ],
+       "differences": [
+        "exception_message"
+       ]
+      },
+      {
+       "function": "f",
+       "args": [
+        ""
+       ],
+       "differences": [
+        "exception_message"
+       ]
+      }
+     ],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "index_assignment_extends",
+     "construct": "listes",
+     "expect": "warned",
+     "expected_codes": [
+      "STRING_MUTATION"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [
+      "STRING_MUTATION"
+     ],
+     "compared": 11,
+     "identical": 9,
+     "normalized": 0,
+     "different": 2,
+     "not_comparable": 0,
+     "differences": [
+      {
+       "function": "f",
+       "args": [
+        "abc"
+       ],
+       "differences": [
+        "exception_message"
+       ]
+      },
+      {
+       "function": "f",
+       "args": [
+        ""
+       ],
+       "differences": [
+        "exception_message"
+       ]
+      }
+     ],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "array_sort_min_max",
+     "construct": "listes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 14,
+     "identical": 14,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "array_operators",
+     "construct": "listes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "ranges_and_words",
+     "construct": "listes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "nested_arrays",
+     "construct": "listes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 10,
+     "identical": 10,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "array_join_and_nil",
+     "construct": "listes",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 10,
+     "identical": 10,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "array_unsupported_method",
+     "construct": "listes",
+     "expect": "blocked",
+     "expected_codes": [
+      "METHOD_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "METHOD_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "hash_literal",
+     "construct": "dictionnaires",
+     "expect": "blocked",
+     "expected_codes": [
+      "HASH_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "HASH_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "symbol_literal",
+     "construct": "dictionnaires",
+     "expect": "blocked",
+     "expected_codes": [
+      "SYMBOL_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "SYMBOL_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "class_definition",
+     "construct": "classes",
+     "expect": "blocked",
+     "expected_codes": [
+      "CLASS_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "CLASS_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "struct_definition",
+     "construct": "classes",
+     "expect": "blocked",
+     "expected_codes": [
+      "CLASS_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "CLASS_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "subclass",
+     "construct": "heritage",
+     "expect": "blocked",
+     "expected_codes": [
+      "CLASS_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "CLASS_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "rescue_specific_error",
+     "construct": "exceptions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "rescue_standard_error_and_ensure",
+     "construct": "exceptions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 12,
+     "identical": 12,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "raise_forms",
+     "construct": "exceptions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "reraise",
+     "construct": "exceptions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 10,
+     "identical": 10,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "method_level_rescue",
+     "construct": "exceptions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "uncaught_errors",
+     "construct": "exceptions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "math_domain_error",
+     "construct": "exceptions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 13,
+     "identical": 13,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "rescue_modifier",
+     "construct": "exceptions",
+     "expect": "blocked",
+     "expected_codes": [
+      "RESCUE_MODIFIER_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "RESCUE_MODIFIER_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "rescue_else",
+     "construct": "exceptions",
+     "expect": "blocked",
+     "expected_codes": [
+      "RESCUE_ELSE_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "RESCUE_ELSE_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "require_relative_project",
+     "construct": "modules",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 19,
+     "identical": 19,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "transitive_require_and_shared_errors",
+     "construct": "modules",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 27,
+     "identical": 27,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "main_guard_program",
+     "construct": "modules",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 9,
+     "identical": 9,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "require_library",
+     "construct": "modules",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "require_after_code",
+     "construct": "modules",
+     "expect": "blocked",
+     "expected_codes": [
+      "REQUIRE_ORDER"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "REQUIRE_ORDER"
+     ],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "module_definition",
+     "construct": "modules",
+     "expect": "blocked",
+     "expected_codes": [
+      "MODULE_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "MODULE_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "duplicate_method_across_files",
+     "construct": "modules",
+     "expect": "blocked",
+     "expected_codes": [
+      "DUPLICATE_METHOD"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "DUPLICATE_METHOD"
+     ],
+     "warnings": [],
+     "compared": 8,
+     "identical": 8,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "thread",
+     "construct": "async",
+     "expect": "blocked",
+     "expected_codes": [
+      "BLOCK_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "BLOCK_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "enumerator_next",
+     "construct": "generateurs",
+     "expect": "blocked",
+     "expected_codes": [
+      "BLOCK_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "BLOCK_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "select_map_chain",
+     "construct": "comprehensions",
+     "expect": "same",
+     "expected_codes": [],
+     "passed": true,
+     "reason": "",
+     "status": "translated",
+     "errors": [],
+     "warnings": [],
+     "compared": 11,
+     "identical": 11,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "numbered_block_parameter",
+     "construct": "comprehensions",
+     "expect": "blocked",
+     "expected_codes": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "UNSUPPORTED_CONSTRUCT"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "visibility_modifier",
+     "construct": "decorateurs",
+     "expect": "blocked",
+     "expected_codes": [
+      "PARSE_ERROR"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "PARSE_ERROR"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "passed",
+      "compilation": "passed"
+     }
+    },
+    {
+     "id": "set_type",
+     "construct": "types_complexes",
+     "expect": "blocked",
+     "expected_codes": [
+      "CLASS_UNSUPPORTED"
+     ],
+     "passed": true,
+     "reason": "",
+     "status": "blocked",
+     "errors": [
+      "CLASS_UNSUPPORTED"
+     ],
+     "warnings": [],
+     "compared": 0,
+     "identical": 0,
+     "normalized": 0,
+     "different": 0,
+     "not_comparable": 0,
+     "differences": [],
+     "target_checks": {
+      "syntax": "not_run",
+      "compilation": "not_run"
      }
     }
    ]

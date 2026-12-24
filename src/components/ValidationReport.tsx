@@ -29,6 +29,7 @@ const DIFFERENCE: Record<string, string> = {
   value: 'valeur retournée',
   exception: 'une seule version lève une exception',
   exception_message: 'message d’exception',
+  exception_type: 'type d’exception',
   stdout: 'sortie standard',
   arguments: 'arguments modifiés',
   exit_code: 'code de sortie',

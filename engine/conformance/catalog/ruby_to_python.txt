@@ -1,0 +1,713 @@
+# Catalogue de conformité Ruby -> Python.
+# Chaque cas est traduit dans un projet, puis la source (ruby 3.3 --disable-gems) et sa traduction (python3) sont
+# exécutées dans la sandbox avec les mêmes entrées. Sans appels déclarés, chaque paramètre reçoit plusieurs sortes de
+# valeurs (entiers, flottant, chaînes, nil, tableau, booléen) : les erreurs de Ruby (classe et message) sont comparées.
+# Format : #### id | construction | same/warned/blocked | CODES | [["fonction", [arguments]], ...]
+#### locals_and_constants | variables | same | |
+SCALE = 3
+OFFSET = 7
+
+def f(a)
+  b = a * SCALE
+  c = b + OFFSET
+  c - 1
+end
+#### multiple_assignment | variables | same | | [["f", [1]], ["f", ["x"]], ["f", [null]]]
+def f(a)
+  x, y = a, 2
+  x, y = y, x
+  [x, y]
+end
+#### compound_assignment | variables | same | | [["f", [3]], ["f", [-4]], ["f", [2.5]], ["f", ["a"]]]
+def f(a)
+  t = 1
+  t += a
+  t *= 2
+  t -= 3
+  t **= 2
+  t %= 7
+  t
+end
+#### variable_set_in_branch | variables | same | | [["f", [true]], ["f", [false]], ["f", [null]], ["f", [0]]]
+def f(c)
+  if c
+    v = "défini"
+  end
+  [v, v.nil?]
+end
+#### or_assignment | variables | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a)
+  a ||= 3
+  a
+end
+#### global_variable | variables | blocked | GLOBAL_UNSUPPORTED |
+$total = 0
+
+def f(a)
+  $total += a
+end
+#### instance_variable_top_level | variables | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a)
+  @x = a
+  @x
+end
+#### integer_arithmetic | primitifs | same | | [["f", [7, 2]], ["f", [-7, 2]], ["f", [7, -2]], ["f", [-7, -2]], ["f", [1, 0]], ["f", [5, 2.5]], ["f", [9007199254740993, 3]]]
+def f(a, b)
+  [a + b, a - b, a * b, a / b, a % b]
+end
+#### float_division | primitifs | same | | [["f", [1, 0]], ["f", [-1, 0]], ["f", [0, 0]], ["f", [7, 2]], ["f", [1, 3]], ["f", [-7.5, 2]]]
+def f(a, b)
+  [a.to_f / b, a.to_f % 3, 10.0 / 4]
+end
+#### float_modulo_zero | primitifs | same | | [["f", [5.5]], ["f", [-0.0]], ["f", [3]]]
+def f(x)
+  x % 0.0
+end
+#### power | primitifs | warned | RATIONAL_POWER | [["f", [3]], ["f", [0]], ["f", [-2]], ["f", [0.5]], ["f", [70]]]
+def f(a)
+  [a ** 2, 2 ** a, -2 ** 2]
+end
+#### big_integers | primitifs | same | | [["f", [1]], ["f", [-1]], ["f", [0]]]
+def f(n)
+  big = 2 ** 70 + n
+  [big, big * big, big / 3, -big % 7, big.to_s.length]
+end
+#### comparisons | primitifs | same | |
+def f(a)
+  [a == 1, a != "abc", a.nil?, a == [1, 2], 1 == 1.0]
+end
+#### ordering | primitifs | same | | [["f", [1, 2]], ["f", [2.5, 2]], ["f", ["a", "b"]], ["f", ["b", "a"]], ["f", [1, "a"]], ["f", [null, 1]], ["f", ["a", null]], ["f", [[1], [2]]]]
+def f(a, b)
+  [a < b, a <= b, a > b, a >= b]
+end
+#### truthiness | primitifs | same | |
+def f(x)
+  if x then "vrai" else "faux" end
+end
+#### logical_operators | primitifs | same | | [["f", [1, 2]], ["f", [null, 2]], ["f", [false, "x"]], ["f", [0, null]], ["f", ["", false]]]
+def f(a, b)
+  [a && b, a || b, !a, (a and b), (a or b), (not b)]
+end
+#### numeric_predicates | primitifs | same | | [["f", [4]], ["f", [-3]], ["f", [0]], ["f", [2.5]], ["f", [-0.0]], ["f", ["a"]]]
+def f(n)
+  [n.zero?, n.positive?, n.negative?, n.abs]
+end
+#### integer_predicates | primitifs | same | |
+def f(n)
+  [n.even?, n.odd?]
+end
+#### float_special_values | primitifs | same | | [["f", [0]], ["f", [1]], ["f", [-1]]]
+def f(n)
+  inf = 1.0 / 0
+  [inf, -inf, inf - inf, n / 0.0, 0.1 + 0.2, 1e20, 1.0e-5, 123456789012345.6, 1234567890123456.7]
+end
+#### spaceship_operator | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a, b)
+  a <=> b
+end
+#### bitwise_operators | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a, b)
+  a & b
+end
+#### rational_literal | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+def f(a)
+  a + 3r
+end
+#### interpolation | chaines | same | |
+def f(x)
+  "valeur #{x} ; inspectée #{x.inspect} ; somme #{1 + 2}"
+end
+#### string_methods | chaines | same | | [["f", ["Bonjour Monde"]], ["f", ["  éTé  "]], ["f", [""]], ["f", ["a"]], ["f", [3]], ["f", [null]]]
+def f(s)
+  [s.upcase, s.downcase, s.capitalize, s.strip, s.reverse, s.length, s.empty?]
+end
+#### string_search | chaines | same | | [["f", ["bonjour"]], ["f", ["onj"]], ["f", [""]], ["f", [1]]]
+def f(s)
+  ["bonjour".include?(s), "bonjour".start_with?(s), "bonjour".end_with?(s), s.include?("o")]
+end
+#### string_operators | chaines | same | |
+def f(s)
+  s + "!" * 3
+end
+#### string_repeat_errors | chaines | same | | [["f", ["ab", 3]], ["f", ["ab", 0]], ["f", ["ab", -1]], ["f", ["ab", 2.7]], ["f", ["ab", "x"]], ["f", ["ab", null]]]
+def f(s, n)
+  s * n
+end
+#### string_index | chaines | same | | [["f", ["bonjour"]], ["f", [""]], ["f", ["é"]], ["f", [[1, 2, 3]]], ["f", [5]]]
+def f(s)
+  [s[0], s[-1], s[10], s[1]]
+end
+#### split_join | chaines | same | | [["f", ["a,b,,c"]], ["f", [""]], ["f", ["un deux  trois"]], ["f", [",a,"]]]
+def f(s)
+  [s.split(","), s.split, s.split(",").join("-"), s.chars.length]
+end
+#### single_and_double_quotes | chaines | same | | [["f", []]]
+def f
+  ['a\nb', "a\nb", 'l\'apostrophe', "tab\tici", "guillemet \"", 'barre \\']
+end
+#### shovel_on_string | chaines | blocked | MUTABLE_STRING_UNSUPPORTED |
+def f(s)
+  t = "a"
+  t << s
+  t
+end
+#### heredoc | chaines | blocked | HEREDOC_UNSUPPORTED |
+def f(s)
+  <<~TEXTE
+    bonjour #{s}
+  TEXTE
+end
+#### format_string | chaines | blocked | UNSUPPORTED_CONSTRUCT |
+def f(x)
+  format("%05d", x)
+end
+#### to_s_to_i_to_f | conversions | same | |
+def f(x)
+  [x.to_s, x.to_i, x.to_f]
+end
+#### string_to_number | conversions | same | | [["f", ["42"]], ["f", ["  -7abc"]], ["f", ["0x1A"]], ["f", ["1_000"]], ["f", ["3.9e2x"]], ["f", ["abc"]], ["f", [""]], ["f", ["1e400"]]]
+def f(s)
+  [s.to_i, s.to_f]
+end
+#### kernel_integer_float | conversions | same | | [["f", ["42"]], ["f", ["0x1A"]], ["f", [" 7 "]], ["f", ["1_000"]], ["f", ["abc"]], ["f", ["1.5"]], ["f", [2.9]], ["f", [null]]]
+def f(s)
+  begin
+    [Integer(s), Float(s)]
+  rescue ArgumentError, TypeError => e
+    "#{e.class}: #{e.message}"
+  end
+end
+#### puts_print_p | conversions | same | | [["f", [1]], ["f", [null]], ["f", [[1, [2, null], "a"]]], ["f", [[]]], ["f", ["ligne\n"]], ["f", [2.0]], ["f", [true]]]
+def f(x)
+  puts x
+  print x, "|", "\n"
+  p x
+  puts
+  puts "a", "b"
+  p
+  nil
+end
+#### inspect_escapes | conversions | same | | [["f", ["é\t\"\\#{}"]], ["f", ["\u0000\u001b\u007f"]], ["f", ["\u2028 \ud7ff \ufeff"]], ["f", ["#$"]], ["f", [[1.5, "x", null]]]]
+def f(s)
+  s.inspect
+end
+#### float_to_s | conversions | same | | [["f", [0.1]], ["f", [100.0]], ["f", [1e15]], ["f", [1e16]], ["f", [1.0e-4]], ["f", [0.0001234]], ["f", [-0.0]], ["f", [123456789.125]], ["f", [9007199254740993]]]
+def f(x)
+  [x.to_f.to_s, x.to_f.inspect, "#{x.to_f}"]
+end
+#### rounding | conversions | same | | [["f", [2.5]], ["f", [-2.5]], ["f", [1.25]], ["f", [3.14159]], ["f", [1.005]], ["f", [7]], ["f", [-15]], ["f", [1e20]], ["f", [0.5]]]
+def f(x)
+  [x.round, x.round(1), x.round(2), x.floor, x.ceil, x.round(-1)]
+end
+#### rounding_errors | conversions | same | | [["f", [1.0e400]], ["f", [-1.0e400]], ["f", [2.5]]]
+def f(x)
+  y = x * 1.0
+  begin
+    [y.round, y.floor]
+  rescue FloatDomainError => e
+    e.message
+  end
+end
+#### recursion | fonctions | same | | [["f", [0]], ["f", [1]], ["f", [10]], ["f", [20]], ["f", [-3]], ["f", [2.5]]]
+def f(n)
+  return 1 if n <= 1
+  n * f(n - 1)
+end
+#### implicit_return_value | fonctions | same | | [["f", [1]], ["f", [-1]], ["f", [0]], ["f", [null]]]
+def f(n)
+  if n.nil?
+    "rien"
+  elsif n > 0
+    "positif"
+  elsif n < 0
+    "négatif"
+  end
+end
+#### predicate_method_name | fonctions | same | | [["pair?", [4]], ["pair?", [3]], ["f", [6]], ["f", [7]]]
+def pair?(n)
+  n % 2 == 0
+end
+
+def f(n)
+  pair?(n) ? "pair" : "impair"
+end
+#### call_before_definition_in_body | fonctions | same | |
+def f(n)
+  double(n) + 1
+end
+
+def double(n)
+  n * 2
+end
+#### python_builtin_names | fonctions | same | | [["len", [[1, 2]]], ["f", [[1, 2, 3]]], ["f", ["abc"]]]
+def len(x)
+  x.length * 10
+end
+
+def f(x)
+  len(x) + 1
+end
+#### command_call_without_parentheses | fonctions | same | | [["f", [3]], ["f", ["a"]]]
+def add(a, b)
+  a + b
+end
+
+def f(x)
+  r = add x, 1
+  add r, add(x, x)
+end
+#### arity_mismatch | fonctions | blocked | ARITY_MISMATCH |
+def g(a)
+  a
+end
+
+def f(x)
+  g(x, 1)
+end
+#### nested_definition | fonctions | blocked | NESTED_DEF_UNSUPPORTED |
+def f(x)
+  def g(y)
+    y
+  end
+  g(x)
+end
+#### yield_block | fonctions | blocked | BLOCK_UNSUPPORTED |
+def twice
+  yield
+  yield
+end
+
+def f(x)
+  twice { puts x }
+end
+#### redefine_kernel_method | fonctions | blocked | RESERVED_NAME |
+def puts(x)
+  x
+end
+#### endless_method | fonctions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(x) = x + 1
+#### default_parameters | parametres_defaut | same | | [["f", [1]], ["f", [1, 2]], ["f", ["a"]], ["f", ["a", "b"]], ["f", [1, null]]]
+def f(a, b = 10, c = "x")
+  [a, b, c]
+end
+#### default_not_literal | parametres_defaut | blocked | DEFAULT_UNSUPPORTED |
+def f(a, b = a * 2)
+  a + b
+end
+#### splat_parameter | parametres_defaut | blocked | UNSUPPORTED_CONSTRUCT |
+def f(*values)
+  values.length
+end
+#### keyword_parameter | parametres_defaut | blocked | HASH_UNSUPPORTED |
+def f(a, scale: 2)
+  a * scale
+end
+#### map_select_reject | fonctions_anonymes | same | | [["f", [[1, 2, 3, 4]]], ["f", [[]]], ["f", [[1, "a"]]], ["f", ["abc"]], ["f", [null]]]
+def f(xs)
+  [xs.map { |x| x * 2 }, xs.select { |x| x.even? }, xs.reject { |x| x > 2 }]
+end
+#### block_predicates | fonctions_anonymes | same | | [["f", [[1, 2, 3]]], ["f", [[]]], ["f", [[-1, -2]]], ["f", [[2, null]]]]
+def f(xs)
+  [xs.count { |x| x > 1 }, xs.any? { |x| x > 2 }, xs.all? { |x| x > 0 }, xs.none? { |x| x == 2 }, xs.find { |x| x > 1 }]
+end
+#### inject_and_sum | fonctions_anonymes | same | | [["f", [[1, 2, 3]]], ["f", [[]]], ["f", [[1.5, 2]]], ["f", [["a", "b"]]], ["f", [[0.1, 0.2, 0.3]]]]
+def f(xs)
+  [xs.inject(0) { |acc, x| acc + x }, xs.sum, xs.sum { |x| x * 2 }, xs.reduce(1) { |a, x| a * x }]
+end
+#### sort_by_max_by | fonctions_anonymes | same | | [["f", [["ccc", "a", "bb"]]], ["f", [[]]], ["f", [["z"]]]]
+def f(words)
+  [words.sort_by { |w| w.length }, words.max_by { |w| w.length }, words.min_by { |w| w.length }]
+end
+#### block_closure | fonctions_anonymes | same | | [["f", [[1, 2], 3]], ["f", [[], 3]], ["f", [[1], "a"]]]
+def f(xs, k)
+  total = 0
+  xs.each { |x| total += x * k }
+  [total, xs.map { |x| x + k }]
+end
+#### block_shadowing_outer_name | fonctions_anonymes | same | | [["f", [[1, 2]]], ["f", [[]]]]
+def f(xs)
+  x = 100
+  ys = xs.map { |x| x + 1 }
+  [x, ys]
+end
+#### stabby_lambda | fonctions_anonymes | blocked | LAMBDA_UNSUPPORTED |
+def f(x)
+  double = ->(y) { y * 2 }
+  double.call(x)
+end
+#### symbol_to_proc | fonctions_anonymes | blocked | UNSUPPORTED_CONSTRUCT |
+def f(xs)
+  xs.map(&:to_s)
+end
+#### if_elsif_else | conditions | same | | [["f", [5]], ["f", [15]], ["f", [-1]], ["f", [10]], ["f", ["a"]]]
+def f(n)
+  if n < 0
+    "négatif"
+  elsif n < 10
+    "petit"
+  else
+    "grand"
+  end
+end
+#### unless_and_modifiers | conditions | same | |
+def f(x)
+  return "nil" if x.nil?
+  r = "valeur"
+  r = "faux" unless x
+  r += " zéro" if x == 0
+  r
+end
+#### ternary_and_if_expression | conditions | same | | [["f", [1]], ["f", [-1]], ["f", [0]]]
+def f(n)
+  label = n > 0 ? "plus" : "moins"
+  size = if n == 0 then "nul" else "non nul" end
+  "#{label} #{size}"
+end
+#### case_when | conditions | same | | [["f", [1]], ["f", [5]], ["f", [12]], ["f", ["a"]], ["f", ["b"]], ["f", [2.5]], ["f", [null]], ["f", [[1]]]]
+def f(x)
+  case x
+  when 1, 2 then "un ou deux"
+  when 3..10 then "entre 3 et 10"
+  when "a" then "lettre a"
+  when String then "chaîne"
+  when Float then "décimal"
+  when nil then "rien"
+  end
+end
+#### case_without_subject | conditions | same | | [["f", [1]], ["f", [50]], ["f", [500]]]
+def f(n)
+  case
+  when n < 10 then "petit"
+  when n < 100 then "moyen"
+  else "grand"
+  end
+end
+#### pattern_matching | conditions | blocked | PATTERN_MATCHING_UNSUPPORTED |
+def f(x)
+  case x
+  in Integer then "entier"
+  end
+end
+#### while_until | boucles | same | | [["f", [0]], ["f", [5]], ["f", [-2]], ["f", [2.5]]]
+def f(n)
+  i = 0
+  total = 0
+  while i < n
+    total += i
+    i += 1
+  end
+  until i <= 0
+    i -= 2
+  end
+  [total, i]
+end
+#### for_in_range | boucles | same | | [["f", [4]], ["f", [0]], ["f", [-1]], ["f", [2.5]], ["f", ["a"]]]
+def f(n)
+  return "pas un entier" unless n.is_a?(Integer) # 0..nil n'aurait pas de fin
+  out = []
+  for i in 0..n
+    out.push(i * i)
+  end
+  for j in 1...3
+    out.push(-j)
+  end
+  [out, i]
+end
+#### times_upto_downto | boucles | same | | [["f", [3]], ["f", [0]], ["f", [-2]], ["f", [2.5]]]
+def f(n)
+  out = []
+  n.times { |i| out << i }
+  1.upto(n) { |i| out << i * 10 }
+  n.downto(1) { |i| out << -i }
+  out
+end
+#### each_and_each_with_index | boucles | same | | [["f", [["a", "b"]]], ["f", [[]]], ["f", [[1, null]]], ["f", ["abc"]]]
+def f(xs)
+  out = []
+  xs.each { |x| out << x.inspect }
+  xs.each_with_index do |x, i|
+    out << "#{i}:#{x}"
+  end
+  r = xs.each { |x| x }
+  [out, r.length]
+end
+#### loop_break_next | boucles | same | | [["f", [10]], ["f", [1]], ["f", [0]]]
+def f(n)
+  i = 0
+  found = []
+  loop do
+    i += 1
+    next if i.odd?
+    break if i > n
+    found << i
+  end
+  found
+end
+#### each_char | boucles | same | | [["f", ["abc"]], ["f", [""]], ["f", ["été"]]]
+def f(s)
+  out = []
+  s.each_char { |c| out << c.upcase }
+  out.join("-")
+end
+#### do_while | boucles | blocked | DO_WHILE_UNSUPPORTED |
+def f(n)
+  begin
+    n += 1
+  end while n < 10
+  n
+end
+#### array_basics | listes | same | | [["f", [[1, 2, 3]]], ["f", [[]]], ["f", [["a"]]], ["f", [[null, 2]]]]
+def f(xs)
+  [xs.length, xs.first, xs.last, xs[0], xs[-1], xs[5], xs.empty?, xs.include?(2), xs.reverse]
+end
+#### array_mutation | listes | warned | STRING_MUTATION | [["f", [[1, 2]]], ["f", [[]]], ["f", [["a"]]]]
+def f(xs)
+  xs << 3
+  xs.push(4, 5)
+  a = xs.pop
+  b = xs.shift
+  [a, b, xs]
+end
+#### index_assignment_extends | listes | warned | STRING_MUTATION | [["f", [[1]]], ["f", [[]]], ["f", [[1, 2, 3, 4, 5, 6, 7]]]]
+def f(xs)
+  xs[4] = "x"
+  xs[-1] = "y"
+  xs
+end
+#### array_sort_min_max | listes | same | | [["f", [[3, 1, 2]]], ["f", [[]]], ["f", [["b", "a"]]], ["f", [[2.5, 1, -0.0, 0]]], ["f", [[1, "a"]]], ["f", [[1, null]]]]
+def f(xs)
+  [xs.sort, xs.max, xs.min, xs.uniq, xs.sum]
+end
+#### array_operators | listes | same | | [["f", [[1, 2], [3]]], ["f", [[], []]], ["f", [[1], "a"]], ["f", [[1], null]]]
+def f(a, b)
+  [a + b, a * 2, a * ", "]
+end
+#### ranges_and_words | listes | same | | [["f", [3]], ["f", [0]], ["f", [-1]]]
+def f(n)
+  [(1..n).to_a, (0...n).to_a, %w[un deux trois], (1..n).include?(2), (1..n).sum]
+end
+#### nested_arrays | listes | same | | [["f", [2]], ["f", [0]]]
+def f(n)
+  grid = []
+  n.times { |i| grid << [i, [i * 2]] }
+  [grid, grid.flat_map { |row| row }, grid.inspect, grid.to_s]
+end
+#### array_join_and_nil | listes | same | | [["f", [[1, null, "a", [2, 3]]]], ["f", [[]]]]
+def f(xs)
+  [xs.join(","), xs.join, xs.to_s, xs.to_a == xs]
+end
+#### array_unsupported_method | listes | blocked | METHOD_UNSUPPORTED |
+def f(xs)
+  xs.each_slice(2).to_a
+end
+#### hash_literal | dictionnaires | blocked | HASH_UNSUPPORTED |
+def f(k)
+  h = { "a" => 1 }
+  h[k]
+end
+#### symbol_literal | dictionnaires | blocked | SYMBOL_UNSUPPORTED |
+def f(x)
+  [:a, x]
+end
+#### class_definition | classes | blocked | CLASS_UNSUPPORTED |
+class Point
+  def initialize(x)
+    @x = x
+  end
+end
+
+def f(x)
+  Point.new(x)
+end
+#### struct_definition | classes | blocked | CLASS_UNSUPPORTED |
+def f(x)
+  Struct.new(x)
+end
+#### subclass | heritage | blocked | CLASS_UNSUPPORTED |
+class Erreur < StandardError
+end
+
+def f(x)
+  raise Erreur, x
+end
+#### rescue_specific_error | exceptions | same | | [["f", [10, 2]], ["f", [1, 0]], ["f", [1, "a"]], ["f", [1.0, 0]], ["f", [null, 1]]]
+def f(a, b)
+  begin
+    a / b
+  rescue ZeroDivisionError => e
+    "division : #{e.message}"
+  rescue TypeError, NoMethodError => e
+    "type : #{e.class} #{e.message}"
+  end
+end
+#### rescue_standard_error_and_ensure | exceptions | same | | [["f", [[1, 2]]], ["f", [[]]], ["f", [5]], ["f", [null]]]
+def f(xs)
+  log = []
+  begin
+    log << "début"
+    log << xs.first * 2
+  rescue => e
+    log << "erreur #{e.class}"
+  ensure
+    log << "fin"
+  end
+  log
+end
+#### raise_forms | exceptions | same | | [["f", [1]], ["f", [2]], ["f", [3]], ["f", [4]], ["f", [5]]]
+def f(kind)
+  begin
+    raise "simple" if kind == 1
+    raise ArgumentError, "argument" if kind == 2
+    raise ArgumentError.new("construit") if kind == 3
+    raise TypeError if kind == 4
+    "aucune"
+  rescue StandardError => e
+    "#{e.class}: #{e.message}"
+  end
+end
+#### reraise | exceptions | same | | [["f", [0]], ["f", [2]]]
+def f(n)
+  begin
+    10 / n
+  rescue ZeroDivisionError
+    puts "relancée"
+    raise
+  end
+end
+#### method_level_rescue | exceptions | same | | [["f", ["12"]], ["f", ["douze"]], ["f", [null]]]
+def f(s)
+  Integer(s) * 2
+rescue ArgumentError => e
+  "invalide (#{e.message})"
+end
+#### uncaught_errors | exceptions | same | | [["f", [[1, 2], 0]], ["f", [[1, 2], 5]], ["f", [null, 0]], ["f", [[1], "a"]], ["f", [[2, 1], 1]]]
+def f(xs, i)
+  xs.fetch(i) + xs[0].upcase
+end
+#### math_domain_error | exceptions | same | | [["f", [4]], ["f", [-1]], ["f", [2.25]], ["f", ["a"]], ["f", [null]]]
+def f(x)
+  Math.sqrt(x)
+rescue ArgumentError => e
+  "#{e.class}: #{e.message}"
+end
+#### rescue_modifier | exceptions | blocked | RESCUE_MODIFIER_UNSUPPORTED |
+def f(x)
+  Integer(x) rescue 0
+end
+#### rescue_else | exceptions | blocked | RESCUE_ELSE_UNSUPPORTED |
+def f(x)
+  begin
+    x + 1
+  rescue TypeError
+    0
+  else
+    2
+  end
+end
+#### require_relative_project | modules | same | | [["f", [[1, 2, 3]]], ["f", [[]]], ["f", [null]]]
+--- lib/mesures.rb
+# Fonctions de mesure
+def moyenne(valeurs)
+  return 0.0 if valeurs.empty?
+  valeurs.sum.to_f / valeurs.length
+end
+--- rapport.rb
+require_relative "lib/mesures"
+
+def f(valeurs)
+  "moyenne : #{moyenne(valeurs).round(2)}"
+end
+#### transitive_require_and_shared_errors | modules | same | | [["f", [4]], ["f", [-4]], ["f", ["x"]]]
+--- base.rb
+def verifier(n)
+  raise ArgumentError, "négatif : #{n}" if n < 0
+  n
+end
+--- outils.rb
+require_relative "base"
+
+def carre(n)
+  verifier(n) ** 2
+end
+--- principal.rb
+require_relative "outils"
+
+def f(n)
+  begin
+    carre(n) + verifier(n)
+  rescue ArgumentError => e
+    "refusé : #{e.message}"
+  end
+end
+#### main_guard_program | modules | same | | [["f", [2]]]
+def f(n)
+  n * 3
+end
+
+if __FILE__ == $0
+  puts f(14)
+end
+#### require_library | modules | blocked | UNSUPPORTED_CONSTRUCT |
+require "json"
+
+def f(x)
+  x
+end
+#### require_after_code | modules | blocked | REQUIRE_ORDER |
+--- aide.rb
+def aide(x)
+  x
+end
+--- utilise.rb
+puts "chargement"
+require_relative "aide"
+
+def f(x)
+  aide(x)
+end
+#### module_definition | modules | blocked | MODULE_UNSUPPORTED |
+module Outils
+  def self.f(x)
+    x
+  end
+end
+#### duplicate_method_across_files | modules | blocked | DUPLICATE_METHOD |
+--- un.rb
+def g(x)
+  x
+end
+--- deux.rb
+require_relative "un"
+
+def g(x)
+  x + 1
+end
+
+def f(x)
+  g(x)
+end
+#### thread | async | blocked | BLOCK_UNSUPPORTED |
+def f(x)
+  Thread.new { x }.value
+end
+#### enumerator_next | generateurs | blocked | BLOCK_UNSUPPORTED |
+def f(n)
+  e = (1..n).each
+  e.next
+end
+#### select_map_chain | comprehensions | same | | [["f", [[1, 2, 3, 4, 5, 6]]], ["f", [[]]], ["f", [[2, "a"]]]]
+def f(xs)
+  xs.select { |x| x.even? }.map { |x| x * x }
+end
+#### numbered_block_parameter | comprehensions | blocked | UNSUPPORTED_CONSTRUCT |
+def f(xs)
+  xs.map { _1 * 2 }
+end
+#### visibility_modifier | decorateurs | blocked | PARSE_ERROR |
+private def f(x)
+  x
+end
+#### set_type | types_complexes | blocked | CLASS_UNSUPPORTED |
+def f(x)
+  Set.new([x])
+end

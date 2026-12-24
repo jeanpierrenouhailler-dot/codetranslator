@@ -40,7 +40,7 @@ _TS_START = {"import", "export", "function", "class", "const", "let", "var", "in
 
 
 def split_elements(language: str, text: str, outline: ModuleOutline) -> list[Element]:
-    spans = _python_spans(text) if language == "python" else _typescript_spans(text)
+    spans = _python_spans(text) if language == "python" else _ruby_spans(text) if language == "ruby" else _typescript_spans(text)
     elements = []
     for start, end, is_import in spans:
         symbols = [s for s in outline.symbols if start <= s.line <= end]
@@ -64,6 +64,35 @@ def _python_spans(text: str) -> list[tuple[int, int, bool]]:
     for node in tree.body:
         first = min([node.lineno, *(d.lineno for d in getattr(node, "decorator_list", []))])
         spans.append((first, node.end_lineno or node.lineno, isinstance(node, (ast.Import, ast.ImportFrom))))
+    return spans
+
+
+_RUBY_OPENER = re.compile(r"(def|class|module|if|unless|while|until|case|begin|for)\b")
+_RUBY_ONE_LINE = re.compile(r".*\bend\s*(#.*)?$|def\s[^=]*\)\s*=[^=~>]")
+
+
+def _ruby_spans(text: str) -> list[tuple[int, int, bool]]:
+    """Top-level statements of a Ruby file, by their layout: what opens at the first column ends with the next `end`
+    at the first column; the indented lines that follow a statement belong to it. Read without the parser, so that a
+    file the subset refuses can still be split."""
+    lines = text.split("\n")
+    spans: list[tuple[int, int, bool]] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if not line.strip() or line.startswith("#") or line[0].isspace():
+            index += 1
+            continue
+        end = index
+        if _RUBY_OPENER.match(line) and not _RUBY_ONE_LINE.match(line):
+            while end + 1 < len(lines) and not re.match(r"end\b", lines[end + 1]):
+                end += 1
+            end = min(end + 1, len(lines) - 1)
+        else:
+            while end + 1 < len(lines) and (lines[end + 1][:1].isspace() and lines[end + 1].strip() or re.match(r"(end\b|[}\])])", lines[end + 1])):
+                end += 1
+        spans.append((index + 1, end + 1, line.startswith(("require_relative", "require "))))
+        index = end + 1
     return spans
 
 

@@ -127,6 +127,13 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
         cpu_quota_percent=200, allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
         max_file_bytes=64 * MB, max_workspace_bytes=192 * MB,
     ),
+    ("ruby", "check"): ExecutionPolicy(  # ruby -c: the file is compiled, nothing is executed
+        name="ruby-check", timeout_seconds=20, max_cpu_seconds=20, max_memory_mb=256, max_processes=16, max_stdout_bytes=MB,
+    ),
+    ("ruby", "run"): ExecutionPolicy(  # the interpreter and its timer thread
+        name="ruby-run", timeout_seconds=10, max_cpu_seconds=8, max_memory_mb=256, max_processes=16,
+        allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+    ),
 }
 
 

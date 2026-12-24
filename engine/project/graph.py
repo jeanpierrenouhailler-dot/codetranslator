@@ -33,7 +33,19 @@ class ModuleResolver:
             return self._python(importer, specifier, level)
         if self.language in ("c", "cpp"):
             return self._c(importer, specifier)
+        if self.language == "ruby":
+            return self._ruby(importer, specifier)
         return self._typescript(importer, specifier)
+
+    def _ruby(self, importer: str, specifier: str) -> Resolution:
+        """`require_relative "util"`: util.rb, from the folder of the file that requires it."""
+        base = posixpath.normpath(posixpath.join(posixpath.dirname(importer), specifier))
+        if base.startswith(".."):
+            return Resolution("unresolved")
+        for candidate in (base, base + ".rb"):
+            if candidate in self.paths and candidate.endswith(".rb"):
+                return Resolution("internal", candidate)
+        return Resolution("unresolved")
 
     def _c(self, importer: str, specifier: str) -> Resolution:
         """`<stdio.h>`: a system header. `"util.h"`: from the folder of the file, then from the root (-I .).

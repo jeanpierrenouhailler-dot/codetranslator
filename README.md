@@ -1,8 +1,8 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.11.0-blue)
+![Version](https://img.shields.io/badge/version-0.12.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.5.1-lightgrey)
-![Conformité](https://img.shields.io/badge/conformit%C3%A9-886%2F886%20cas-brightgreen)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-999%2F999%20cas-brightgreen)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
 ![Plateforme](https://img.shields.io/badge/sandbox-Linux%20x86--64-FCC624?logo=linux&logoColor=black)
@@ -13,23 +13,23 @@ déterministe, sans IA obligatoire et sans service distant.
 
 > [!IMPORTANT]
 > **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
-> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **886 cas** exécutés en sandbox. Aucun langage n'est
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **999 cas** exécutés en sandbox. Aucun langage n'est
 > pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
 > jamais deviné.
 >
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.11.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
+📍 **Version 0.12.0** (non publiée). Dernière préversion publiée : **0.5.1** (2026-12-21), avec un paquet Debian.
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
 
 | | |
 | --- | --- |
-| 🔀 **Sens de traduction** | 8, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust |
-| 🧪 **Conformité** | 886/886 cas conformes à l'attendu, exécutés en sandbox (environ 60 s) |
-| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 238 tests, aucun ignoré |
+| 🔀 **Sens de traduction** | 9, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python |
+| 🧪 **Conformité** | 999/999 cas conformes à l'attendu, exécutés en sandbox (environ 62 s) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 260 tests, aucun ignoré |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
 
@@ -97,12 +97,13 @@ flowchart LR
 | 🟨 **JavaScript** | ⛔ | ✅ | — | ⛔ | ⛔ | ⛔ |
 | 🔧 **C** | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
 | ⚙️ **C++** | ⛔ | ⛔ | ⛔ | ⛔ | — | ✅ |
+| 💎 **Ruby** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 
 ✅ disponible (expérimental, sous-ensemble) · ⛔ pas encore. Java et Rust ne sont pas encore des langages source.
 
 ## 🔀 Sens de traduction
 
-Huit sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Neuf sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -116,6 +117,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | 🟨 JavaScript → 🟦 TypeScript | Le même code, avec des types déduits | `tsc --noEmit --strict` | 68 | 41 / 0 / 27 |
 | 🔧 C → 🦀 Rust | Rust 2021, une bibliothèque Cargo (un module par fichier C) et ses programmes | `rustc` | 67 | 42 / 1 / 24 |
 | ⚙️ C++ → 🦀 Rust | Rust 2021 : emprunts, `Vec`, `struct` + `impl`, un module par fichier C++ | `rustc` | 99 | 63 / 1 / 35 |
+| 💎 Ruby → 🐍 Python | Modules Python qui gardent la sémantique de Ruby (fonctions `_rb_*`) | `ast.parse`, `compile` | 113 | 72 / 3 / 38 |
 
 - **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
   utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
@@ -144,8 +146,15 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   C++ est compilé avec les sanitizers et les assertions de la bibliothèque standard : un indice hors limites ou un
   `pop_back` sur un vecteur vide arrête les deux programmes. Modèles, héritage, surcharges, pointeurs,
   `std::string`, `std::map`, lambdas et exceptions sont bloqués.
+- **Ruby → Python** : Ruby est dynamique, Python aussi, mais leurs règles diffèrent partout : seuls `nil` et `false`
+  sont faux en Ruby, `a[10]` hors des limites vaut `nil`, `puts [1, 2]` écrit deux lignes, `1e20` s'écrit `1.0e+20`,
+  les messages d'erreur ne sont pas ceux de Python. Le Python produit appelle donc, pour chaque opérateur et chaque
+  méthode de Ruby, une petite fonction `_rb_*` copiée dans le module (seulement celles qu'il utilise) qui reproduit
+  Ruby 3.3, messages d'erreur compris. Ces fonctions sont comparées à l'interpréteur `ruby` par des tests
+  différentiels, et la validation compare sans aucune normalisation. Classes, modules, hachages, symboles, lambdas,
+  `yield` et chaînes modifiées sur place sont bloqués.
 - Java et Rust ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
-  le sont vers Rust (C++ l'est aussi comme cible depuis Python).
+  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby vers Python.
 
 ## 🔍 Exemple : C++ → Rust
 
@@ -248,6 +257,18 @@ opérateurs surchargés, lambdas, exceptions, espaces de noms déclarés, manipu
 refuserait (deux références à une même variable dont l'une modifiable, emprunts en conflit, conteneur modifié pendant
 son parcours).
 
+### 💎 Depuis Ruby (vers Python)
+
+✅ **Traduit** : méthodes au niveau du fichier (valeurs par défaut, dernière expression rendue implicitement),
+constantes, entiers, flottants, chaînes et interpolation, tableaux, intervalles, `if` / `elsif` / `unless`,
+modificateurs, `case` / `when`, `while`, `until`, `for`, `loop`, `times`, `each`, `each_with_index`, `upto`, `downto`,
+`map`, `select`, `reject`, `count`, `any?`, `all?`, `find`, `sum`, `sort_by`, `inject` (bloc d'une expression),
+`begin` / `rescue` / `ensure`, `raise`, `puts`, `print`, `p`, `require_relative` entre fichiers du projet.
+
+⛔ **Bloqué, avec un diagnostic** : classes, modules, `Struct`, hachages, symboles, procs et lambdas, `yield`, blocs de
+plusieurs instructions hors des boucles, chaînes modifiées sur place, variables globales, filtrage par motifs,
+`require` de bibliothèques et gems, `format`, `Set`, threads.
+
 ## 🛡️ Sandbox et validation
 
 - 🐧 **Linux x86-64 uniquement** : Bubblewrap, espaces de noms, filtre seccomp, limites cgroup relues dans le noyau,
@@ -290,7 +311,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
 - ⚠️ Le paquet 0.5.1 ne contient que Python ↔ TypeScript : les sens vers JavaScript, Java et C++,
-  JavaScript → TypeScript, C → Rust et C++ → Rust arriveront avec le prochain paquet.
+  JavaScript → TypeScript, C → Rust, C++ → Rust et Ruby → Python arriveront avec le prochain paquet.
 
 ## 🧑‍💻 Développement
 
@@ -305,6 +326,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | g++ | Sens Python → C++ | 14.2 |
 | gcc, rustc | Sens C → Rust (gcc avec `-fsanitize=address,undefined`) | 14.2, 1.100.1 (rustup) |
 | g++, rustc | Sens C++ → Rust (g++ avec les sanitizers et `-D_GLIBCXX_ASSERTIONS`) | 14.2, 1.100.1 |
+| ruby | Sens Ruby → Python (lancé avec `--disable-gems`) | 3.3.14 |
 | ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
 
 > [!NOTE]
@@ -340,7 +362,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité : huit sens, 886 cas, projets traduits en parallèle (environ 60 s, sandbox requise)
+# Suite de conformité : neuf sens, 999 cas, projets traduits en parallèle (environ 60 s, sandbox requise)
 # --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
 python3 -m engine.conformance.suite --write
@@ -353,7 +375,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 238 tests, aucun ignoré, conformité 886/886 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 260 tests, aucun ignoré, conformité 999/999 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -365,8 +387,8 @@ ou **ÉCHEC**. Dernier verdict : VALIDÉ, 238 tests, aucun ignoré, conformité 
 │   ├── analysis/        │   analyse, graphe de dépendances
 │   ├── project/         │   import, traduction, export de projets
 │   ├── validation/      │   règles d'équivalence sémantique
-│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java, C++, natif C/C++/Rust)
-├── languages/           🔤 Connecteurs : python, typescript, javascript, java, cpp (cible et source), c, rust, demo-exp
+│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java, C++, natif C/C++/Rust, Ruby)
+├── languages/           🔤 Connecteurs : python, typescript, javascript, java, cpp (cible et source), c, rust, ruby, demo-exp
 ├── sandbox/             🛡️  Bubblewrap, seccomp, cgroups, politiques par langage
 ├── ai/                  🤖 Assistance IA facultative : fournisseurs, protection des données, contrôles
 ├── backend/             🐍 Référence FastAPI + SQLite
@@ -433,7 +455,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 🟨 JavaScript → 🟦 TypeScript | 0.9.0 | ✅ fait |
 | 🔧 C → 🦀 Rust | 0.10.0 | ✅ fait |
 | ⚙️ C++ → 🦀 Rust | 0.11.0 | ✅ fait |
-| 💎 Ruby → 🐍 Python | — | ⏭️ prochain proposé (ruby 3.3.14 présent) |
+| 💎 Ruby → 🐍 Python | 0.12.0 | ✅ fait |
 | ☕ Java → 🟣 Kotlin | — | 📥 demande `kotlinc` |
 | 🐘 PHP → 🐍 Python | — | 📥 demande `php` |
 | 📈 R → 🐍 Python | — | 📥 demande `Rscript` |

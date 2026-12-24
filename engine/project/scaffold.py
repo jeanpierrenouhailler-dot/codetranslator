@@ -339,22 +339,23 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
             if directory and f"{directory}/__init__.py" not in taken:
                 files[f"{directory}/__init__.py"] = ""
 
+    suffix, tool = (".rb", "ruby") if model.source_language == "ruby" else (".ts", "node")
     entries: dict[str, str] = {}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path in ready:
-            entries[path.removesuffix(".ts")] = model.layout.paths[path].removesuffix(".py").replace("/", ".")
+            entries[path.removesuffix(suffix)] = model.layout.paths[path].removesuffix(".py").replace("/", ".")
     runner = model.layout.unique("run.py", taken | set(files))
     for script in model.launch_scripts:
         module = script["module"]
-        key = module.removesuffix(".ts") if module else None
+        key = module.removesuffix(suffix) if module else None
         launches.append(_launch_record(script, f"python {runner} {key}" if key in entries else None))
     declared = {s["module"] for s in model.launch_scripts}
     for entry in model.graph.entry_points:
         path = entry["path"]
-        key = path.removesuffix(".ts")
+        key = path.removesuffix(suffix)
         if path not in declared:
-            record = {"name": path, "origin": path, "command": f"node {path}"}
+            record = {"name": path, "origin": path, "command": f"{tool} {path}"}
             launches.append(_launch_record(record, f"python {runner} {key}" if key in entries else None))
     if entries:
         files[runner] = (

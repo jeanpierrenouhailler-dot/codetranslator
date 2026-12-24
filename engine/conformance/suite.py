@@ -43,8 +43,9 @@ DIRECTIONS = {
     "javascript->typescript": ("javascript", "typescript", "javascript_to_typescript.txt"),
     "c->rust": ("c", "rust", "c_to_rust.txt"),
     "cpp->rust": ("cpp", "rust", "cpp_to_rust.txt"),
+    "ruby->python": ("ruby", "python", "ruby_to_python.txt"),
 }
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c", "cpp": ".cpp"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c", "cpp": ".cpp", "ruby": ".rb"}
 CONSTRUCTS = {
     "variables": "Variables et constantes",
     "primitifs": "Types primitifs et opérateurs",
@@ -70,7 +71,7 @@ CONSTRUCTS = {
 # Everything whose change can change a result. Line endings are normalized.
 _FINGERPRINTED = (
     "languages/base.py", "languages/registry.py", "languages/python", "languages/typescript", "languages/javascript",
-    "languages/java", "languages/cpp", "languages/c", "languages/rust", "engine/families.py", "engine/ir", "engine/validation",
+    "languages/java", "languages/cpp", "languages/c", "languages/rust", "languages/ruby", "engine/families.py", "engine/ir", "engine/validation",
     "engine/core", "engine/project", "engine/analysis", "engine/translation", "engine/conformance/catalog",
     "engine/conformance/harness", "engine/conformance/cases.py", "engine/conformance/compare.py",
     "engine/conformance/validator.py", "engine/conformance/suite.py", "engine/conformance/native_driver.py",

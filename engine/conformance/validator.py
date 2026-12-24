@@ -26,11 +26,11 @@ REPEAT = 2  # each side runs twice: a result that varies on its own cannot be co
 _HARNESS = Path(__file__).with_name("harness")
 _LOG_LIMIT = 20_000
 _SIDE = {"source": "source", "target": "cible"}
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb"}
 # Tools of each language, whose versions go into the report.
 _TOOLS = {
     "python": ("python",), "typescript": ("node", "tsc"), "javascript": ("node", "tsc"), "java": ("java",), "cpp": ("g++",),
-    "c": ("gcc",), "rust": ("rustc",),
+    "c": ("gcc",), "rust": ("rustc",), "ruby": ("ruby",),
 }
 _GCC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:\s][^:]*\.(?:[ch]|cpp|cc|cxx|hpp|hh)):(?P<line>\d+):(?:\d+:)? (?:fatal )?error: (?P<message>.*)$")
 _JAVAC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:]+\.java):(?P<line>\d+): error: (?P<message>.*)$")
@@ -109,6 +109,8 @@ def _harness_command(session: _Session, language: str, is_source: bool) -> tuple
     """Return (tool, entry, leading args, support files)."""
     if language == "python":
         return "python", "/opt/ct/harness.py", (), {"harness.py": (_HARNESS / "harness.py").read_text(encoding="utf-8")}
+    if language == "ruby":
+        return "ruby", "/opt/ct/harness.rb", (), {"harness.rb": (_HARNESS / "harness.rb").read_text(encoding="utf-8")}
     if language == "java":
         return "java", _JAVA_HARNESS, (), {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8")}
     if language == "cpp":  # cxx.py compiles /opt/ct/driver.cpp, written for each plan by _observe
@@ -169,8 +171,8 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
     syntax: list[dict[str, str]] = []
     build: list[dict[str, str]] = []
     label = f"Vérification {'de la source' if side == 'source' else 'de la cible'}"
-    if language == "python":
-        tool, entry, _, support = _harness_command(session, "python", side == "source")
+    if language in ("python", "ruby"):
+        tool, entry, _, support = _harness_command(session, language, side == "source")
         support["plan.json"] = json.dumps({"files": files})
         result = session.run(label, side, language, "check", folder, tool, entry, ("compile",), support)
         events = _events(result)
@@ -181,6 +183,9 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
             elif event.get("compile"):
                 build.append({"path": event["path"], "message": event["compile"]})
         messages = ("ast.parse", "Compilation en bytecode (compile). Python ne vérifie pas les types.")
+        if language == "ruby":
+            messages = ("Analyse par l'interpréteur (RubyVM::InstructionSequence, comme ruby -c)",
+                        "Compilation en bytecode de la machine virtuelle Ruby. Ruby ne vérifie pas les types.")
     elif language == "java":
         from languages.java.validator import _SYNTAX
 
@@ -375,7 +380,7 @@ def _compare_functions(
         observed: dict[str, list[dict[str, dict[str, Any]]]] = {"source": [], "target": []}
         for side, language in (("source", model.source_language), ("target", model.target_language)):
             plan = {"cases": [
-                {"id": c["id"], "module": c["path"] if side == "source" else targets[c["path"]], "function": c["function"], "args": c["args"],
+                {"id": c["id"], "module": c["path"] if side == "source" else targets[c["path"]], "function": _target_name(model, side, c["function"]), "args": c["args"],
                  **({"params": c["params"], "returns": c["returns"]} if "params" in c else {})}
                 for c in group
             ]}
@@ -385,11 +390,25 @@ def _compare_functions(
         for case in group:
             first = {side: runs[0][case["id"]] for side, runs in observed.items()}
             varies = [side for side, runs in observed.items() if any(r[case["id"]] != runs[0][case["id"]] for r in runs)]
-            results.append({**{k: case[k] for k in ("path", "function", "args", "origin")}, "source_raises": "error" in first["source"], **first, **_judge(first, varies)})
+            results.append({**{k: case[k] for k in ("path", "function", "args", "origin")}, "source_raises": "error" in first["source"], **first, **_judge(first, varies, _strict(model))})
     return results
 
 
-def _judge(first: dict[str, dict[str, Any]], varies: list[str]) -> dict[str, Any]:
+def _target_name(model: ProjectModel, side: str, name: str) -> str:
+    """The name of a function on one side: a Ruby method `valid?` is `is_valid` in Python."""
+    if side == "target" and model.source_language == "ruby":
+        from languages.ruby.names import python_function_name
+
+        return python_function_name(name)
+    return name
+
+
+def _strict(model: ProjectModel) -> bool:
+    """Ruby and Python have the same values (5 and 5.0, true and nil are distinct on both sides): no normalization."""
+    return model.source_language == "ruby"
+
+
+def _judge(first: dict[str, dict[str, Any]], varies: list[str], strict: bool = False) -> dict[str, Any]:
     def unknown(reason: str) -> dict[str, Any]:
         return {"outcome": "not_comparable", "differences": [], "rules": [], "reason": reason}
 
@@ -405,7 +424,7 @@ def _judge(first: dict[str, dict[str, Any]], varies: list[str]) -> dict[str, Any
         if states["source"] == states["target"]:
             return unknown("Les deux versions ont été arrêtées par une limite.")
         return {"outcome": "different", "differences": ["limit"], "rules": [], "reason": "Une seule des deux versions a atteint une limite."}
-    return compare_calls(first["source"], first["target"])
+    return compare_calls(first["source"], first["target"], strict)
 
 
 # -- tests ---------------------------------------------------------------------------------
@@ -465,6 +484,12 @@ def _entry_commands(
         others = [f for f in _c_files(source_folder, without_main=True, language=language) if f != path] if source_folder else []
         target = ("program", "rust", f"src/bin/{command.split()[-1]}.rs") if command else None
         return ("program", language, path, *others), target
+    if model.source_language == "ruby":  # ruby x.rb, then python run.py x (the launcher of the Python project)
+        for script in translation["launch_scripts"]:
+            parts = (script["target_command"] or "").split(" ", 2)
+            if script["name"] == path and len(parts) == 3:
+                return (path,), (parts[1], parts[2])
+        return (path,), None
     if model.source_language == "javascript":  # node x.js, then node x.ts (Node removes the types)
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         return (path,), (command.removeprefix("node "),) if command else None
@@ -480,7 +505,7 @@ def _compare_programs(
     session: _Session, model: ProjectModel, folders: dict[str, Path], translation: dict[str, Any], targets: dict[str, str], unverified: list[dict[str, str]]
 ) -> list[dict[str, Any]]:
     results = []
-    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++", "c": "native", "rust": "native"}
+    tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++", "c": "native", "rust": "native", "ruby": "ruby"}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in targets:
@@ -521,7 +546,7 @@ def _compare_programs(
         elif states != {"completed"} and len(states) == 1:
             verdict = {"outcome": "not_comparable", "differences": [], "rules": [], "reason": "Les deux versions ont été arrêtées par une limite."}
         else:
-            verdict = compare_runs(first["source"], first["target"])
+            verdict = compare_runs(first["source"], first["target"], strict=_strict(model))
         shown = {side: {**r, "stdout": r["stdout"][:_LOG_LIMIT], "stderr": r["stderr"][:_LOG_LIMIT]} for side, r in first.items()}
         results.append({"path": path, **shown, **verdict})
     return results

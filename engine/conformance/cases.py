@@ -20,6 +20,8 @@ _VALUES: dict[str, list[Any]] = {
     "bool": [True, False],
     # A JavaScript parameter typed unknown accepts any value: several kinds are tried.
     "unknown": [1, "abc", True, 0, "", -2.5, [1, 2]],
+    # A Ruby parameter: any value, nil included; the translation keeps Ruby's behaviour for each kind.
+    "dynamic": [1, "abc", None, 0, "", -2.5, [1, 2], True, 7],
     # C (to Rust): fixed-size integers, each pool within its type; char values are letters and digits.
     "i8": [97, 65, 0, 48, -1, 122, 127], "u8": [97, 65, 0, 48, 255, 122],
     "i16": [1, 0, -1, 7, 2, -8, 1000], "u16": [1, 0, 7, 2, 100, 65535],

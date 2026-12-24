@@ -92,9 +92,25 @@ def same_text(a: str, b: str, rules: set[str]) -> bool:
     return False
 
 
-def compare_calls(source: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]:
+class _Rules(set[str]):
+    """The rules a comparison needed. Strict (Ruby to Python: two languages with the same values), none is allowed:
+    a rule that would be needed makes the part different."""
+
+    def __init__(self, strict: bool) -> None:
+        super().__init__()
+        self.strict = strict
+
+    def keep(self, needed: set[str], differences: list[str], part: str) -> None:
+        if needed and self.strict:
+            if part not in differences:
+                differences.append(part)
+        else:
+            self.update(needed)
+
+
+def compare_calls(source: dict[str, Any], target: dict[str, Any], strict: bool = False) -> dict[str, Any]:
     """Compare one call: result or exception, printed text, and mutated arguments."""
-    rules: set[str] = set()
+    rules = _Rules(strict)
     differences: list[str] = []
     unknown: list[str] = []
     if ("error" in source) != ("error" in target):
@@ -103,36 +119,45 @@ def compare_calls(source: dict[str, Any], target: dict[str, Any]) -> dict[str, A
         if source["error"]["message"] != target["error"]["message"]:
             differences.append("exception_message")
         elif (source["error"]["name"], target["error"]["name"]) == ("UndefinedBehaviour", "Panic"):
-            rules.add("UNDEFINED_BEHAVIOUR")
+            rules.keep({"UNDEFINED_BEHAVIOUR"}, differences, "exception_type")
         elif source["error"]["name"] != target["error"]["name"]:
-            rules.add("EXCEPTION_TYPE")
+            rules.keep({"EXCEPTION_TYPE"}, differences, "exception_type")
     else:
-        same = same_value(source["value"], target["value"], rules)
+        needed: set[str] = set()
+        same = same_value(source["value"], target["value"], needed)
         if same is None:
             unknown.append("valeur retournée non observable")
         elif not same:
             differences.append("value")
-    if not same_text(source["stdout"], target["stdout"], rules):
+        else:
+            rules.keep(needed, differences, "value")
+    needed = set()
+    if not same_text(source["stdout"], target["stdout"], needed):
         differences.append("stdout")
+    rules.keep(needed, differences, "stdout")
     for before, after in zip(source["args_after"], target["args_after"], strict=True):
-        if before["t"] in ("array", "object") and same_value(before, after, rules) is False and "arguments" not in differences:
+        needed = set()
+        if before["t"] in ("array", "object") and same_value(before, after, needed) is False and "arguments" not in differences:
             differences.append("arguments")
         elif before["t"] == "ref" and "arguments" not in differences:  # C++: a variable passed by reference, after the call
-            if after.get("t") != "ref" or same_value(before["v"], after["v"], rules) is False:
+            if after.get("t") != "ref" or same_value(before["v"], after["v"], needed) is False:
                 differences.append("arguments")
+        rules.keep(needed, differences, "arguments")
     return _outcome(differences, unknown, rules)
 
 
-def compare_runs(source: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]:
+def compare_runs(source: dict[str, Any], target: dict[str, Any], strict: bool = False) -> dict[str, Any]:
     """Compare two program runs: exit code, standard output and file changes."""
-    rules: set[str] = set()
-    differences = []
+    rules = _Rules(strict)
+    differences: list[str] = []
     if source["status"] != target["status"]:
         differences.append("status")
     if source["exit_code"] != target["exit_code"]:
         differences.append("exit_code")
-    if not same_text(source["stdout"], target["stdout"], rules):
+    needed: set[str] = set()
+    if not same_text(source["stdout"], target["stdout"], needed):
         differences.append("stdout")
+    rules.keep(needed, differences, "stdout")
     if source["file_changes"] != target["file_changes"]:
         differences.append("files")
     return _outcome(differences, [], rules)

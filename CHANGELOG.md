@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.12.0 — Non publiée (Phase 5 : Ruby → Python)
+
+### Ajouté
+- Ruby → Python, pour un fichier ou un projet. Ruby devient un langage source (sous-ensemble de Ruby 3.3) : premier langage dynamique en source et premier analyseur d'un langage sans accolades (`languages/ruby/` : `lexer.py`, `parser.py`, `lower.py`, `names.py`, `frontend.py`, `adapter.py`).
+- Traduits : méthodes au niveau du fichier (paramètres, valeurs par défaut littérales, dernière expression rendue implicitement, `return`), constantes, entiers, flottants, chaînes et interpolation `"#{…}"`, tableaux, intervalles `a..b`, `a...b` et sans fin, `if`/`elsif`/`else`, `unless`, modificateurs `x if c`, `case`/`when` (valeurs, intervalles, classes), `while`, `until`, `for`, `loop`, `break`, `next`, `times`, `each`, `each_with_index`, `each_char`, `upto`, `downto`, `map`, `select`, `reject`, `count`, `any?`, `all?`, `find`, `sum`, `sort_by`, `inject` avec un bloc d'une expression, `begin`/`rescue`/`ensure`, `raise`, `puts`/`print`/`p`, `require_relative` entre fichiers du projet, `if __FILE__ == $0`.
+- La sémantique de Ruby est gardée par des fonctions `_rb_*` copiées dans le Python produit (seulement celles qu'il utilise, `languages/python/rbrt.py`) : seuls `nil` et `false` sont faux, `a[i]` hors des limites vaut `nil`, division et modulo entiers vers −∞, texte des flottants (`1.0e+20`), `puts` d'un tableau, `p` et `inspect`, messages d'erreur de Ruby 3.3 (`undefined method`, `comparison of Integer with String failed`, `divided by 0`, `nil can't be coerced into Integer`, conversions vers `long`…), hiérarchie des exceptions (`StandardError`, `ArgumentError`, `TypeError`, `ZeroDivisionError`, `RangeError`, `FloatDomainError`, `Math::DomainError`), partagée entre les modules d'un projet. Les paramètres sont de type `dynamic` dans l'IR.
+- Bloqués, avec un diagnostic : classes, modules, `Struct`, hachages, symboles, procs et lambdas, `yield`, méthodes à bloc hors de la liste, chaînes modifiées sur place (`<<` sur une chaîne), variables globales, `def` imbriqués, filtrage par motifs, `rescue` en modificateur, `begin … end while`, `require` de bibliothèques, gems, `format`, `Set`, `Thread`, énumérateurs externes. Avertissements `STRING_MUTATION` (`<<` ou `[]=` sur une valeur qui pourrait être une chaîne) et `RATIONAL_POWER` (`**` négatif, `Rational` en Ruby).
+- Projets Ruby (`.rb`) : chaque fichier devient un module Python (`lib/stats.rb` → `lib/stats.py`, noms réservés renommés : `json.rb` → `json_mod.py`), `require_relative` → import des noms définis par le fichier requis ; une méthode définie dans deux fichiers visibles est refusée (`DUPLICATE_METHOD`). Lanceur source `ruby main.rb` → `python run.py main`.
+- Sandbox : outil `ruby` (`--disable-gems`), politiques `ruby-check` et `ruby-run`. Vérification de la source par `RubyVM::InstructionSequence` (comme `ruby -c`), exécution par un harnais Ruby (`engine/conformance/harness/harness.rb`, mêmes valeurs JSON que le harnais Python, y compris le texte des flottants).
+- Comparaison **stricte** pour Ruby → Python : aucune règle de normalisation (entier et flottant, type d'exception) ne s'applique, puisque le Python produit doit reproduire Ruby à l'identique. Valeurs de test `dynamic` de plusieurs types (entier, chaîne, `nil`, flottant, tableau, booléen).
+- Suite de conformité : sens `ruby->python` (113 cas, catalogue `ruby_to_python.txt` : 72 identiques, 3 avertis, 38 bloqués ; 952 appels comparés, 947 identiques, 5 différents, tous dans les cas avertis). 999 cas en tout.
+- Interface : source « Ruby (sous-ensemble) » (cible Python seulement, coloration Ruby), exemple Ruby → Python ; cible « Python (depuis TypeScript ou Ruby) » dans Traduction et Projets ; ligne Ruby → Python sur l'accueil ; différence « type d'exception » dans le rapport de validation.
+- Tests `tests/test_phase5_ruby_to_python.py` (22) : sorties de Ruby et du Python produit comparées sur l'exemple, les opérateurs, les méthodes et 400 flottants tirés au hasard ; harnais, projet, sandbox, catalogue.
+
+### Modifié
+- Le découpage d'un fichier en éléments (projet bloqué par une fonction) connaît Ruby.
+- Moteur `0.12.0-phase5`.
+
 ## 0.11.0 — Non publiée (Phase 5 : C++ → Rust)
 
 ### Ajouté

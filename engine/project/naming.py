@@ -72,11 +72,12 @@ def plan_layout(paths: list[str], source: str, occupied: set[str], target_langua
 
     directories = {d for p in paths for d in _ancestors(p) if d}
     for path in sorted(paths):
-        original = path.removesuffix(".ts").split("/")
+        stem = re.sub(r"\.(ts|rb)$", "", path)  # TypeScript or Ruby, towards Python
+        original = stem.split("/")
         segments = [_python_identifier(s) for s in original]
         if segments[0] in sys.stdlib_module_names:
             segments[0] += "_mod"
-        if path.removesuffix(".ts") in directories:
+        if stem in directories:
             segments[-1] += "_mod"  # foo.py next to a package foo/ would be unreachable
         if segments != original:
             layout.renamed[path] = "Nom de module Python invalide, ou masquant un module standard ou un paquet"

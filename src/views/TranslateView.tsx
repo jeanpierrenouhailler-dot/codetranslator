@@ -112,6 +112,45 @@ int main(void) {
 }
 `;
 
+const RUBY_SAMPLE = `# Exemple : Ruby -> Python ; nil, blocs, intervalles et exceptions gardent la sémantique de Ruby
+SEUIL = 10
+
+def moyenne(notes)
+  return nil if notes.empty?
+  notes.sum.to_f / notes.size
+end
+
+def mention(note)
+  case note
+  when 16..20 then "très bien"
+  when 12...16 then "bien"
+  when 10...12 then "passable"
+  else "insuffisant"
+  end
+end
+
+def bilan(notes)
+  admis = notes.select { |n| n >= SEUIL }
+  m = moyenne(notes)
+  texte = m.nil? ? "aucune" : m.round(2).to_s
+  "#{admis.length}/#{notes.length} admis, moyenne #{texte}"
+end
+
+def diviser(a, b)
+  a / b
+rescue ZeroDivisionError => e
+  "erreur : #{e.message}"
+end
+
+if __FILE__ == $0
+  notes = [12, 17, 8, 10]
+  puts bilan(notes)
+  puts bilan([])
+  notes.each_with_index { |n, i| puts "#{i + 1}. #{n} #{mention(n)}" }
+  p diviser(7, 2), diviser(-7, 2), diviser(1, 0), 7.0 / 2
+end
+`;
+
 const CPP_SAMPLE = `// Exemple : C++ -> Rust ; références, vecteurs et structures deviennent des emprunts, des Vec et des struct
 #include <algorithm>
 #include <iostream>
@@ -193,7 +232,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
   }, []);
 
   // Only Python and TypeScript translate into each other: other directions have no way back.
-  const canSwap = !['javascript', 'c', 'cpp'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust'].includes(targetLang);
+  const canSwap = !['javascript', 'c', 'cpp', 'ruby'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust'].includes(targetLang);
 
   const handleSwapDirection = () => {
     if (!canSwap) return;
@@ -218,8 +257,9 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     if (val === 'typescript' && ['typescript', 'javascript', 'java', 'cpp', 'rust'].includes(targetLang)) setTargetLang('python');
     if (val === 'javascript') setTargetLang('typescript');
     if (val === 'c' || val === 'cpp') setTargetLang('rust');
+    if (val === 'ruby') setTargetLang('python');
     setFilePath(
-      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c', cpp: 'examples/account.cpp' }[val] ??
+      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c', cpp: 'examples/account.cpp', ruby: 'examples/notes.rb' }[val] ??
         'examples/sample.ctdemo',
     );
     setOutcome(null);
@@ -302,7 +342,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     }
   };
 
-  const monacoSourceLang = ['typescript', 'javascript', 'c', 'cpp'].includes(sourceLang) ? sourceLang : 'python';
+  const monacoSourceLang = ['typescript', 'javascript', 'c', 'cpp', 'ruby'].includes(sourceLang) ? sourceLang : 'python';
   const monacoTargetLang = ['typescript', 'javascript', 'java', 'cpp', 'rust'].includes(targetLang) ? targetLang : 'python';
 
   return (
@@ -313,7 +353,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust et C++ → Rust (sans IA), avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust et Ruby → Python (sans IA), avec validation cible réelle.
           </p>
         </div>
         <div
@@ -365,6 +405,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 <option value="javascript">JavaScript (sous-ensemble)</option>
                 <option value="c">C (sous-ensemble)</option>
                 <option value="cpp">C++ (sous-ensemble)</option>
+                <option value="ruby">Ruby (sous-ensemble)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -390,12 +431,12 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 }}
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="typescript" disabled={['c', 'cpp'].includes(sourceLang)}>TypeScript (sous-ensemble)</option>
+                <option value="typescript" disabled={['c', 'cpp', 'ruby'].includes(sourceLang)}>TypeScript (sous-ensemble)</option>
                 <option value="javascript" disabled={sourceLang !== 'python'}>JavaScript (depuis Python)</option>
                 <option value="java" disabled={sourceLang !== 'python'}>Java (depuis Python)</option>
                 <option value="cpp" disabled={sourceLang !== 'python'}>C++ (depuis Python)</option>
                 <option value="rust" disabled={!['c', 'cpp'].includes(sourceLang)}>Rust (depuis C ou C++)</option>
-                <option value="python" disabled={['javascript', 'c', 'cpp'].includes(sourceLang)}>Python (sous-ensemble)</option>
+                <option value="python" disabled={['javascript', 'c', 'cpp'].includes(sourceLang)}>Python (depuis TypeScript ou Ruby)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -544,6 +585,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
               className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
             >
               C++ → Rust
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('ruby');
+                setTargetLang('python');
+                setFilePath('examples/notes.rb');
+                setSourceCode(RUBY_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              Ruby → Python
             </button>
             <span aria-hidden="true">·</span>
             <button
