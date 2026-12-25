@@ -8,14 +8,14 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.16.0**, non publiée et **pas encore commitée** : R → Python dans l'arbre de travail. 0.15.0 (PHP → Python) est commitée (`cc81a41`, `47d03bf`) et poussée. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.16.0**, non publiée : R → Python commité (`af9e4b1`) et poussé. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.14.0**, le 2026-12-24 (`v0.14.0` sur GitHub), avec `codetranslator_0.14.0_amd64.deb` et `SHA256SUMS` : les onze sens, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté en sandbox). Précédente : 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
 | **Moteur** | `0.16.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 13, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python. |
 | **Conformité** | 1500/1500 cas conformes à l'attendu, 213,3 s, enregistrés le 2026-12-25 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 345 tests en 237 s (2026-12-25, 0.16.0 non commitée), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, Bubblewrap 0.12.0). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 345 tests en 237 s (2026-12-25, 0.16.0, `af9e4b1`), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` 0.14.0 (installé le 2026-12-24 par `sudo apt install`, mise à jour depuis 0.5.1 ; service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -108,7 +108,7 @@ un couple l'exige.
 | 0.13.0 | Perl → Python | `63c5f26` | 118 | `test_phase5_perl_to_python.py` |
 | 0.14.0 | Java → Kotlin | `2b62871` | 117 | `test_phase5_java_to_kotlin.py` |
 | 0.15.0 | PHP → Python | `cc81a41` (+ correctif et doc `47d03bf`) | 131 | `test_phase5_php_to_python.py` |
-| 0.16.0 | R → Python | non commité | 135 | `test_phase5_r_to_python.py` |
+| 0.16.0 | R → Python | `af9e4b1` | 135 | `test_phase5_r_to_python.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -364,7 +364,7 @@ un couple l'exige.
     « non comparé » sous charge), non reproduit ; chaque cas non comparé garde désormais la raison donnée par le
     rapport (champ `not_compared`, repris dans le verdict).
 
-- **R → Python (0.16.0, non commité)** — quatrième langage dynamique en source, même méthode que Ruby, Perl et PHP ;
+- **R → Python (0.16.0, commit `af9e4b1`)** — quatrième langage dynamique en source, même méthode que Ruby, Perl et PHP ;
   demande `Rscript` (R 4.5.0, installé par l'utilisateur le 2026-12-25 avec `sudo apt install --no-install-recommends
   r-base-core` : paquets de base seulement, pas de `jsonlite`) :
   - Analyseur (`languages/r/`) : `lexer.py` (`<-`, `->`, `<<-`, `%op%`, `5L`, `0x`, `1e3`, chaînes et `r"(...)"`,
@@ -613,7 +613,7 @@ un couple l'exige.
     (paramètres → valeur rendue, `foreach` par référence → écriture par clé), expressions régulières `preg_*` (motif
     PCRE → `re`, comme `regex.py` de Perl), `json_encode`/`json_decode`, `mb_*` (chaînes UTF-8), `sprintf` avec
     `%e` large, avertissements et dépréciations (aujourd'hui non reproduits), `switch` avec chute, `$f = 'nom'; $f()`.
-17 quinquies. **R → Python : fait (0.16.0, non commité)**, voir §2. Pistes pour l'étendre : matrices (`matrix`,
+17 quinquies. **R → Python : fait (0.16.0, `af9e4b1`)**, voir §2. Pistes pour l'étendre : matrices (`matrix`,
     `dim`, `apply`, `%*%` → listes de colonnes ou `_RVec` avec `dim`), facteurs (`factor`, `levels`, `table`),
     `data.frame` simple (liste nommée de colonnes de même longueur, `df$col`, `df[i, ]`, `nrow`, `print` en tableau),
     S3 (`structure(class = …)`, `UseMethod`, `print.maclasse`), environnements et `<<-` (cellules Python), expressions
@@ -764,7 +764,7 @@ un couple l'exige.
 
 1. ✅ **Java → Kotlin** (0.14.0) fait, commité (`2b62871`) et poussé ; préversion 0.14.0 publiée et essayée.
 2. ✅ **PHP → Python** (0.15.0) fait, commité (`cc81a41`, puis correctif des affectations enchaînées) et poussé.
-3. ✅ **R → Python** (0.16.0) fait et validé localement ; **à commiter et pousser** quand l'utilisateur le demande.
+3. ✅ **R → Python** (0.16.0) fait, validé localement, commité (`af9e4b1`) et poussé.
 4. 📦 **Préversion 0.16.0** (point 1 bis) si l'utilisateur veut essayer PHP → Python et R → Python depuis le paquet
    installé.
 5. 📥 **MATLAB → Python** (Octave), après accord pour installer `octave` ; puis C# → Java (.NET), un à la fois, en
