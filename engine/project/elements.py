@@ -41,7 +41,8 @@ _TS_START = {"import", "export", "function", "class", "const", "let", "var", "in
 
 def split_elements(language: str, text: str, outline: ModuleOutline) -> list[Element]:
     spans = (_python_spans(text) if language == "python" else _ruby_spans(text) if language == "ruby" else
-             _perl_spans(text) if language == "perl" else _php_spans(text) if language == "php" else _typescript_spans(text))
+             _perl_spans(text) if language == "perl" else _php_spans(text) if language == "php" else _r_spans(text) if language == "r" else
+             _typescript_spans(text))
     elements = []
     for start, end, is_import in spans:
         symbols = [s for s in outline.symbols if start <= s.line <= end]
@@ -140,6 +141,31 @@ def _php_spans(text: str) -> list[tuple[int, int, bool]]:
             end += 1
         spans.append((index + 1, end + 1, line.startswith(("require", "include"))))
         index = end + 1
+    return spans
+
+
+def _r_spans(text: str) -> list[tuple[int, int, bool]]:
+    """Top-level expressions of an R file, from its tree: each runs from its first line to the line before the next one,
+    blank lines and comments at its end left out. A file R cannot read is cut by its layout, as PHP."""
+    from languages.r.lexer import LexError, tokenize
+    from languages.r.parser import ParseFailure, parse
+
+    try:
+        tree = parse(tokenize(text)[0])
+    except (LexError, ParseFailure):
+        return _php_spans(text)
+    lines = text.split("\n")
+    spans: list[tuple[int, int, bool]] = []
+    for index, node in enumerate(tree):
+        start = node.line
+        end = tree[index + 1].line - 1 if index + 1 < len(tree) else len(lines)
+        while end > start and (not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("#")):
+            end -= 1
+        if spans and start <= spans[-1][1]:  # two expressions on one line (a; b): one element
+            spans[-1] = (spans[-1][0], max(end, spans[-1][1]), spans[-1][2])
+            continue
+        first = lines[start - 1].lstrip()
+        spans.append((start, end, first.startswith(("source(", "library(", "require(", "suppressPackageStartupMessages("))))
     return spans
 
 

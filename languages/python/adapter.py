@@ -127,6 +127,10 @@ class PythonAdapter(LanguageAdapter):
             from .from_php import PhpPythonGenerator
 
             return PhpPythonGenerator().generate(module)
+        if module.provenance.source_language == "r":  # R's semantics, reproduced by the helpers of rrt.py
+            from .from_r import RPythonGenerator
+
+            return RPythonGenerator().generate(module)
         return PythonGenerator().generate(module)
 
     def validate(self, file_path: str, content: str) -> ValidationReport:

@@ -47,8 +47,9 @@ DIRECTIONS = {
     "perl->python": ("perl", "python", "perl_to_python.txt"),
     "java->kotlin": ("java", "kotlin", "java_to_kotlin.txt"),
     "php->python": ("php", "python", "php_to_python.txt"),
+    "r->python": ("r", "python", "r_to_python.txt"),
 }
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c", "cpp": ".cpp", "ruby": ".rb", "perl": ".pl", "java": ".java", "php": ".php"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c", "cpp": ".cpp", "ruby": ".rb", "perl": ".pl", "java": ".java", "php": ".php", "r": ".R"}
 CONSTRUCTS = {
     "variables": "Variables et constantes",
     "primitifs": "Types primitifs et opérateurs",
@@ -74,7 +75,7 @@ CONSTRUCTS = {
 # Everything whose change can change a result. Line endings are normalized.
 _FINGERPRINTED = (
     "languages/base.py", "languages/registry.py", "languages/python", "languages/typescript", "languages/javascript",
-    "languages/java", "languages/cpp", "languages/c", "languages/rust", "languages/ruby", "languages/perl", "languages/kotlin", "languages/php", "engine/families.py", "engine/ir", "engine/validation",
+    "languages/java", "languages/cpp", "languages/c", "languages/rust", "languages/ruby", "languages/perl", "languages/kotlin", "languages/php", "languages/r", "engine/families.py", "engine/ir", "engine/validation",
     "engine/core", "engine/project", "engine/analysis", "engine/translation", "engine/conformance/catalog",
     "engine/conformance/harness", "engine/conformance/cases.py", "engine/conformance/compare.py",
     "engine/conformance/validator.py", "engine/conformance/suite.py", "engine/conformance/native_driver.py",

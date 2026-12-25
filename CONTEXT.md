@@ -8,14 +8,14 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.15.0**, non publiée : PHP → Python commité en `cc81a41` ; correction des affectations enchaînées (`$a = $b = [...]`) et documentation dans le commit suivant. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.16.0**, non publiée et **pas encore commitée** : R → Python dans l'arbre de travail. 0.15.0 (PHP → Python) est commitée (`cc81a41`, `47d03bf`) et poussée. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.14.0**, le 2026-12-24 (`v0.14.0` sur GitHub), avec `codetranslator_0.14.0_amd64.deb` et `SHA256SUMS` : les onze sens, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté en sandbox). Précédente : 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
-| **Moteur** | `0.15.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
-| **Sens disponibles** | 12, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python. |
-| **Conformité** | 1365/1365 cas conformes à l'attendu, 194,9 s, enregistrés le 2026-12-24 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 323 tests en 210 s (2026-12-24), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, Bubblewrap 0.12.0). Un premier passage de la 0.15.0 avait échoué une fois : un projet de 12 cas Python → C++ « non comparé » sous la charge de la validation, non reproduit ensuite (seul, sous la même charge, puis dans la validation) ; la suite enregistre désormais la raison d'un cas non comparé (`not_compared`). |
+| **Moteur** | `0.16.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
+| **Sens disponibles** | 13, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python. |
+| **Conformité** | 1500/1500 cas conformes à l'attendu, 213,3 s, enregistrés le 2026-12-25 (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 345 tests en 237 s (2026-12-25, 0.16.0 non commitée), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` 0.14.0 (installé le 2026-12-24 par `sudo apt install`, mise à jour depuis 0.5.1 ; service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -34,13 +34,14 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 | Perl → Python | 118 | 79 | 0 | 39 | 1087 | `perl_to_python.txt` (comparaison stricte + `PERL_NUMBER`, `DIE_EXIT_STATUS` : 1087 identiques) |
 | Java → Kotlin | 117 | 76 | 0 | 41 | 722 | `java_to_kotlin.txt` (comparaison stricte : 722 identiques) |
 | PHP → Python | 131 | 94 | 0 | 37 | 935 | `php_to_python.txt` (comparaison stricte, paires clé-valeur ordonnées : 935 identiques) |
+| R → Python | 135 | 105 | 0 | 30 | 849 | `r_to_python.txt` (comparaison stricte, vecteurs avec type et noms : 849 identiques) |
 
 Un catalogue de couche (`python_to_java.txt`, `python_to_cpp.txt`) garde le **même code** que le catalogue Python et ne
 change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la cible.
 
 ### Connecteurs enregistrés
 
-`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 (cible depuis Python, source vers Kotlin) · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `kotlin` 0.1.0 (cible depuis Java) · `php` 0.1.0 (source vers Python) · `demo-exp` 0.1.0-exp.
+`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 (cible depuis Python, source vers Kotlin) · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `kotlin` 0.1.0 (cible depuis Java) · `php` 0.1.0 (source vers Python) · `r` 0.1.0 (source vers Python) · `demo-exp` 0.1.0-exp.
 
 ---
 
@@ -106,7 +107,8 @@ un couple l'exige.
 | 0.12.0 | Ruby → Python | `ecee737` | 113 | `test_phase5_ruby_to_python.py` |
 | 0.13.0 | Perl → Python | `63c5f26` | 118 | `test_phase5_perl_to_python.py` |
 | 0.14.0 | Java → Kotlin | `2b62871` | 117 | `test_phase5_java_to_kotlin.py` |
-| 0.15.0 | PHP → Python | `cc81a41` (+ correctif et doc) | 131 | `test_phase5_php_to_python.py` |
+| 0.15.0 | PHP → Python | `cc81a41` (+ correctif et doc `47d03bf`) | 131 | `test_phase5_php_to_python.py` |
+| 0.16.0 | R → Python | non commité | 135 | `test_phase5_r_to_python.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -362,9 +364,57 @@ un couple l'exige.
     « non comparé » sous charge), non reproduit ; chaque cas non comparé garde désormais la raison donnée par le
     rapport (champ `not_compared`, repris dans le verdict).
 
+- **R → Python (0.16.0, non commité)** — quatrième langage dynamique en source, même méthode que Ruby, Perl et PHP ;
+  demande `Rscript` (R 4.5.0, installé par l'utilisateur le 2026-12-25 avec `sudo apt install --no-install-recommends
+  r-base-core` : paquets de base seulement, pas de `jsonlite`) :
+  - Analyseur (`languages/r/`) : `lexer.py` (`<-`, `->`, `<<-`, `%op%`, `5L`, `0x`, `1e3`, chaînes et `r"(...)"`,
+    noms avec points ; nombres complexes refusés), `parser.py` (descente récursive, priorités de R, `function`,
+    `\(x)`, `if`/`else` comme expression, arguments vides de `switch`, `::`), `names.py` (noms Python :
+    `is.ok` → `is_ok`), `builtins.py` (≈ 170 fonctions de la base avec leurs paramètres, effets et valeur invisible ;
+    familles refusées avec leur code : `MATRIX_UNSUPPORTED`, `DATAFRAME_UNSUPPORTED`, `FACTOR_UNSUPPORTED`,
+    `OBJECT_UNSUPPORTED`, `METAPROGRAMMING_UNSUPPORTED`, `RANDOM_UNSUPPORTED`, `IO_UNSUPPORTED`,
+    `REGEX_UNSUPPORTED`), `lower.py` (abaissement vers l'IR : opérations → appels d'opérateur `r`, fonctions → `fn`,
+    formes Python → `form` ; appariement des arguments comme R : exact, partiel, positionnel ; valeurs par défaut
+    calculées à l'entrée de la fonction (`_R_MISSING`) quand elles ne dépendent que des paramètres précédents ;
+    variable de boucle lue après la boucle ; `tryCatch` en instruction ou en expression ; `switch` avec repli),
+    `frontend.py` (fichier, projet par `source()`, ordre topologique, cycles, résumé), `adapter.py`.
+  - Générateur : `languages/python/from_r.py` (`RPythonGenerator`) ; fonctions `_r_*` de `languages/python/rrt.py`,
+    copiées par `runtime_code` (seulement celles que le module utilise, avec leurs dépendances).
+  - Faits de R 4.5 vérifiés par l'interpréteur et reproduits : `cat(NULL, "a")` écrit « ` a` » (un séparateur avant
+    chaque argument non `NULL`, même vide) ; `x %% y` et `x %/% y` sont calculés en `long double` (`2147483647L %% 0.1`
+    vaut `0.099999880790710455`) et `1e300 %% 7` avertit « probable complete loss of accuracy in modulus » ;
+    `floor(-0)` et `ceiling(-0.5)` valent `-0` ; `list(1, "a") == TRUE` convertit la liste dans le type de l'autre
+    opérande (`TRUE NA`, sans avertissement) ; `TRUE %in% list(1, "a")` compare des chaînes ; `any("a")` avertit puis
+    vaut `NA`, `any(1L)` n'avertit pas ; `seq_len(c(2, 3))` avertit « first element used » ; `bitwAnd(TRUE, TRUE)` est
+    une erreur ; `sprintf("%x", -42L)` écrit `ffffffd6`, `sprintf("%5.1f", NA)` écrit `   NA`, un argument non
+    utilisé avertit ; `NULL[[1]] <- v` donne toujours une liste ; `median(c("a", "b"))` vaut `NA` avec un avertissement ;
+    `all.equal(c(1, 2), c(1, 2.5))` donne « Mean relative difference: 0.25 » (seuls les éléments différents comptent).
+  - Non reproductible, donc écarté des tests : `NA` combiné à `NaN` par `+` ou `*` donne `NA` ou `NaN` selon le chemin
+    du code de R (la documentation de R le dit « non garanti ») ; la traduction suit le code scalaire (le premier
+    opérande l'emporte ; pour `^`, le second ; pour `%%`, `NA`). `switch("x", "a", "b")` (plusieurs valeurs sans nom,
+    sujet chaîne) donne un message différent au premier appel interprété et aux appels compilés par le JIT de R.
+  - Validation : harnais `harness.R` (lecteur et écrivain JSON en R de base, `parse()` de chaque fichier, appels sous
+    `sink()` vers une connexion, avertissements détournés vers la sortie d'erreur, tests `test*`) ; harnais Python en
+    mode R (`r_value`, `r_encode`) ; types de valeur `rvec` (type, éléments, noms) et `rlist` dans `compare.py` ;
+    comparaison stricte ; valeurs de test `r_value` dans `cases.py` ; politiques `r-check`/`r-run` ; l'outil `rscript`
+    est un petit lanceur Python qui fixe l'environnement de R et lance `/usr/lib/R/bin/exec/R` (montés en plus :
+    `/usr/share/R`, `/etc/R`, `/bin/sh`, `which`, `rm` et les `libblas`/`liblapack` réels derrière
+    `/etc/alternatives`, sans lesquels le paquet `utils` ne se charge pas ; `/usr/lib/R/site-library` est caché).
+  - Projets : `.R`/`.r` dans `TARGETS` (vers Python seulement), résolveur `resolve_source` (chemin littéral depuis la
+    racine, extension `.R`/`.r`, pas de `..`), lanceur `Rscript main.R` → `python run.py main`, découpage en éléments
+    (`_r_spans`).
+  - Suite : catalogue `r_to_python.txt` (135 cas, toutes les constructions ; 849 exécutions comparées, toutes
+    identiques) ; tests `tests/test_phase5_r_to_python.py` (22), dont des comparaisons différentielles avec `Rscript`
+    (opérateurs sur 29 valeurs de tous types paire par paire, 33 fonctions, `sprintf`, `print` et `cat`). Un outil de
+    développement (hors dépôt) a comparé localement les 819 appels des cas « same » du catalogue, entrées automatiques
+    comprises, avant chaque passage en sandbox.
+  - Essayé dans l'application : exemple `notes.R` (traduit, « compilation : ok », 17 cas identiques en sandbox) ;
+    projet `main.R` + `lib/outils.R` détecté « R vers Python » (2 modules traduits sans diagnostic, `parse()` et
+    `compile` réussis, programme et 25 appels identiques en sandbox).
+
 ---
 
-## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin et PHP → Python)
+## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python et R → Python)
 
 1. **Sandbox** : outil dans `BubblewrapRunner.tools` (`sandbox/bubblewrap.py`), version dans `tool_versions`,
    politiques `(langage, "check")` et `(langage, "run")` dans `sandbox/policy.py`.
@@ -390,7 +440,7 @@ un couple l'exige.
    (`package.json`, `package-lock.json` ×2, `pyproject.toml`, `ENGINE_VERSION` et textes de phase dans
    `engine/core/__init__.py`), README, CHANGELOG, CONTEXT, `docs/roadmap.md`, puis proposer le couple suivant.
 
-### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C, C++, Ruby, Perl, Java et PHP)
+### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C, C++, Ruby, Perl, Java, PHP et R)
 
 1. **Analyseur** `languages/<source>/` (ou `languages/<langage>/source/` si le langage est déjà une cible) : lexique,
    analyse syntaxique, abaissement vers l'IR où **toutes les règles implicites deviennent explicites** ; une
@@ -481,6 +531,9 @@ un couple l'exige.
    `SHA256SUMS`, puis `sudo apt install ./release/codetranslator_0.15.0_amd64.deb` par l'utilisateur (après
    `codetranslator stop`) et essai du sens PHP → Python sur le service installé (le `php` du système doit être trouvé
    par le service : `/usr/bin/php`). Mettre à jour le README (section Installation, « dernière : 0.14.0 »).
+   - Si l'on publie directement la 0.16.0 à la place : même chose avec treize sens (l'exemple R est déjà dans
+     `scripts/build_deb.py`, avec `Suggests: … r-base-core`) ; le service installé doit trouver `/usr/bin/Rscript`
+     et `/usr/lib/R/bin/exec/R` (la sandbox lance ce dernier).
    - Les sens C → Rust et C++ → Rust demandent les bibliothèques des sanitizers de gcc (`libasan`, `libubsan`) : à
      vérifier sur une machine sans outils de développement. `kotlinc` n'est pas un paquet Debian : documenté dans le
      README (cherché dans `~/.local/opt/kotlinc`, `~/.local/bin`, `/opt/kotlinc`…), pas embarqué.
@@ -509,7 +562,7 @@ un couple l'exige.
     workflow GitHub n'a jamais tourné. Un échec isolé de la suite sous la charge de `npm run validate` (Python →
     C++, « non comparé ») n'a pas été expliqué : si la raison enregistrée (`not_compared`) le montre de nouveau,
     regarder les durées et la mémoire des unités C++ pendant les compilations `kotlinc` simultanées.
-12. **Durée de la suite** : 194,9 s pour 1365 cas (les 131 cas PHP → Python coûtent environ 5 s seuls) ; 211,2 s pour 1234 cas avant, dont environ 140 s pour les 117 cas Java → Kotlin (chaque cas
+12. **Durée de la suite** : 213,3 s pour 1500 cas (les 135 cas R → Python coûtent environ 12 s seuls) ; 194,9 s pour 1365 cas avant (les 131 cas PHP → Python coûtent environ 5 s seuls) ; 211,2 s pour 1234 cas avant, dont environ 140 s pour les 117 cas Java → Kotlin (chaque cas
     lance `kotlinc` dans une JVM neuve : environ 2,4 s et 365 Mo ; compiler tous les cas dans une seule JVM, ou garder
     un démon de compilation dans la sandbox, réduirait beaucoup ce temps). Avant : 71,0 s pour 1117 cas (61,6 s avant Perl → Python, dont les 118 cas coûtent environ 5 s seuls ; 59,9 s avant Ruby → Python, dont les 113 cas coûtent environ 4 s seuls ; 44,5 s avant C++ → Rust ; les 68 cas JavaScript → TypeScript coûtent
     environ 4 s, les 67 cas C → Rust environ 8 s seuls, les 99 cas C++ → Rust environ 15 s seuls, un projet par cas,
@@ -536,9 +589,9 @@ un couple l'exige.
     stricte), ni de Perl (politiques `perl-*`, harnais `harness.pl`, règles `PERL_NUMBER` et `DIE_EXIT_STATUS`,
     montage de `/usr/share/perl/5.*`), ni de Kotlin (politiques `kotlin-*`, jars montés sur `/opt/kotlinc`), ni de
     PHP (politiques `php-*`, `php -n`, harnais `harness.php`, valeurs `map`, valeurs de test par type déclaré).
-    Aucun document de `docs/` ne mentionne encore Rust, Ruby, Perl, Kotlin ni PHP.
+    Aucun document de `docs/` ne mentionne encore Rust, Ruby, Perl, Kotlin, PHP ni R.
 15. `docs/audit/phase-4.1-conformance.md` décrit la suite à 245 cas (état de l'audit, à garder) : ajouter une page
-    ou une section pour la suite actuelle (douze sens, 1365 cas, catalogues de couche).
+    ou une section pour la suite actuelle (treize sens, 1500 cas, catalogues de couche).
 
 ### 5.4 🔤 Langages (Phase 5)
 
@@ -560,8 +613,14 @@ un couple l'exige.
     (paramètres → valeur rendue, `foreach` par référence → écriture par clé), expressions régulières `preg_*` (motif
     PCRE → `re`, comme `regex.py` de Perl), `json_encode`/`json_decode`, `mb_*` (chaînes UTF-8), `sprintf` avec
     `%e` large, avertissements et dépréciations (aujourd'hui non reproduits), `switch` avec chute, `$f = 'nom'; $f()`.
-17 quinquies. **R → Python : prochain couple proposé** (après accord pour installer `r-base-core`, qui fournit
-    `Rscript` ; l'utilisateur lance `sudo apt install r-base-core`). Même méthode que Ruby, Perl et PHP (§3 et §3 bis) :
+17 quinquies. **R → Python : fait (0.16.0, non commité)**, voir §2. Pistes pour l'étendre : matrices (`matrix`,
+    `dim`, `apply`, `%*%` → listes de colonnes ou `_RVec` avec `dim`), facteurs (`factor`, `levels`, `table`),
+    `data.frame` simple (liste nommée de colonnes de même longueur, `df$col`, `df[i, ]`, `nrow`, `print` en tableau),
+    S3 (`structure(class = …)`, `UseMethod`, `print.maclasse`), environnements et `<<-` (cellules Python), expressions
+    régulières complètes (traduction des motifs ERE/PCRE de R vers `re`), `regmatches`/`regexpr`, `Recall`,
+    évaluation paresseuse réelle (arguments en fonctions sans paramètre, évaluées à la première lecture), `on.exit`,
+    `repeat` avec valeur, `format` de listes, `as.character` des listes de vecteurs (`"c(1, 2)"`).
+    Plan initial, gardé pour mémoire :
     - Ce qui attend : tout est vecteur en R (`x <- 5` est un vecteur de longueur 1), indices à partir de 1, `NA`
       distinct de `NULL` et de `NaN`, recyclage des vecteurs dans les opérations, entiers 32 bits (`5L`, débordement
       → `NA` avec avertissement) et doubles par défaut (`5` est un double), division entière `%/%` et modulo `%%`
@@ -587,10 +646,11 @@ un couple l'exige.
     - Étendre C → Rust : `struct` → `struct`, `enum` → constantes ou `enum`, pointeurs en paramètre de sortie →
       `&mut`, chaînes `const char *` → `&str`.
     - Autres langages présents (vérifié le 2026-12-24 par `command -v`) : aucun en dehors de ceux déjà traduits (Perl 5
-      est fait) ; ni Lua, Go, R, Octave ni .NET (Kotlin installé le 2026-12-24 pour Java → Kotlin, `php-cli` le
-      même jour pour PHP → Python). Les prochains couples demandent donc une installation.
-18. **Demandent une installation (avec accord)** : R → Python (`Rscript`, paquet `r-base-core`), MATLAB → Python
-    (Octave), C# → Java (.NET). Windows 11 et macOS sont disponibles si un couple l'exige.
+      est fait) ; ni Lua, Go, Octave ni .NET (Kotlin installé le 2026-12-24 pour Java → Kotlin, `php-cli` le
+      même jour pour PHP → Python, `r-base-core` le 2026-12-25 pour R → Python). Les prochains couples demandent donc
+      une installation.
+18. **Demandent une installation (avec accord)** : MATLAB → Python (Octave, paquet Debian `octave` ; proposé ensuite : vecteurs et matrices à partir de 1 comme R, mais tout est matrice, `end`,
+    `disp`/`fprintf`, fonctions dans des fichiers `.m`), C# → Java (SDK .NET, absent des dépôts Debian : dépôt de Microsoft). Windows 11 et macOS sont disponibles si un couple l'exige.
 19. **Constructions encore bloquées partout** (prochaines extensions du sous-ensemble) : classes et héritage,
     dictionnaires et ensembles, compréhensions, lambdas, générateurs, `async`, décorateurs, f-strings et méthodes de
     texte, tranches, appartenance (`in`), `pop`/`sorted`, plusieurs blocs `except` (non représentés dans l'IR),
@@ -681,6 +741,19 @@ un couple l'exige.
     sont pas toutes reproduites) ; un nombre de clés ou une profondeur de tableau très grands sont copiés en entier à
     chaque copie (PHP copie à l'écriture) ; le code produit est plus long que le source (fonctions `_php_*`).
 
+24 nonies. **R → Python** : sous-ensemble sans matrices, `data.frame`, facteurs, classes, environnements, `<<-`,
+    métaprogrammation ni expressions régulières complètes (voir §2) ; les arguments sont évalués à l'appel et non à la
+    première lecture : un argument à effet que la fonction pourrait ne pas lire est refusé (`LAZY_ARGUMENT`), mais une
+    **erreur levée par un opérateur** dans un argument jamais lu (`f(1 + "a")` quand `f` ne lit pas son argument) n'est
+    pas détectée : R ne la lèverait pas, la traduction si ; `NA` combiné à `NaN` par `+` ou `*` peut donner l'autre
+    des deux que R (non garanti par R lui-même) ; les chaînes sont triées par point de code, comme R sous
+    `LC_COLLATE=C` (R sous une autre langue trie selon elle) ; les messages sont ceux de R en anglais ; une erreur non
+    rattrapée écrit `Error: message` sans l'appel que R cite (`Error in f(x) :`), sortie d'erreur non comparée ; un
+    avertissement est écrit sur la sortie d'erreur dès qu'il est levé, alors que R l'écrit après l'instruction de
+    premier niveau qui l'a levé (sortie d'erreur non comparée) ; la profondeur de récursion est celle de Python (environ 1000 appels, R en accepte plus) ; un
+    `switch` à plusieurs valeurs sans nom sur une chaîne donne le message des appels compilés par le JIT de R ; le
+    code produit est plus long que le source (fonctions `_r_*`).
+
 ### 5.6 🖥️ Fonctionnalités et plateformes
 
 25. **Fenêtre de bureau** : `apps/desktop` (Tauri 2) n'est qu'un squelette, ni construit ni testé ; il faut
@@ -691,11 +764,13 @@ un couple l'exige.
 
 1. ✅ **Java → Kotlin** (0.14.0) fait, commité (`2b62871`) et poussé ; préversion 0.14.0 publiée et essayée.
 2. ✅ **PHP → Python** (0.15.0) fait, commité (`cc81a41`, puis correctif des affectations enchaînées) et poussé.
-3. 📦 **Préversion 0.15.0** (point 1 bis) si l'utilisateur veut essayer PHP → Python depuis le paquet installé.
-4. 📥 **R → Python** (point 17 quinquies), après accord pour installer `r-base-core` ; puis MATLAB → Python
-   (Octave) et C# → Java (.NET), un à la fois, en demandant l'accord avant chaque téléchargement.
-5. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant une release.
-6. 🔧 **Extensions des sous-ensembles** (points 16 à 17 quater et 19) quand un projet réel en a besoin.
+3. ✅ **R → Python** (0.16.0) fait et validé localement ; **à commiter et pousser** quand l'utilisateur le demande.
+4. 📦 **Préversion 0.16.0** (point 1 bis) si l'utilisateur veut essayer PHP → Python et R → Python depuis le paquet
+   installé.
+5. 📥 **MATLAB → Python** (Octave), après accord pour installer `octave` ; puis C# → Java (.NET), un à la fois, en
+   demandant l'accord avant chaque téléchargement.
+6. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant une release.
+7. 🔧 **Extensions des sous-ensembles** (points 16 à 17 quinquies et 19) quand un projet réel en a besoin.
 
 ---
 
@@ -704,8 +779,8 @@ un couple l'exige.
 - 🧪 Développement : `npm run dev` (port 3000, configuration `codetranslator-dev` de `.claude/launch.json`).
   Paquet installé : `codetranslator` (port 3210).
 - 📦 Paquet : `npm run build:deb` → `release/` (ignoré par git) ; le build déballe, lance et teste le paquet.
-- ✅ Validation : `npm run validate` (environ 4 min, 323 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
+- ✅ Validation : `npm run validate` (environ 4 min, 345 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
   Conformité seule : `python3 -m engine.conformance.suite` (`--write` pour enregistrer, environ 3 min 30).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
-  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl, `harness.php` pour PHP ; `Harness.java` sert aussi à Kotlin).
+  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl, `harness.php` pour PHP, `harness.R` pour R ; `Harness.java` sert aussi à Kotlin).
 - 📚 Audits : `docs/audit/phase-4.1-*.md`. Feuille de route : `docs/roadmap.md`. Historique : `CHANGELOG.md`.

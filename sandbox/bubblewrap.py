@@ -167,6 +167,30 @@ def _system_php() -> str | None:
     return None
 
 
+def _system_r() -> str | None:
+    """R (r-base-core): its executable under /usr/lib/R, started without the shell script of Rscript (/bin/sh is not in the
+    sandbox). Base packages under /usr/lib/R/library (already visible), the shared files under /usr/share/R."""
+    executable = Path("/usr/lib/R/bin/exec/R")
+    if executable.is_file() and (Path("/usr/lib/R/library/base").is_dir()) and Path("/usr/share/R").is_dir():
+        return str(executable)
+    return None
+
+
+# Starts R as Rscript does (R --no-echo --no-restore --file=x --args …), with --vanilla, R's own variables and the
+# locale of the comparison: C.UTF-8 for the characters, LC_COLLATE=C (strings sorted by code point, as the translation),
+# LANGUAGE=en (R's messages in English, whatever the language of the machine).
+_R_LAUNCHER = (
+    "import os, sys\n"
+    "env = {k: v for k, v in os.environ.items() if k != 'LC_ALL'}\n"
+    "env.update(LANG='C.UTF-8', LC_COLLATE='C', LANGUAGE='en', R_HOME='/usr/lib/R', R_SHARE_DIR='/usr/share/R/share',\n"
+    "           LD_LIBRARY_PATH='/opt/tools/rlib',\n"
+    "           R_INCLUDE_DIR='/usr/share/R/include', R_DOC_DIR='/usr/share/R/doc')\n"
+    "args = sys.argv[1:]\n"
+    "command = ['R', '--version'] if args[:1] == ['--version'] else ['R', '--vanilla', '--no-echo', '--no-restore', '--file=' + args[0], '--args', *args[1:]]\n"
+    "os.execve('/usr/lib/R/bin/exec/R', command, env)\n"
+)
+
+
 def _system_ruby() -> str | None:
     """The Ruby interpreter of the system: under /usr, with its library (libruby) and standard library."""
     for candidate in ("/usr/bin/ruby", "/usr/local/bin/ruby"):
@@ -243,6 +267,26 @@ class BubblewrapRunner(SandboxRunner):
             # machine. Warnings go to stderr, as with the php-cli of Debian (display_errors off, log_errors on).
             found["php"] = (["/opt/tools/php", "-n", "-d", "display_errors=0", "-d", "log_errors=1", "-d", "error_reporting=32767"],
                             {php: "/opt/tools/php"})
+        r = _system_r()
+        if r and python:
+            # Rscript is a shell script's client: a short Python program starts R's executable instead (see _R_LAUNCHER).
+            mounts = {python[0]: "/opt/tools/python3", "/usr/share/R": "/usr/share/R"}
+            if os.path.isdir("/etc/R"):
+                mounts["/etc/R"] = "/etc/R"  # R_HOME/etc/Renviron, read at every start
+            # R runs a few commands through /bin/sh: Sys.which() (/usr/bin/which) when utils is loaded, rm for its temporary
+            # folder at exit. Only these are mounted, so that R starts as on the host.
+            for host, guest in (("/bin/sh", "/bin/sh"), ("/usr/bin/which", "/usr/bin/which"), ("/usr/bin/rm", "/opt/tools/rm")):
+                if os.path.exists(host):
+                    mounts[str(Path(host).resolve())] = guest
+            # BLAS and LAPACK are chosen by Debian's alternatives (/etc/alternatives is not mounted): the chosen
+            # libraries are mounted under /opt/tools/rlib, which the launcher puts in LD_LIBRARY_PATH.
+            for library in ("libblas.so.3", "liblapack.so.3"):
+                for folder in ("/usr/lib/x86_64-linux-gnu", "/lib/x86_64-linux-gnu"):
+                    chosen = Path(folder, library)
+                    if chosen.exists():
+                        mounts[str(chosen.resolve())] = f"/opt/tools/rlib/{library}"
+                        break
+            found["rscript"] = (["/opt/tools/python3", "-E", "-s", "-B", "-c", _R_LAUNCHER], mounts)
         compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
         if compilers:
             found["tsc"] = (["/opt/tsc/tsc"], {str(compilers[0].resolve().parent): "/opt/tsc"})
@@ -252,7 +296,7 @@ class BubblewrapRunner(SandboxRunner):
         versions = {}
         tools = (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version"), ("g++", "--version"),
                  ("gcc", "--version"), ("rustc", "--version"), ("ruby", "--version"), ("kotlinc", "-version"),
-                 ("perl", "--version"), ("php", "--version"))
+                 ("perl", "--version"), ("php", "--version"), ("rscript", "--version"))
         wanted = set(only) if only is not None else None
         for tool, flag in tools:
             if tool in self.tools and (wanted is None or tool in wanted):
@@ -336,7 +380,7 @@ class BubblewrapRunner(SandboxRunner):
             "system_paths": libraries,
             "system_links": {p: f"usr{p}" for p in ("/lib", "/lib64") if f"/usr{p}" in libraries},
             # Packages installed on the host would make results depend on the machine.
-            "hidden_paths": [p for p in ("/usr/lib/python3/dist-packages",) if os.path.isdir(p)],
+            "hidden_paths": [p for p in ("/usr/lib/python3/dist-packages", "/usr/lib/R/site-library") if os.path.isdir(p)],
             "tool_mounts": mounts, "policy": policy.to_dict(),
             "seccomp": base64.b64encode(build_filter()).decode(),
         }

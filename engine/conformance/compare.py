@@ -71,6 +71,10 @@ def same_value(a: dict[str, Any], b: dict[str, Any], rules: set[str]) -> bool | 
         if len(a["v"]) != len(b["v"]):
             return False
         pairs = [pair for x, y in zip(a["v"], b["v"], strict=True) for pair in ((x[0], y[0]), (x[1], y[1]))]
+    elif a["t"] == "rlist":  # R: a list, its items and its names
+        if len(a["v"]) != len(b["v"]) or a.get("names") != b.get("names"):
+            return False
+        pairs = list(zip(a["v"], b["v"], strict=True))
     elif a["t"] == "object":
         if set(a["v"]) != set(b["v"]):
             return False
@@ -159,7 +163,7 @@ def compare_calls(source: dict[str, Any], target: dict[str, Any], strict: bool |
     rules.keep(needed, differences, "stdout")
     for before, after in zip(source["args_after"], target["args_after"], strict=True):
         needed = set()
-        if before["t"] in ("array", "object", "map") and same_value(before, after, needed) is False and "arguments" not in differences:
+        if before["t"] in ("array", "object", "map", "rlist", "rvec") and same_value(before, after, needed) is False and "arguments" not in differences:
             differences.append("arguments")
         elif before["t"] == "ref" and "arguments" not in differences:  # C++: a variable passed by reference, after the call
             if after.get("t") != "ref" or same_value(before["v"], after["v"], needed) is False:

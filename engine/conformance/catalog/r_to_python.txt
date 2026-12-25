@@ -1,0 +1,861 @@
+# Catalogue de conformité R -> Python.
+# Chaque cas est traduit dans un projet, puis la source (R 4.5, lancé comme Rscript --vanilla avec LC_COLLATE=C et
+# LANGUAGE=en) et sa traduction (python3) sont exécutées dans la sandbox avec les mêmes entrées. Sans appels déclarés,
+# un paramètre reçoit plusieurs sortes de valeurs (doubles, chaînes, NULL, booléen, vecteurs, liste nommée). Valeurs
+# rendues (type, éléments, noms), sorties et erreurs (message de R) sont comparées.
+# Format : #### id | construction | same/warned/blocked | CODES | [["fonction", [arguments]], ...]
+#### local_variables | variables | same | |
+f <- function(a) {
+  b <- a * 3
+  c <- b + 7
+  c - 1
+}
+#### arrow_assignments | variables | same | | [["f", [2]], ["f", [-1.5]]]
+f <- function(x) {
+  x * 2 -> y
+  z = y + 1
+  w <- v <- z
+  c(x, y, z, w, v)
+}
+#### dotted_names | variables | same | | [["f", [3]], ["f", [0]]]
+f <- function(n.max) {
+  my.total <- 0
+  for (i.k in seq_len(n.max)) my.total <- my.total + i.k
+  my.total
+}
+#### builtin_constants | variables | same | | [["f", []]]
+f <- function() {
+  list(pi = pi, t = T, f = F, l = LETTERS[1:3], m = month.name[12], a = month.abb[1:2], le = letters[26])
+}
+#### module_value | variables | same | | [["f", [10]], ["f", [0.5]]]
+TAUX <- 0.2
+NOM <- "taxe"
+
+f <- function(montant) {
+  paste(NOM, montant * TAUX)
+}
+#### read_before_assignment | variables | blocked | UNDEFINED_VARIABLE |
+f <- function(x) {
+  if (x > 0) y <- 1
+  y
+}
+#### superassignment | variables | blocked | SUPERASSIGN_UNSUPPORTED |
+compteur <- 0
+f <- function() {
+  compteur <<- compteur + 1
+  compteur
+}
+#### double_arithmetic | primitifs | same | |
+f <- function(a) {
+  c(a + 1, a - 2.5, a * 3, a / 4, a^2, -a)
+}
+#### modulo_and_division | primitifs | same | | [["f", [7, 2]], ["f", [-7, 2]], ["f", [7, -2]], ["f", [7.5, 2]], ["f", [5, 0]], ["f", [-5, 0]], ["f", [0, 0]]]
+f <- function(a, b) {
+  list(mod = a %% b, div = a %/% b, q = a / b)
+}
+#### integer_arithmetic | primitifs | same | | [["f", []]]
+f <- function() {
+  a <- 7L
+  b <- 2L
+  list(sum = a + b, typ = typeof(a + b), div = a / b, idiv = a %/% b, typ2 = typeof(a %/% b), mod = -a %% b, pw = typeof(a^b),
+       neg = -a, max = 2147483647L)
+}
+#### integer_overflow | primitifs | same | | [["f", [2147483647]], ["f", [-2147483647]], ["f", [5]]]
+f <- function(x) {
+  n <- as.integer(x)
+  suppressWarnings(n + 1L)
+}
+#### special_doubles | primitifs | same | | [["f", []]]
+f <- function() {
+  list(1 / 0, -1 / 0, 0 / 0, is.nan(0 / 0), is.na(0 / 0), is.finite(c(1, Inf, NA, NaN)), sqrt(-1), Inf - Inf, 1e308 * 10, 5 %/% 0)
+}
+#### na_arithmetic | primitifs | same | | [["f", [1]], ["f", [-3]]]
+f <- function(x) {
+  list(NA + x, NA_integer_ + 1L, NA * 0, NA^0, NA || TRUE, NA && FALSE, x > NA, sum(c(x, NA)), sum(c(x, NA), na.rm = TRUE),
+       mean(c(x, NA, 2), na.rm = TRUE), is.na(NA_character_))
+}
+#### comparisons | primitifs | same | |
+f <- function(a) {
+  list(a == 1, a != 1, a < 2, a >= 0, "b" > "a", "B" < "a", TRUE == 1)
+}
+#### logical_operators | primitifs | same | | [["f", [true, false]], ["f", [false, false]], ["f", [true, true]]]
+f <- function(p, q) {
+  c(p & q, p | q, !p, xor(p, q), isTRUE(p), isFALSE(q), p && q, p || q, any(p, q), all(p, q))
+}
+#### scalar_condition_errors | primitifs | same | | [["f", [true]], ["f", ["oui"]], ["f", [[true, false]]], ["f", [null]], ["f", [1]], ["f", ["TRUE"]]]
+f <- function(x) {
+  if (x) "vrai" else "faux"
+}
+#### short_circuit | primitifs | same | | [["f", [0]], ["f", [5]], ["f", [-1]]]
+f <- function(x) {
+  x > 0 && 10 / x > 1
+}
+#### vectorized_recycling | primitifs | same | | [["f", []]]
+f <- function() {
+  list(1:6 + c(10, 20), c(1, 2, 3) * 2, 1:4 > 2, c(a = 1, b = 2) + c(x = 10, y = 20), suppressWarnings(1:5 + 1:2))
+}
+#### rounding | primitifs | same | |
+f <- function(x) {
+  list(round(x), round(x, 1), signif(x, 2), floor(x), ceiling(x), trunc(x), abs(x))
+}
+#### round_half_even | primitifs | same | | [["f", []]]
+f <- function() {
+  list(round(0.5), round(1.5), round(2.5), round(-2.5), round(0.15, 1), round(2.675, 2), round(1234.5678, -2), signif(0.000123456, 3))
+}
+#### math_functions | primitifs | same | | [["f", [2]], ["f", [0.5]], ["f", [100]]]
+f <- function(x) {
+  c(sqrt(x), exp(x), log(x), log(x, 2), log10(x), log2(x), log1p(x), sin(x), cos(x), tan(x), atan(x))
+}
+#### seq_and_colon | primitifs | same | | [["f", [1, 5]], ["f", [5, 1]], ["f", [0.5, 3]], ["f", [2, 2]]]
+f <- function(a, b) {
+  list(a:b, typeof(a:b), seq(a, b), seq(a, b, length.out = 3), seq_len(3), rev(seq(a, b)))
+}
+#### seq_by | primitifs | same | | [["f", []]]
+f <- function() {
+  list(seq(0, 1, by = 0.25), seq(10, 1, by = -3), seq(2, 8, by = 2), seq(1L, 10L, by = 2L), typeof(seq(1, 10)), seq(5), seq_along(c("a", "b")))
+}
+#### bitwise_operations | primitifs | same | | [["f", [12, 10]], ["f", [255, 15]]]
+f <- function(a, b) {
+  c(bitwAnd(a, b), bitwOr(a, b), bitwXor(a, b))
+}
+#### complex_numbers | primitifs | blocked | UNSUPPORTED_CONSTRUCT |
+f <- function() {
+  z <- 3 + 2i
+  Mod(z)
+}
+#### random_numbers | primitifs | blocked | RANDOM_UNSUPPORTED |
+f <- function() {
+  set.seed(42)
+  sample(1:10, 3)
+}
+#### string_basics | chaines | same | |
+f <- function(s) {
+  list(nchar(s), toupper(s), tolower(s), substr(s, 2, 3), paste0("<", s, ">"))
+}
+#### paste_forms | chaines | same | | [["f", []]]
+f <- function() {
+  list(paste("a", "b"), paste("a", "b", sep = "-"), paste0("x", 1:3), paste(c("a", "b"), collapse = "+"),
+       paste("n", 1:2, sep = "_", collapse = ","), paste("a", character(0)), paste0("a", NULL, "b"), paste(1.5, TRUE, NA))
+}
+#### sprintf_formats | chaines | same | | [["f", [3.14159]], ["f", [-2]], ["f", [1234567.891]]]
+f <- function(x) {
+  c(sprintf("%.2f", x), sprintf("%8.3f|", x), sprintf("%-8.1f|", x), sprintf("%e", x), sprintf("%g", x), sprintf("%+.1f", x),
+    sprintf("%5.1f%%", x), sprintf("%s", x), sprintf("%010.2f", x))
+}
+#### sprintf_integers | chaines | same | | [["f", [42]], ["f", [-7]], ["f", [3.5]]]
+f <- function(n) {
+  c(sprintf("%d", n), sprintf("%5d|", n), sprintf("%-5d|", n), sprintf("%05d", n), sprintf("%x", 255L), sprintf("%X", 255L), sprintf("%o", 8L))
+}
+#### sprintf_vectorized | chaines | same | | [["f", []]]
+f <- function() {
+  list(sprintf("%s=%d", c("a", "b", "c"), 1:3), sprintf("%2$s %1$s", "monde", "bonjour"), sprintf("%s", list("a", 1, TRUE)),
+       sprintf("%5s|%-5s|", "é", "ab"), sprintf("%.3s", "abcdef"), sprintf("%*d", 5, 42L), sprintf("%s", NA), sprintf("%d", NA_integer_))
+}
+#### format_numbers | chaines | same | | [["f", []]]
+f <- function() {
+  list(format(3.14159, nsmall = 2), format(2, nsmall = 2), format(c(1, 10, 100)), format(1234567.891, big.mark = ","),
+       format("a", width = 5), format(TRUE), format(c(-1.5, 2.25)), format(1e-10), format(123456789), format(0.1 + 0.2, digits = 17))
+}
+#### formatc_forms | chaines | same | | [["f", []]]
+f <- function() {
+  c(formatC(3.14159, digits = 2, format = "f"), formatC(5, width = 3, flag = "0", format = "d"), formatC(123456789, format = "d", big.mark = ","),
+    formatC(0.000123, format = "e", digits = 2), formatC("a", width = -5), formatC("ab", width = 4), formatC(42L, format = "d", width = 6))
+}
+#### string_search_replace | chaines | same | |
+f <- function(s) {
+  list(sub("a", "A", s), gsub("[aeiou]", "_", s), grepl("^b", s), grepl("an", s, fixed = TRUE), regexpr_free = startsWith(s, "ba"),
+       endsWith(s, "a"), gsub(".", "-", s, fixed = TRUE))
+}
+#### regex_classes | chaines | same | | [["f", ["Bonjour, le monde 2024 !"]], ["f", ["  a1 b2  "]]]
+f <- function(s) {
+  list(gsub("[[:digit:]]", "#", s), gsub("[[:space:]]+", " ", s), gsub("[^[:alnum:]]", "", s), gsub("[[:punct:]]", "", s),
+       gsub("(\\w+)@(\\w+)", "\\2 at \\1", "alice@exemple"), sub("^\\s+|\\s+$", "", s, perl = TRUE), toupper(gsub("(^|_)([a-z])", "\\2", "snake_case", perl = TRUE)))
+}
+#### strsplit_forms | chaines | same | | [["f", []]]
+f <- function() {
+  list(strsplit("a,b,,c", ","), strsplit(c(x = "a b", y = "c"), " "), strsplit("abc", ""), strsplit("", " "), strsplit("a,b,", ","),
+       strsplit(",a", ","), strsplit("a1b22c", "[0-9]+"), strsplit("a.b", ".", fixed = TRUE), strsplit("abc", NULL)[[1]])
+}
+#### string_utilities | chaines | same | | [["f", []]]
+f <- function() {
+  list(trimws("  x  "), trimws("  x  ", which = "left"), strrep("ab", 3), strrep("-", 0:2), chartr("abc", "xyz", "aabbcc"),
+       casefold("AbC", upper = TRUE), strtoi("ff", 16L), strtoi("777", 8L), strtoi("12"), utf8ToInt("é"), intToUtf8(c(72, 105)),
+       intToUtf8(c(72, 105), multiple = TRUE), rev(strsplit("radar", "")[[1]]), nchar(c("un", "deux", NA)), nchar(NA), toString(1:4),
+       substring("bonjour", 1:3, 3:5), substr("abc", 0, 1), substr("abc", 2, 100))
+}
+#### unicode_strings | chaines | same | | [["f", ["été"]], ["f", ["漢字"]], ["f", ["ascii"]]]
+f <- function(s) {
+  list(nchar(s), toupper(s), substr(s, 1, 1), rev(strsplit(s, "")[[1]]), sprintf("[%-6s]", s), format(s, width = 6))
+}
+#### string_escapes | chaines | same | | [["f", []]]
+f <- function() {
+  s <- "tab\tquote\" backslash\\ unicode\u00e9 nl\n"
+  r <- r"(brut \n "guillemets")"
+  print(s)
+  cat(s)
+  print(r)
+  nchar(s)
+}
+#### regmatches_refused | chaines | blocked | REGEX_UNSUPPORTED |
+f <- function(s) {
+  regmatches(s, regexpr("[0-9]+", s))
+}
+#### regex_alternation_refused | chaines | blocked | REGEX_UNSUPPORTED |
+f <- function(s) {
+  gsub("a|ab", "X", s)
+}
+#### computed_regex_refused | chaines | blocked | REGEX_UNSUPPORTED |
+f <- function(s, motif) {
+  grepl(motif, s)
+}
+#### upper_class_refused | chaines | blocked | REGEX_UNSUPPORTED |
+f <- function(s) {
+  gsub("[[:upper:]]", "", s)
+}
+#### as_conversions | conversions | same | |
+f <- function(x) {
+  list(as.character(x), suppressWarnings(as.numeric(x)), suppressWarnings(as.integer(x)), as.logical(x), is.numeric(x),
+       is.character(x), is.null(x), typeof(x), class(x), mode(x), length(x))
+}
+#### coercion_warning | conversions | same | | [["f", ["12"]], ["f", ["12abc"]], ["f", ["abc"]]]
+f <- function(s) {
+  tryCatch(as.integer(s), warning = function(w) conditionMessage(w))
+}
+#### number_to_text | conversions | same | | [["f", []]]
+f <- function() {
+  c(as.character(0.1 + 0.2), as.character(1e15), as.character(1e-5), as.character(123456.7), as.character(1 / 3), paste(1e6),
+    as.character(100000), as.character(1e5 + 0.1), as.character(-0), as.character(2^53), as.character(TRUE))
+}
+#### print_vectors | conversions | same | | [["f", []]]
+f <- function() {
+  print(1:30)
+  print(c(-0.5, 1e10, 123.456))
+  print(c(a = "x", bb = "yy"))
+  print(c(x = NA, y = 2L))
+  print(seq(0.1, 2.5, by = 0.1))
+  print(character(0))
+  print(NULL)
+  print(c(TRUE, NA))
+  print(letters)
+  print(c(1.123456789, 22.1))
+  print(1e-20)
+  print(100000)
+  print(123456789012)
+  invisible(NULL)
+}
+#### print_lists | conversions | same | | [["f", []]]
+f <- function() {
+  print(list(1, "a", list(x = TRUE, y = NULL)))
+  print(list(a = 1:3, b = list(c = "z"), `d e` = NA))
+  print(list())
+  print(setNames(list(1, 2), c("a", NA)))
+  print(list(list()))
+  invisible(NULL)
+}
+#### cat_values | conversions | same | | [["f", []]]
+f <- function() {
+  cat(1.0, 2.5, 1 / 3, 1e-10, 1e6, 1e5, 123456.7, "\n")
+  cat("a", "b", sep = "")
+  cat("\n")
+  cat(c(1, 2), c("x", "y"), sep = ", ")
+  cat("\n")
+  cat(TRUE, NA, NULL, 3L, "\n")
+  cat("ligne", 1:3, "\n", sep = " ")
+  cat(list(1, "a", TRUE), "\n")
+  writeLines(c("l1", "l2"))
+  writeLines("x", sep = "!\n")
+  invisible(NULL)
+}
+#### print_digits | conversions | same | | [["f", [3.14159265]], ["f", [2]], ["f", [-0.000012345]]]
+f <- function(x) {
+  print(x)
+  print(x, digits = 3)
+  print(c(x, 1000))
+  print(format(x, nsmall = 2))
+  print(round(x, 2))
+  print("texte", quote = FALSE)
+  x
+}
+#### identical_all_equal | conversions | same | | [["f", [1, 1]], ["f", [1, 1.1]], ["f", [1, 1.0000000001]], ["f", [[1, 2], [1, 2.5]]]]
+f <- function(a, b) {
+  stopifnot(is.numeric(a), is.numeric(b))
+  list(identical(a, b), isTRUE(all.equal(a, b)), all.equal(a, b), identical(1L, 1), identical(list(1), list(1)))
+}
+#### function_definition | fonctions | same | |
+carre <- function(x) x^2
+
+f <- function(n) {
+  carre(n) + carre(2)
+}
+#### recursion | fonctions | same | | [["f", [0]], ["f", [1]], ["f", [10]], ["f", [20]]]
+f <- function(n) {
+  if (n < 2) return(n)
+  f(n - 1) + f(n - 2)
+}
+#### early_return | fonctions | same | | [["f", [5]], ["f", [-1]], ["f", [0]]]
+f <- function(x) {
+  if (x < 0) {
+    return("négatif")
+  }
+  for (i in 1:10) {
+    if (i > x) return(i)
+  }
+  "grand"
+}
+#### named_and_partial_arguments | fonctions | same | | [["f", []]]
+g <- function(valeur, puissance = 2, decalage = 0) valeur^puissance + decalage
+
+f <- function() {
+  c(g(3), g(3, 3), g(puissance = 3, valeur = 2), g(2, dec = 10), g(val = 4, p = 0.5), g(decalage = 1, 5))
+}
+#### dots_arguments | fonctions | same | | [["f", []]]
+somme <- function(...) sum(...)
+noms <- function(...) names(list(...))
+compte <- function(x, ...) length(list(...)) + x
+transmet <- function(...) paste(..., sep = "_")
+premier <- function(...) list(...)[[1]]
+
+f <- function() {
+  list(somme(1, 2, 3), noms(a = 1, b = 2), compte(10, "a", "b"), transmet("x", "y"), premier("p", "q"), somme())
+}
+#### dots_after_named | fonctions | same | | [["f", []]]
+g <- function(..., sep = "/") paste(..., sep = sep)
+
+f <- function() {
+  c(g("a", "b"), g("a", "b", sep = "-"), g("x"))
+}
+#### missing_argument_error | fonctions | same | | [["f", [1]]]
+g <- function(a, b) {
+  if (a > 0) a else b
+}
+
+f <- function(x) {
+  g(x, 0)
+}
+#### lazy_argument_refused | fonctions | blocked | LAZY_ARGUMENT |
+g <- function(a, b) {
+  if (a > 0) "positif" else b
+}
+
+f <- function(x) {
+  g(x, stop("jamais évalué par R"))
+}
+#### missing_argument_refused | fonctions | blocked | MISSING_ARGUMENT |
+g <- function(a, b) {
+  a
+}
+
+f <- function(x) {
+  g(x)
+}
+#### function_order_refused | fonctions | blocked | FUNCTION_ORDER |
+--- prog_ordre.R
+resultat <- double(4)
+double <- function(x) x * 2
+
+f <- function() 1
+#### invisible_value | fonctions | same | | [["f", [4]]]
+g <- function(x) invisible(x * 2)
+
+f <- function(x) {
+  g(x)
+  y <- g(x)
+  y + 1
+}
+#### vapply_sapply_named | fonctions | same | | [["f", []]]
+f <- function() {
+  mots <- c("pomme", "banane", "kiwi")
+  list(sapply(mots, nchar), sapply(mots, toupper, USE.NAMES = FALSE), vapply(1:3, function(i) i^2, numeric(1)),
+       vapply(mots, nchar, integer(1)), sapply(list(a = 1:3, b = 4:6), sum), sapply(list(), length), lapply(1:2, function(i) i * 10))
+}
+#### map_filter_reduce | fonctions | same | | [["f", []]]
+f <- function() {
+  list(Map(function(a, b) a + b, 1:3, 4:6), Filter(function(v) v %% 2 == 0, 1:10), Reduce(`+`, 1:5, accumulate = TRUE),
+       Reduce(function(a, b) paste0(b, a), c("a", "b", "c")), do.call(sum, list(1, 2, 3)), Filter(Negate(is.null), list(1, NULL, 2)),
+       do.call(paste, list("a", "b", sep = "-")), Reduce(`*`, 1:5, accumulate = FALSE), identity(5))
+}
+#### environment_refused | fonctions | blocked | OBJECT_UNSUPPORTED |
+f <- function() {
+  e <- new.env()
+  assign("x", 1, envir = e)
+  get("x", envir = e)
+}
+#### eval_refused | fonctions | blocked | METAPROGRAMMING_UNSUPPORTED |
+f <- function() {
+  eval(parse(text = "1 + 1"))
+}
+#### unknown_function_refused | fonctions | blocked | UNSUPPORTED_FUNCTION |
+f <- function(x) {
+  fonction_inconnue(x)
+}
+#### defaults_constant | parametres_defaut | same | | [["f", [1]], ["f", [2, 3]], ["f", [2, 3, "!"]]]
+f <- function(a, b = 10, suffixe = "") {
+  paste0(a + b, suffixe)
+}
+#### defaults_from_parameters | parametres_defaut | same | | [["f", [[1, 2, 3]]], ["f", [[1, 2, 3], [3, 2, 1]]], ["f", [5]]]
+f <- function(x, w = rep(1, length(x)), n = length(x)) {
+  sum(x * w) / n
+}
+#### default_null | parametres_defaut | same | | [["f", []], ["f", ["a"]], ["f", [null]]]
+f <- function(nom = NULL) {
+  if (is.null(nom)) "anonyme" else paste("bonjour", nom)
+}
+#### default_changed_parameter_refused | parametres_defaut | blocked | DEFAULT_UNSUPPORTED |
+f <- function(x, n = length(x)) {
+  x <- c(x, 0)
+  n
+}
+#### anonymous_functions | fonctions_anonymes | same | | [["f", [3]], ["f", [-1]]]
+f <- function(k) {
+  stopifnot(is.numeric(k), length(k) == 1)
+  double <- function(x) x * 2
+  carre <- \(x) x^2
+  c(double(k), carre(k), (function(y) y + 1)(k), sapply(1:3, function(i) i * k))
+}
+#### closures | fonctions_anonymes | same | | [["f", [5]], ["f", [0]]]
+f <- function(n) {
+  fabrique <- function(k) function(x) x + k
+  compose <- function(g, h) function(x) h(g(x))
+  ajoute <- fabrique(n)
+  plus_puis_fois <- compose(ajoute, function(v) v * 10)
+  list(ajoute(1), plus_puis_fois(2), lapply(1:3, function(i) function() i * n)[[2]]())
+}
+#### pipe_operator | fonctions_anonymes | same | | [["f", [[3, 1, 2]]], ["f", [[5]]]]
+f <- function(v) {
+  v |> sort() |> rev() |> paste(collapse = "-")
+}
+#### higher_order_functions | fonctions_anonymes | same | | [["f", []]]
+applique <- function(fn, x) fn(x)
+
+f <- function() {
+  deux_fois <- function(fn) function(x) fn(fn(x))
+  list(applique(sqrt, 16), applique(function(v) v * 2, 21), deux_fois(function(x) x + 3)(1), applique(toupper, "a"))
+}
+#### conditions_chain | conditions | same | |
+f <- function(x) {
+  if (is.numeric(x) && length(x) == 1 && !is.na(x)) {
+    if (x > 0) "positif" else if (x < 0) "négatif" else "nul"
+  } else {
+    "autre"
+  }
+}
+#### if_expression_value | conditions | same | | [["f", [5]], ["f", [1]]]
+f <- function(k) {
+  y <- if (k > 3) "grand" else "petit"
+  z <- if (k > 3) 1
+  list(y, z)
+}
+#### switch_forms | conditions | same | | [["f", ["a"]], ["f", ["b"]], ["f", ["c"]], ["f", ["z"]], ["f", [2]], ["f", [9]]]
+f <- function(x) {
+  switch(x, a = "excellent", b = , c = "correct", "inconnu")
+}
+#### switch_numeric | conditions | same | | [["f", [1]], ["f", [3]], ["f", [4]]]
+f <- function(i) {
+  r <- switch(i, "un", "deux", "trois")
+  if (is.null(r)) "aucun" else r
+}
+#### ifelse_vectorized | conditions | same | | [["f", [[1, -1, 0]]], ["f", [5]]]
+f <- function(v) {
+  list(ifelse(v > 0, "pos", "non"), ifelse(v > 0, 1L, 2.5), ifelse(c(a = TRUE, b = FALSE), "o", "n"))
+}
+#### condition_length_error | conditions | same | | [["f", [[1, 2]]], ["f", [[]]], ["f", [1]]]
+f <- function(v) {
+  tryCatch(if (v > 0) "ok" else "non", error = function(e) conditionMessage(e))
+}
+#### for_loops | boucles | same | |
+f <- function(v) {
+  total <- 0
+  for (x in v) {
+    if (is.numeric(x)) total <- total + x
+  }
+  total
+}
+#### loop_control | boucles | same | | [["f", [10]], ["f", [0]]]
+f <- function(n) {
+  acc <- 0
+  for (i in seq_len(n)) {
+    if (i %% 2 == 0) next
+    if (i > 7) break
+    acc <- acc + i
+  }
+  k <- 0
+  while (TRUE) {
+    k <- k + 1
+    if (k >= 4) break
+  }
+  m <- 0
+  repeat {
+    m <- m + 3
+    if (m > 10) break
+  }
+  c(acc, k, m)
+}
+#### while_loop | boucles | same | | [["f", [100]], ["f", [1]], ["f", [27]]]
+f <- function(n) {
+  stopifnot(is.numeric(n), length(n) == 1, n >= 1, n < 1000)
+  etapes <- 0L
+  while (n != 1) {
+    n <- if (n %% 2 == 0) n / 2 else 3 * n + 1
+    etapes <- etapes + 1L
+  }
+  etapes
+}
+#### for_over_lists | boucles | same | | [["f", []]]
+f <- function() {
+  sortie <- character(0)
+  for (e in list(1, "a", TRUE, NULL)) sortie <- c(sortie, class(e))
+  for (n in c(a = 1, b = 2)) sortie <- c(sortie, n)
+  for (i in seq_len(0)) sortie <- c(sortie, "jamais")
+  sortie
+}
+#### loop_variable_after | boucles | same | | [["f", [3]], ["f", [0]]]
+f <- function(n) {
+  for (i in seq_len(n)) {
+  }
+  for (j in seq_len(n)) j <- j * 10
+  list(i, j)
+}
+#### growing_vector | boucles | same | | [["f", [5]], ["f", [0]]]
+f <- function(n) {
+  v <- integer(0)
+  for (i in seq_len(n)) v[length(v) + 1] <- i * i
+  v
+}
+#### vector_indexing | listes | same | | [["f", [[5, 3, 8, 1]]], ["f", [[2]]]]
+f <- function(x) {
+  list(x[2], x[-1], x[c(TRUE, FALSE)], x[x > 2], x[10], x[0], x[length(x)], rev(x), x[c(1, 1)])
+}
+#### vector_modification | listes | same | | [["f", []]]
+f <- function() {
+  x <- c(10, 20, 30)
+  x[5] <- 50
+  x[-2] <- 0
+  x[x == 0] <- NA
+  y <- c(3L, 7L)
+  y[[2]] <- 10L
+  t1 <- typeof(y)
+  y[2] <- 2.5
+  list(x, is.na(x), sum(is.na(x)), y, t1, typeof(y))
+}
+#### named_vectors | listes | same | | [["f", []]]
+f <- function() {
+  x <- c(b = 2, a = 1, c = 3)
+  names(x)[2] <- "z"
+  list(x, x["c"], x[c("b", "inconnu")], names(sort(x)), which(x > 1), which.max(x), unname(x), setNames(1:3, c("un", "deux", "trois")))
+}
+#### vector_functions | listes | same | |
+f <- function(v) {
+  list(length(v), rev(v), sort(v), order(v), unique(v), duplicated(v), head(v, 2), tail(v, 1), sum(v), max(v), min(v), range(v))
+}
+#### sort_and_order | listes | same | | [["f", []]]
+f <- function() {
+  list(sort(c(3, 1, 2), decreasing = TRUE), order(c(3, 1, NA, 2)), sort(c("banane", "Pomme", "abricot")), order(c(2, 1, 2, 1)),
+       sort(c(b = 2, a = 1)), rev(sort(c(TRUE, FALSE, TRUE))), sort(c(2, NA, 1)))
+}
+#### vector_creation | listes | same | | [["f", []]]
+f <- function() {
+  list(c(1, "a", TRUE), c(1, TRUE, NA), c(list(1), 2), numeric(3), character(2), logical(2), vector("list", 2), integer(0),
+       rep(c("a", "b"), times = 3), rep(1:2, each = 2), rep(c(1, 2), times = c(3, 1)), rep_len(1:3, 7), append(1:3, 99, after = 1))
+}
+#### set_operations | listes | same | | [["f", []]]
+f <- function() {
+  list(1:3 %in% c(2, 3), match(c("b", "z"), c("a", "b")), setdiff(1:5, 2:3), union(c(1, 2), c(2, 3)), intersect(1:5, 4:8),
+       unique(c("a", "b", "a")), is.element(3, 1:5))
+}
+#### statistics | listes | same | | [["f", [[2, 4, 4, 4, 5, 5, 7, 9]]], ["f", [[1.5]]], ["f", [[3, 1, 2]]]]
+f <- function(v) {
+  stopifnot(is.numeric(v))
+  list(mean(v), median(v), var(v), sd(v), cumsum(v), cumprod(v), cummax(v), cummin(v), prod(v), which.min(v))
+}
+#### any_all_which | listes | same | | [["f", []]]
+f <- function() {
+  list(any(c(FALSE, NA, TRUE)), all(c(TRUE, NA)), all(logical(0)), any(logical(0)), which(c(FALSE, TRUE, NA, TRUE)), which(c(a = TRUE, b = FALSE)))
+}
+#### head_tail_negative | listes | same | | [["f", []]]
+f <- function() {
+  list(head(letters, -23), tail(1:10, -7), head(list(1, 2, 3), 2), tail(c(a = 1, b = 2, c = 3), 2))
+}
+#### out_of_bounds_errors | listes | same | | [["f", [1]], ["f", [5]], ["f", [0]], ["f", [-1]]]
+f <- function(i) {
+  tryCatch(list(10, 20)[[i]], error = function(e) conditionMessage(e))
+}
+#### matrix_refused | listes | blocked | MATRIX_UNSUPPORTED |
+f <- function() {
+  m <- matrix(1:6, nrow = 2)
+  m[1, 2]
+}
+#### factor_refused | listes | blocked | FACTOR_UNSUPPORTED |
+f <- function(v) {
+  table(factor(v))
+}
+#### lists_access | dictionnaires | same | | [["f", []]]
+f <- function() {
+  p <- list(nom = "Alice", age = 30, langues = c("fr", "en"))
+  list(p$nom, p[["age"]], p$langues[2], names(p), length(p), p["nom"], p$inconnu, is.null(p$inconnu), p$no)
+}
+#### lists_modification | dictionnaires | same | | [["f", []]]
+f <- function() {
+  p <- list(nom = "Alice", age = 30)
+  p$ville <- "Lyon"
+  p[["age"]] <- 31
+  p$nom <- NULL
+  p[c("x", "y")] <- list(1, 2)
+  q <- list()
+  q[["k"]] <- 1
+  q$m <- "deux"
+  r <- NULL
+  r$a$b <- 5
+  list(p, q, r)
+}
+#### nested_lists | dictionnaires | same | | [["f", [42]], ["f", ["x"]]]
+f <- function(v) {
+  arbre <- list(x = list(y = list(z = v)))
+  arbre$x$y$z <- paste(arbre$x$y$z, "!")
+  arbre[["x"]][["y"]][["w"]] <- TRUE
+  arbre
+}
+#### unlist_and_names | dictionnaires | same | | [["f", []]]
+f <- function() {
+  list(unlist(list(a = 1, b = list(c = 2, d = 3))), unlist(list(a = 1, b = c(x = 2, y = 3), c = c(4, 5), 6)),
+       c(a = c(x = 1, y = 2), b = 3, c(4, 5), d = c(6, 7)), unlist(list(1, "a", TRUE)), names(list(a = 1, 2)))
+}
+#### count_words | dictionnaires | same | | [["f", ["le chat et le chien et le rat"]], ["f", ["un"]]]
+f <- function(texte) {
+  mots <- strsplit(texte, " ")[[1]]
+  compte <- integer(0)
+  for (m in mots) {
+    if (is.na(compte[m])) compte[m] <- 0L
+    compte[m] <- compte[m] + 1L
+  }
+  compte[order(-compte, names(compte))]
+}
+#### dataframe_refused | dictionnaires | blocked | DATAFRAME_UNSUPPORTED |
+f <- function() {
+  d <- data.frame(x = 1:3, y = c("a", "b", "c"))
+  nrow(d)
+}
+#### s4_class_refused | classes | blocked | OBJECT_UNSUPPORTED |
+setClass("Point", representation(x = "numeric", y = "numeric"))
+
+f <- function() {
+  p <- new("Point", x = 1, y = 2)
+  isVirtualClass("Point")
+}
+#### s3_class_refused | classes | blocked | OBJECT_UNSUPPORTED |
+f <- function() {
+  p <- structure(list(x = 1), class = "point")
+  inherits(p, "point")
+}
+#### list_as_record | classes | same | | [["f", [3, 4]], ["f", [0, 0]]]
+point <- function(x, y) list(x = x, y = y)
+norme <- function(p) sqrt(p$x^2 + p$y^2)
+deplace <- function(p, dx) {
+  p$x <- p$x + dx
+  p
+}
+
+f <- function(a, b) {
+  p <- point(a, b)
+  q <- deplace(p, 1)
+  list(norme(p), p$x, q$x)
+}
+#### s3_dispatch_refused | heritage | blocked | OBJECT_UNSUPPORTED |
+aire <- function(forme) UseMethod("aire")
+aire.carre <- function(forme) forme$cote^2
+
+f <- function() {
+  aire(structure(list(cote = 2), class = "carre"))
+}
+#### stop_and_trycatch | exceptions | same | | [["f", [1, 2]], ["f", [1, 0]]]
+divise <- function(a, b) {
+  if (b == 0) stop("division par zéro")
+  a / b
+}
+
+f <- function(a, b) {
+  r <- tryCatch(divise(a, b), error = function(e) {
+    cat("Erreur :", conditionMessage(e), "\n")
+    NA
+  })
+  r
+}
+#### uncaught_error | exceptions | same | | [["f", [-1]], ["f", [2]]]
+f <- function(x) {
+  if (x < 0) stop("valeur négative : ", x)
+  sqrt(x)
+}
+#### warning_handling | exceptions | same | | [["f", ["12"]], ["f", ["abc"]]]
+f <- function(s) {
+  res <- tryCatch({
+    warning("attention")
+    "pas atteint"
+  }, warning = function(w) paste("capturé :", conditionMessage(w)), finally = cat("fini\n"))
+  w <- tryCatch(as.integer(s), warning = function(w) conditionMessage(w))
+  list(res, w, suppressWarnings(as.numeric(s)))
+}
+#### error_messages_of_r | exceptions | same | | [["f", []]]
+f <- function() {
+  m <- function(e) conditionMessage(e)
+  list(tryCatch(1 + "a", error = m), tryCatch(list(1)[[3]], error = m), tryCatch(sqrt("a"), error = m),
+       tryCatch(stopifnot(1 == 2), error = m), tryCatch(stopifnot("x doit être positif" = -1 > 0), error = m),
+       tryCatch(if (NA) 1, error = m), tryCatch(stop("a", "b", 1), error = m), tryCatch(as.numeric(list(1, 2:3)), error = m),
+       tryCatch(sum("a"), error = m), tryCatch(c(1)[[5]], error = m), tryCatch(-"a", error = m), tryCatch(!"a", error = m))
+}
+#### try_silent | exceptions | same | | [["f", []]]
+f <- function() {
+  try(log(-1), silent = TRUE)
+  try(stop("oups"), silent = TRUE)
+  cat("après try\n")
+  tryCatch(stop("a"), error = function(e) print(e$message))
+  "fin"
+}
+#### trycatch_finally_order | exceptions | same | | [["f", [true]], ["f", [false]]]
+f <- function(echec) {
+  tryCatch({
+    cat("début\n")
+    if (echec) stop("échec")
+    cat("milieu\n")
+    "valeur"
+  }, error = function(e) {
+    cat("gestionnaire\n")
+    "rattrapé"
+  }, finally = {
+    cat("finally\n")
+  })
+}
+#### calling_handlers_refused | exceptions | blocked | OBJECT_UNSUPPORTED |
+f <- function() {
+  withCallingHandlers(warning("w"), warning = function(w) invokeRestart("muffleWarning"))
+}
+#### source_project_file | modules | same | | [["f", [3]], ["f", [-2]]]
+--- lib/outils.R
+carre <- function(x) x^2
+SEUIL <- 5
+--- calcul.R
+source("lib/outils.R")
+
+f <- function(x, seuil = SEUIL) {
+  if (carre(x) > seuil) "grand" else "petit"
+}
+#### source_chain | modules | same | | [["f", [2]]]
+--- base.R
+un <- function() 1
+--- milieu.R
+source("base.R")
+deux <- function() un() + 1
+--- haut.R
+source("milieu.R")
+
+f <- function(x) {
+  deux() * x + un()
+}
+#### library_base_packages | modules | same | | [["f", [[1, 2, 3, 4]]]]
+library(stats)
+library(utils)
+
+f <- function(v) {
+  stopifnot(is.numeric(v))
+  c(median(v), sd(v), head(v, 1))
+}
+#### namespace_prefix | modules | same | | [["f", [[3, 1, 2]]]]
+f <- function(v) {
+  stopifnot(is.numeric(v))
+  c(base::sum(v), stats::median(v), utils::tail(v, 1))
+}
+#### package_refused | modules | blocked | PACKAGE_UNSUPPORTED |
+library(dplyr)
+
+f <- function(x) x
+#### source_unresolved | modules | blocked | IMPORT_UNRESOLVED |
+source("absent.R")
+
+f <- function(x) x
+#### source_with_effects_refused | modules | blocked | SOURCE_EFFECT,IMPORT_UNRESOLVED |
+--- effets.R
+cat("chargé\n")
+g <- function() 1
+--- utilise.R
+source("effets.R")
+
+f <- function() g()
+#### io_refused | modules | blocked | IO_UNSUPPORTED |
+f <- function() {
+  readLines("donnees.txt")
+}
+#### mapply_refused | async | blocked | MATRIX_UNSUPPORTED |
+f <- function() {
+  mapply(function(a, b) a + b, 1:3, 4:6)
+}
+#### sys_time_refused | async | blocked | IO_UNSUPPORTED |
+f <- function() {
+  debut <- Sys.time()
+  Sys.sleep(0.1)
+  Sys.time() - debut
+}
+#### iterator_with_closure | generateurs | same | | [["f", [3]], ["f", [0]]]
+f <- function(n) {
+  stopifnot(is.numeric(n), length(n) == 1, n < 100)
+  suivant <- function(i) if (i < n) i + 1 else NULL
+  valeurs <- c()
+  i <- 0
+  repeat {
+    i <- suivant(i)
+    if (is.null(i)) break
+    valeurs <- c(valeurs, i)
+  }
+  valeurs
+}
+#### seq_along_iteration | generateurs | same | | [["f", [["a", "b", "c"]]], ["f", [[]]]]
+f <- function(v) {
+  sortie <- character(0)
+  for (i in seq_along(v)) sortie[i] <- paste0(i, ":", v[[i]])
+  sortie
+}
+#### apply_family_as_comprehension | comprehensions | same | | [["f", [[1, 2, 3, 4, 5, 6]]], ["f", [[]]]]
+f <- function(v) {
+  list(sapply(v, function(x) x^2), v[v %% 2 == 0], unlist(lapply(v, function(x) if (x > 3) x)), vapply(v, function(x) x > 2, logical(1)))
+}
+#### function_wrapper | decorateurs | same | | [["f", [4]]]
+f <- function(x) {
+  trace <- function(fn) {
+    function(x) {
+      cat("appel avec", x, "\n")
+      fn(x)
+    }
+  }
+  carre_trace <- trace(function(v) v^2)
+  carre_trace(x)
+}
+#### replacement_function_refused | decorateurs | blocked | UNSUPPORTED_CONSTRUCT |
+`second<-` <- function(x, value) {
+  x[2] <- value
+  x
+}
+
+f <- function(v) {
+  second(v) <- 0
+  v
+}
+#### nested_structures | types_complexes | same | | [["f", []]]
+f <- function() {
+  inventaire <- list(
+    list(nom = "vis", prix = 0.1, quantite = 100L),
+    list(nom = "écrou", prix = 0.05, quantite = 250L)
+  )
+  total <- 0
+  for (article in inventaire) total <- total + article$prix * article$quantite
+  noms <- vapply(inventaire, function(a) a$nom, character(1))
+  list(total = total, noms = noms, premier = inventaire[[1]])
+}
+#### typed_checks | types_complexes | same | |
+f <- function(x) {
+  list(is.list(x), is.vector(x), is.atomic(x), is.function(x), is.logical(x), length(x) == 1, class(x), typeof(x))
+}
+#### visibility_mixed_refused | types_complexes | blocked | VISIBILITY_UNSUPPORTED |
+--- prog_visibilite.R
+g <- function(x) {
+  if (x > 0) x else invisible(x)
+}
+g(1)
+
+f <- function() 1

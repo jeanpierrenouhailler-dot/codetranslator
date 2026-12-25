@@ -156,6 +156,13 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
         name="php-run", timeout_seconds=10, max_cpu_seconds=8, max_memory_mb=256, max_processes=16,
         allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
     ),
+    ("r", "check"): ExecutionPolicy(  # parse() of each file, by the harness: nothing executed
+        name="r-check", timeout_seconds=30, max_cpu_seconds=30, max_memory_mb=512, max_processes=16, max_stdout_bytes=MB,
+    ),
+    ("r", "run"): ExecutionPolicy(
+        name="r-run", timeout_seconds=20, max_cpu_seconds=15, max_memory_mb=512, max_processes=16,
+        allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+    ),
 }
 
 

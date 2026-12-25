@@ -37,6 +37,8 @@ _VALUES: dict[str, list[Any]] = {
     # (lists and associative arrays).
     "php_value": [1, "abc", None, 0, "", -2.5, [1, 2], True, "12", 7, {"a": 1, "b": "x"}, "0"],
     "php_array": [[3, 1, 2], [], ["a"], {"x": 1, "y": 2}, [1.5, "2", None]],
+    # R: a parameter accepts any value: numbers (doubles), strings, booleans, NULL, vectors, a named list.
+    "r_value": [1, "abc", None, 0, "", -2.5, [1, 2], True, [3, 1, 2], ["a", "b"], 7, {"a": 1, "b": "x"}],
 }
 _PHP_KINDS = {"int": "int", "float": "float", "string": "string", "bool": "bool", "array": "php_array"}
 

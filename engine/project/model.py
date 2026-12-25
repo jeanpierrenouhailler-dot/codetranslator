@@ -28,7 +28,7 @@ from .naming import TargetLayout, plan_layout
 TARGETS = {
     "python": ("typescript", "javascript", "java", "cpp"), "typescript": ("python",), "javascript": ("typescript",),
     "c": ("rust",), "cpp": ("rust",), "ruby": ("python",), "perl": ("python",), "java": ("kotlin",),
-    "php": ("python",),
+    "php": ("python",), "r": ("python",),
 }
 # Headers of C and C++: read with the files that include them, never translated on their own.
 HEADER_EXTENSIONS = {"c": (".h",), "cpp": (".h", ".hpp", ".hh")}

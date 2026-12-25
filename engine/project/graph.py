@@ -39,6 +39,11 @@ class ModuleResolver:
             return self._perl(specifier)
         if self.language == "php":
             return self._php(importer, specifier)
+        if self.language == "r":  # source("lib/x.R"): from the folder where the program runs, the root of the project
+            from languages.r.frontend import resolve_source
+
+            path = resolve_source(self.paths, specifier)
+            return Resolution("internal", path) if path else Resolution("unresolved")
         if self.language == "java":
             from languages.java.source.frontend import resolve_java
 

@@ -51,7 +51,91 @@ def php_value(value):
     return value
 
 
+# R mode (a program translated from R): the values are those of rrt.py (sys.modules["_r_values"]): a vector of
+# length 1 without names is a Python bool, int, float or str, a longer one an RVec, a list an RList, NA an RNA.
+R = False
+
+
+def r_shared():
+    return sys.modules.get("_r_values")
+
+
+def r_value(value):
+    """A value of the plan (JSON) as harness.R gives it to the source: a number is a double, an array of numbers
+    (strings, booleans) a vector, any other array a list, an object a named list."""
+    shared = r_shared()
+    if isinstance(value, bool) or isinstance(value, str) or value is None:
+        return value
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, dict):
+        return shared.RList([r_value(v) for v in value.values()], list(value.keys()))
+    if not value:
+        return shared.RList([], None)
+    kinds = {bool if isinstance(v, bool) else float if isinstance(v, (int, float)) else str if isinstance(v, str) else None for v in value}
+    if len(kinds) == 1 and None not in kinds:
+        items = [r_value(v) for v in value]
+        if len(items) == 1:
+            return items[0]
+        kind = kinds.pop()
+        return shared.RVec({bool: "logical", float: "double", str: "character"}[kind], items, None)
+    return shared.RList([r_value(v) for v in value], None)
+
+
+def r_double(value):
+    if value != value:
+        return "nan"
+    if value in (math.inf, -math.inf):
+        return "inf" if value > 0 else "-inf"
+    if value == 0 and math.copysign(1, value) < 0:
+        return "-0"
+    return "%.17g" % value
+
+
+def r_item(value, kind):
+    if value is None:
+        return None
+    if kind == "integer":
+        return str(value)
+    if kind == "double":
+        return r_double(value)
+    if kind == "character":
+        return value[:LIMIT]
+    return value
+
+
+def r_encode(value, depth=0):
+    shared = r_shared()
+    if value is None:
+        return {"t": "null"}
+    kinds = {bool: "logical", int: "integer", float: "double", str: "character"}
+    if type(value) in kinds:
+        kind = kinds[type(value)]
+        return {"t": "rvec", "v": {"type": kind, "items": [r_item(value, kind)]}}
+    if shared is not None and type(value) is shared.RNA:
+        return {"t": "rvec", "v": {"type": value.type, "items": [None]}}
+    if shared is not None and type(value) is shared.RVec:
+        if len(value.items) > LIMIT:
+            return {"t": "opaque", "v": value.type}
+        out = {"type": value.type, "items": [r_item(v, value.type) for v in value.items]}
+        if value.names is not None:
+            out["names"] = list(value.names)
+        return {"t": "rvec", "v": out}
+    if shared is not None and type(value) is shared.RList:
+        if len(value.items) > LIMIT or depth >= 20:
+            return {"t": "opaque", "v": "list"}
+        result = {"t": "rlist", "v": [r_encode(v, depth + 1) for v in value.items]}
+        if value.names is not None:
+            result["names"] = list(value.names)
+        return result
+    if callable(value):
+        return {"t": "opaque", "v": "closure"}
+    return {"t": "opaque", "v": type(value).__name__}
+
+
 def encode(value, depth=0):
+    if R:
+        return r_encode(value, depth)
     if PHP and type(value).__name__ == "_PhpArray" and type(value) is php_array_class():
         if len(value) > LIMIT or depth >= 20:
             return {"t": "opaque", "v": "array"}
@@ -83,6 +167,9 @@ def load(path):
 
 
 def error(exc):
+    shared = r_shared() if R else None
+    if shared is not None and type(exc) in (shared.RError, shared.RWarning):  # the classes of R's conditions
+        return {"name": "simpleError" if type(exc) is shared.RError else "simpleWarning", "message": exc.message[:LIMIT]}
     return {"name": type(exc).__name__, "message": str(exc)[:LIMIT]}
 
 
@@ -114,7 +201,7 @@ def calls(plan):
             except BaseException as exc:
                 emit(id=case["id"], state="unavailable", error=error(exc))
                 continue
-            args = [php_value(a) for a in case["args"]] if PHP else case["args"]
+            args = [php_value(a) for a in case["args"]] if PHP else [r_value(a) for a in case["args"]] if R else case["args"]
             try:
                 result["value"] = encode(function(*args))
             except BaseException as exc:
@@ -161,5 +248,6 @@ if __name__ == "__main__":
         PLAN = json.load(handle)
     sys.path[0] = os.getcwd()
     PHP = bool(PLAN.get("php"))
+    R = bool(PLAN.get("r"))
     {"compile": compile_all, "calls": calls, "tests": tests}[sys.argv[1]](PLAN)
     emit(id="", state="end")
