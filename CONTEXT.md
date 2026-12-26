@@ -8,7 +8,7 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.17.0**, non publiée : MATLAB → Python commité et poussé. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.17.0**, non publiée : MATLAB → Python commité (`20edb63`) et poussé. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.14.0**, le 2026-12-24 (`v0.14.0` sur GitHub), avec `codetranslator_0.14.0_amd64.deb` et `SHA256SUMS` : les onze sens, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté en sandbox). Précédente : 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
@@ -113,7 +113,7 @@ un couple l'exige.
 | 0.14.0 | Java → Kotlin | `2b62871` | 117 | `test_phase5_java_to_kotlin.py` |
 | 0.15.0 | PHP → Python | `cc81a41` (+ correctif et doc `47d03bf`) | 131 | `test_phase5_php_to_python.py` |
 | 0.16.0 | R → Python | `af9e4b1` | 135 | `test_phase5_r_to_python.py` |
-| 0.17.0 | MATLAB → Python | non commité | 110 | `test_phase5_matlab_to_python.py` |
+| 0.17.0 | MATLAB → Python | `20edb63` | 110 | `test_phase5_matlab_to_python.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -417,7 +417,7 @@ un couple l'exige.
     projet `main.R` + `lib/outils.R` détecté « R vers Python » (2 modules traduits sans diagnostic, `parse()` et
     `compile` réussis, programme et 25 appels identiques en sandbox).
 
-- **MATLAB → Python (0.17.0, non commité)** — cinquième langage dynamique en source, même méthode que R ; la référence
+- **MATLAB → Python (0.17.0, commit `20edb63`)** — cinquième langage dynamique en source, même méthode que R ; la référence
   est **GNU Octave 9.4.0** (MATLAB lui-même n'est pas sur la machine), installé par l'utilisateur le 2026-12-25 avec
   `sudo apt install --no-install-recommends octave` (`octave-cli --norc --quiet`, m-files dans
   `/usr/share/octave/9.4.0/m/`) :
@@ -728,7 +728,7 @@ un couple l'exige.
       `r_to_python.txt`, tests `test_phase5_r_to_python.py` avec comparaisons différentielles contre `Rscript`.
     - Bloquer d'abord : `data.frame`, facteurs, `apply`/`lapply` sauf cas simples, environnements, S3/S4/R5,
       évaluation non standard (`substitute`, `quote`), graphiques, `library()` hors base.
-17 sexies. **MATLAB → Python : fait (0.17.0)**, voir §2. Pistes pour l'étendre : nombres complexes (paire de
+17 sexies. **MATLAB → Python : fait (0.17.0, `20edb63`)**, voir §2. Pistes pour l'étendre : nombres complexes (paire de
     flottants dans `_MArray`, affichage `1 + 2i` d'Octave), entiers typés (`int32`… : saturation et arrondi de
     MATLAB), tableaux à N dimensions, `classdef` simple (propriétés, méthodes, valeur contre `handle`), fonctions
     imbriquées (variables partagées → cellules Python), `global`/`persistent` (attribut de module), `containers.Map`
@@ -876,7 +876,7 @@ un couple l'exige.
 1. ✅ **Java → Kotlin** (0.14.0) fait, commité (`2b62871`) et poussé ; préversion 0.14.0 publiée et essayée.
 2. ✅ **PHP → Python** (0.15.0) fait, commité (`cc81a41`, puis correctif des affectations enchaînées) et poussé.
 3. ✅ **R → Python** (0.16.0) fait, validé localement, commité (`af9e4b1`) et poussé.
-4. ✅ **MATLAB → Python** (0.17.0) fait, validé localement, commité et poussé.
+4. ✅ **MATLAB → Python** (0.17.0) fait, validé localement, commité (`20edb63`) et poussé.
 5. 📦 **Préversion 0.17.0** (point 1 bis, avec quatorze sens) si l'utilisateur veut essayer PHP → Python, R → Python
    et MATLAB → Python depuis le paquet installé.
 6. 📥 **C# → Java** (.NET), après accord pour installer le SDK .NET (dépôt de Microsoft) ; ensuite proposer le couple
