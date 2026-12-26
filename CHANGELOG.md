@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.19.0 — Non publiée (Phase 5 : Python → Rust)
+## 0.19.0 — 2026-12-26, préversion (Phase 5 : Python → Rust)
+
+Préversion publiée avec `codetranslator_0.19.0_amd64.deb` et `SHA256SUMS` : première préversion depuis 0.14.0, elle
+réunit les cinq sens ajoutés depuis (PHP → Python 0.15.0, R → Python 0.16.0, MATLAB → Python 0.17.0, C# → Java 0.18.0,
+Python → Rust 0.19.0), soit **seize sens** en tout.
+
+### Publication
+- `npm run build:deb` : paquet de 9,7 Mo, déballé et lancé avec un dossier personnel vide (moteur `0.19.0-phase5`, sandbox disponible) ; dans chacun des seize sens, un fichier est traduit, compilé et exécuté des deux côtés en sandbox : `no_difference` partout.
+- Installation simulée par `apt-get -s` : mise à jour 0.14.0 → 0.19.0 acceptée, dépendances inchangées (`nodejs >= 22.18`, `python3 >= 3.11`, `bubblewrap`, `systemd`, `util-linux`, `xdg-utils`), outils des langages en `Suggests`.
+- README : badge et section Installation à 0.19.0 (vérification `sha256sum -c SHA256SUMS`, mise à jour depuis 0.14.0), tableau des prochains couples.
+
 
 ### Ajouté
 - Python → Rust, pour un fichier ou un projet, sans installation (rustc était déjà là pour C → Rust). Générateur `languages/rust/from_python.py` (`PythonRustGenerator`), choisi par le connecteur Rust quand l'IR vient de Python ; il réutilise le front Python et les règles du générateur C++ (exceptions, analyse des chemins de retour), sans les copier.
@@ -20,7 +30,7 @@
 ### Modifié
 - `validate_rust_code` vérifie aussi le programme d'un fichier traduit depuis Python (`run_main`).
 - Échafaudage Cargo : commentaires, `BUILD-rust.md` et racine de bibliothèque selon la source (C, C++ ou Python) ; `rustc` 1.77 au moins depuis Python (`f64::round_ties_even`).
-- Paquet Debian : exemple Python → Rust ajouté aux vérifications de `npm run build:deb` (pas encore construit en 0.19.0), description à seize sens.
+- Paquet Debian : exemple Python → Rust ajouté aux vérifications de `npm run build:deb`, description à seize sens ; construit et vérifié pour la préversion (voir « Publication »).
 - Moteur `0.19.0-phase5`.
 
 ### Corrigé (avant publication)

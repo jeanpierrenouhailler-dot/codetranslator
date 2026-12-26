@@ -8,15 +8,15 @@ Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.19.0**, non publiée : Python → Rust commité (`6d92844`) et poussé. 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
-| **Dernière préversion publiée** | **0.14.0**, le 2026-12-24 (`v0.14.0` sur GitHub), avec `codetranslator_0.14.0_amd64.deb` et `SHA256SUMS` : les onze sens, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté en sandbox). Précédente : 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
+| **Version des sources** | **0.19.0**, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication. 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
+| **Dernière préversion publiée** | **0.19.0**, le 2026-12-26 (`v0.19.0` sur GitHub), avec `codetranslator_0.19.0_amd64.deb` (9,7 Mo) et `SHA256SUMS` : les **seize sens**, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`). Précédentes : 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
 | **Moteur** | `0.19.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 16, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java. |
 | **Conformité** | 1864/1864 cas conformes à l'attendu, 236,4 s, enregistrés le 2026-12-26 (`engine/conformance/results/conformance.json`). |
 | **Dernière validation** | `npm run validate` : **VALIDÉ**, 400 tests en 261 s (2026-12-26, 0.19.0), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
-| **Paquet installé sur la machine** | `codetranslator` 0.14.0 (installé le 2026-12-24 par `sudo apt install`, mise à jour depuis 0.5.1 ; service sur le port 3210). |
+| **Paquet installé sur la machine** | `codetranslator` 0.14.0 (installé le 2026-12-24 par `sudo apt install`, mise à jour depuis 0.5.1 ; service sur le port 3210). **La 0.19.0 n'est pas encore installée** : à faire par l'utilisateur (`codetranslator stop`, puis `sudo apt install ./release/codetranslator_0.19.0_amd64.deb`), voir §5.1. |
 
 ### Détail de la suite de conformité (dernière exécution)
 
@@ -119,6 +119,7 @@ un couple l'exige.
 | 0.17.0 | MATLAB → Python | `20edb63` | 110 | `test_phase5_matlab_to_python.py` |
 | 0.18.0 | C# → Java | `b9a68c1` | 90 | `test_phase5_csharp_to_java.py` |
 | 0.19.0 | Python → Rust | `6d92844` | 164 | `test_phase5_python_to_rust.py` |
+| 0.19.0 | 📦 Préversion publiée (`v0.19.0`, `.deb` + `SHA256SUMS`, seize sens) | commit « docs: release 0.19.0 » | — | vérifiée par `npm run build:deb` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -719,34 +720,33 @@ un couple l'exige.
 
 ### 5.1 📦 Paquet et release (priorité)
 
-1. **Préversion 0.14.0 : publiée** le 2026-12-24 (`v0.14.0`). `npm run build:deb` vérifie maintenant les onze sens
-   depuis le paquet déballé (un fichier par sens traduit, compilé et exécuté des deux côtés en sandbox : tous
-   `no_difference` sur cette machine) ; installation simulée par `apt-get -s` (mise à jour de 0.5.1 acceptée).
-   Corrigé à cette occasion : le lanceur imposait un `PATH` système, le service installé ne trouvait pas le `rustc`
-   de rustup ; `~/.cargo/bin` et `~/.local/bin` sont ajoutés après les dossiers du système.
-   - **Installé et essayé** le 2026-12-24 : mise à jour 0.5.1 → 0.14.0 par `sudo apt install` (avis sans
-     conséquence d'apt : le `.deb` du dossier personnel est lu en root, `_apt` n'y ayant pas accès) ; le service
-     systemd reçoit `PATH=/usr/local/bin:/usr/bin:/bin:~/.cargo/bin:~/.local/bin` ; les onze sens passent sur le
-     service installé (`no_difference`, outils trouvés : tsc, javac, g++, gcc, rustc, ruby, perl, kotlinc).
-   - Petit reste : `/api/v1/health` répond encore `"phase": "4"` (texte figé dans `server.ts`).
-1 bis. **Préversion 0.15.0 (PHP → Python) : à faire.** `scripts/build_deb.py` contient déjà l'exemple PHP (douze
-   sens vérifiés par `npm run build:deb`), `Suggests: … php-cli` et la description à douze sens. Étapes : `npm run
-   build:deb`, vérifier les douze sens depuis le paquet déballé, tag `v0.15.0`, release GitHub avec le `.deb` et
-   `SHA256SUMS`, puis `sudo apt install ./release/codetranslator_0.15.0_amd64.deb` par l'utilisateur (après
-   `codetranslator stop`) et essai du sens PHP → Python sur le service installé (le `php` du système doit être trouvé
-   par le service : `/usr/bin/php`). Mettre à jour le README (section Installation, « dernière : 0.14.0 »).
-   - Si l'on publie directement la 0.16.0 à la place : même chose avec treize sens (l'exemple R est déjà dans
-     `scripts/build_deb.py`, avec `Suggests: … r-base-core`) ; le service installé doit trouver `/usr/bin/Rscript`
-     et `/usr/lib/R/bin/exec/R` (la sandbox lance ce dernier).
-   - Ou directement la 0.17.0 : quatorze sens (l'exemple MATLAB est déjà dans `scripts/build_deb.py`, avec
-     `Suggests: … octave`) ; le service installé doit trouver `/usr/bin/octave-cli`, `/usr/share/octave` et
-     `/usr/lib/x86_64-linux-gnu/octave` (ce que vérifie `_system_octave` dans `sandbox/bubblewrap.py`).
-   - Ou directement la 0.18.0 : quinze sens (l'exemple C# est dans `scripts/build_deb.py`, avec `Suggests: …
-     dotnet-sdk-10.0`, paquet du dépôt de Microsoft) ; le service installé doit trouver `/usr/share/dotnet` avec
-     `dotnet`, `sdk/*/Roslyn/bincore/csc.dll` et `packs/Microsoft.NETCore.App.Ref` (ce que vérifie `_system_dotnet`).
+1. **Préversion 0.19.0 : publiée** le 2026-12-26 (`v0.19.0`, seize sens). `npm run build:deb` a construit
+   `release/codetranslator_0.19.0_amd64.deb` (9,7 Mo, environ 1 min), l'a déballé et lancé avec un dossier personnel
+   vide (moteur `0.19.0-phase5`, sandbox disponible), puis a traduit, compilé et exécuté des deux côtés en sandbox un
+   fichier par sens : `no_difference` dans les seize (outils trouvés : node, tsc, python, java, g++, gcc, rustc, ruby,
+   perl, kotlinc, php, rscript, octave, csharp). Installation simulée par `apt-get -s` : mise à jour 0.14.0 → 0.19.0
+   acceptée. `SHA256SUMS` de la release : `b44c0035d4f4de7a1d0cd3a619df1652d6ec15e1c1f4c408569b60c2284f0252`
+   (écrit à part : le `release/SHA256SUMS` local, plus ancien, n'a pas été modifié).
+   - **Reste à faire par l'utilisateur** : `codetranslator stop`, puis
+     `sudo apt install ./release/codetranslator_0.19.0_amd64.deb`, puis `codetranslator` ; essayer sur le service
+     installé (port 3210) les cinq sens nouveaux pour un paquet : PHP → Python, R → Python, MATLAB → Python,
+     C# → Java, Python → Rust. Le service doit trouver `/usr/bin/php`, `/usr/bin/Rscript` et `/usr/lib/R/bin/exec/R`,
+     `/usr/bin/octave-cli` avec `/usr/share/octave` et `/usr/lib/x86_64-linux-gnu/octave` (`_system_octave`),
+     `/usr/share/dotnet` avec `dotnet`, `csc.dll` et `packs/Microsoft.NETCore.App.Ref` (`_system_dotnet`), et le
+     `rustc` de rustup (`~/.cargo/bin`, ajouté au `PATH` du service depuis 0.14.0).
    - Les sens C → Rust et C++ → Rust demandent les bibliothèques des sanitizers de gcc (`libasan`, `libubsan`) : à
      vérifier sur une machine sans outils de développement. `kotlinc` n'est pas un paquet Debian : documenté dans le
-     README (cherché dans `~/.local/opt/kotlinc`, `~/.local/bin`, `/opt/kotlinc`…), pas embarqué.
+     README (cherché dans `~/.local/opt/kotlinc`, `~/.local/bin`, `/opt/kotlinc`…), pas embarqué. Le SDK .NET vient
+     du dépôt de Microsoft (`packages-microsoft-prod.deb`), pas de Debian.
+   - Petit reste : `/api/v1/health` répond encore `"phase": "4"` (texte figé dans `server.ts`).
+1 bis. **Préversion 0.14.0** (2026-12-24, onze sens), gardée pour mémoire : la vérification des sens depuis le paquet
+   déballé date d'elle ; corrigé alors : le lanceur imposait un `PATH` système et le service installé ne trouvait pas
+   le `rustc` de rustup (`~/.cargo/bin` et `~/.local/bin` ajoutés après les dossiers du système). Installée le
+   2026-12-24 (mise à jour 0.5.1 → 0.14.0 par `sudo apt install` ; avis sans conséquence d'apt : le `.deb` du dossier
+   personnel est lu en root, `_apt` n'y ayant pas accès) et essayée : les onze sens passent sur le service installé.
+1 ter. **Prochaine préversion** : à chaque nouveau couple, ajouter un exemple à `SNIPPETS` de `scripts/build_deb.py`,
+   le paquet du langage à `Suggests`, et passer la description au nouveau nombre de sens ; publier quand
+   l'utilisateur le demande (tag `vX.Y.Z`, release GitHub en préversion avec le `.deb` et `SHA256SUMS`).
 2. **Finir l'essai du paquet installé** : `codetranslator`, `status`, le service et le dossier de données
    fonctionnent ; restent l'entrée de menu, `stop`, la désinstallation et la réinstallation.
 3. **Node.js** : le paquet demande Node >= 22.18, absent de Debian 13 (Node 20). Choisir entre embarquer Node et
@@ -1034,8 +1034,8 @@ un couple l'exige.
 4. ✅ **MATLAB → Python** (0.17.0) fait, validé localement, commité (`20edb63`) et poussé.
 5. ✅ **C# → Java** (0.18.0) fait, validé localement, commité (`b9a68c1`) et poussé.
 6. ✅ **Python → Rust** (0.19.0) fait, validé localement, commité (`6d92844`) et poussé.
-7. 📦 **Préversion 0.19.0** (point 1 bis, avec seize sens) si l'utilisateur veut essayer PHP → Python, R → Python,
-   MATLAB → Python, C# → Java et Python → Rust depuis le paquet installé.
+7. ✅ **Préversion 0.19.0 publiée** (seize sens, §5.1 point 1) ; 👤 reste à l'installer et à essayer les cinq sens
+   nouveaux sur le service installé (par l'utilisateur, `sudo` nécessaire).
 8. ☕ **Java → Python** proposé ensuite (aucune installation) ; puis les autres couples entre langages présents
    (§5.4, point 17 bis), et ceux qui demandent une installation (point 18), un à la fois, avec accord avant chaque
    téléchargement.
@@ -1049,6 +1049,8 @@ un couple l'exige.
 - 🧪 Développement : `npm run dev` (port 3000, configuration `codetranslator-dev` de `.claude/launch.json`).
   Paquet installé : `codetranslator` (port 3210).
 - 📦 Paquet : `npm run build:deb` → `release/` (ignoré par git) ; le build déballe, lance et teste le paquet.
+  Publication : tag `vX.Y.Z` poussé, `gh release create vX.Y.Z --prerelease` avec le `.deb` et un `SHA256SUMS`
+  du seul paquet publié ; corps de la release : installation, outils par sens, nouveautés, vérifications, limites.
 - ✅ Validation : `npm run validate` (environ 4 min 30, 400 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
   Conformité seule : `python3 -m engine.conformance.suite` (`--write` pour enregistrer, environ 3 min 30).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
