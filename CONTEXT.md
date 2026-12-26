@@ -8,7 +8,7 @@ Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.18.0**, non publiée : C# → Java fait et validé localement, **pas encore commité**. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.18.0**, non publiée : C# → Java commité (`b9a68c1`) et poussé. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.14.0**, le 2026-12-24 (`v0.14.0` sur GitHub), avec `codetranslator_0.14.0_amd64.deb` et `SHA256SUMS` : les onze sens, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté en sandbox). Précédente : 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
@@ -115,7 +115,7 @@ un couple l'exige.
 | 0.15.0 | PHP → Python | `cc81a41` (+ correctif et doc `47d03bf`) | 131 | `test_phase5_php_to_python.py` |
 | 0.16.0 | R → Python | `af9e4b1` | 135 | `test_phase5_r_to_python.py` |
 | 0.17.0 | MATLAB → Python | `20edb63` | 110 | `test_phase5_matlab_to_python.py` |
-| 0.18.0 | C# → Java | (à commiter) | 90 | `test_phase5_csharp_to_java.py` |
+| 0.18.0 | C# → Java | `b9a68c1` | 90 | `test_phase5_csharp_to_java.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -494,7 +494,7 @@ un couple l'exige.
     listées comme dépendances externes « sans équivalent démontré » (statut `builtin` ajouté au résolveur), et
     `assert` était refusé.
 
-- **C# → Java (0.18.0, pas encore commité)** — premier langage source compilé vers une cible déjà générée depuis Python ;
+- **C# → Java (0.18.0, commit `b9a68c1`)** — premier langage source compilé vers une cible déjà générée depuis Python ;
   la référence est le SDK .NET 10.0.405 (runtime 10.0.16, `csc` de Roslyn puis `dotnet`), installé par l'utilisateur
   depuis le dépôt de Microsoft (`packages-microsoft-prod.deb`, puis `sudo apt install dotnet-sdk-10.0`). Télémétrie
   coupée partout (`DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_NOLOGO=1`), culture invariante, messages en anglais.
@@ -809,7 +809,7 @@ un couple l'exige.
     `feval` d'un nom littéral connu, texte d'aide après « Invalid call to » (tiré de la documentation d'Octave),
     caractères 128 à 255 (octets bruts sur la sortie, ordre d'octet signé), `fliplr`/`flipud` d'une poignée,
     avertissement « lcm: possible loss of precision » (non reproduit).
-17 septies. **C# → Java : fait (0.18.0, à commiter)**, voir §2. Pistes pour l'étendre : héritage de classes
+17 septies. **C# → Java : fait (0.18.0, `b9a68c1`)**, voir §2. Pistes pour l'étendre : héritage de classes
     (`virtual`/`override` → méthodes Java, `abstract`, `base.M()`) et interfaces (le front Java devra les représenter
     aussi pour Java → Kotlin), `struct` (copie à l'affectation : classe Java avec copie explicite), `enum` → `enum`
     Java (avec `ToString` du nom), `record` → `record`, `Dictionary<K, V>` → `LinkedHashMap` (ordre d'insertion de
@@ -971,7 +971,7 @@ un couple l'exige.
 2. ✅ **PHP → Python** (0.15.0) fait, commité (`cc81a41`, puis correctif des affectations enchaînées) et poussé.
 3. ✅ **R → Python** (0.16.0) fait, validé localement, commité (`af9e4b1`) et poussé.
 4. ✅ **MATLAB → Python** (0.17.0) fait, validé localement, commité (`20edb63`) et poussé.
-5. ✅ **C# → Java** (0.18.0) fait et validé localement ; à commiter et pousser sur demande.
+5. ✅ **C# → Java** (0.18.0) fait, validé localement, commité (`b9a68c1`) et poussé.
 6. 📦 **Préversion 0.18.0** (point 1 bis, avec quinze sens) si l'utilisateur veut essayer PHP → Python, R → Python,
    MATLAB → Python et C# → Java depuis le paquet installé.
 7. 🦀 **Python → Rust** proposé ensuite (aucune installation) ; puis les autres couples entre langages présents
