@@ -27,17 +27,26 @@ REPEAT = 2  # each side runs twice: a result that varies on its own cannot be co
 _HARNESS = Path(__file__).with_name("harness")
 _LOG_LIMIT = 20_000
 _SIDE = {"source": "source", "target": "cible"}
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb", "perl": ".pl", "kotlin": ".kt", "php": ".php", "r": ".R", "matlab": ".m"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb", "perl": ".pl", "kotlin": ".kt", "php": ".php", "r": ".R", "matlab": ".m", "csharp": ".cs"}
 # Tools of each language, whose versions go into the report.
 _TOOLS = {
     "python": ("python",), "typescript": ("node", "tsc"), "javascript": ("node", "tsc"), "java": ("java",), "cpp": ("g++",),
     "c": ("gcc",), "rust": ("rustc",), "ruby": ("ruby",), "perl": ("perl",), "kotlin": ("kotlinc",),
-    "php": ("php",), "r": ("rscript",), "matlab": ("octave",),
+    "php": ("php",), "r": ("rscript",), "matlab": ("octave",), "csharp": ("csharp",),
 }
 _GCC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:\s][^:]*\.(?:[ch]|cpp|cc|cxx|hpp|hh)):(?P<line>\d+):(?:\d+:)? (?:fatal )?error: (?P<message>.*)$")
 _JAVAC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:]+\.java):(?P<line>\d+): error: (?P<message>.*)$")
 # The JVM is started without the source launcher's own compilation of the files of /work: Harness.java compiles them itself.
 _JAVA_HARNESS = "/opt/ct/Harness.java"
+# csc: `path(line,column): error CS0000: message`; the codes of the parser (CS1xxx that are not about types).
+_CSC_LINE = re.compile(r"^(?:/work/)?(?P<path>[^(:]+\.cs)\((?P<line>\d+),\d+\): error (?P<code>CS\d{4}): (?P<message>.*)$")
+_CSC_SYNTAX = frozenset({
+    "CS1001", "CS1002", "CS1003", "CS1009", "CS1010", "CS1011", "CS1012", "CS1013", "CS1014", "CS1015", "CS1017", "CS1018",
+    "CS1019", "CS1020", "CS1021", "CS1022", "CS1024", "CS1025", "CS1026", "CS1027", "CS1028", "CS1029", "CS1031", "CS1032",
+    "CS1033", "CS1034", "CS1035", "CS1036", "CS1037", "CS1038", "CS1039", "CS1040", "CS1041", "CS1043", "CS1044", "CS1055",
+    "CS1056", "CS1073", "CS1512", "CS1513", "CS1514", "CS1515", "CS1517", "CS1519", "CS1520", "CS1521", "CS1524", "CS1525",
+    "CS1526", "CS1527", "CS1528", "CS1529", "CS1551", "CS1553", "CS1597", "CS1609", "CS1646", "CS1733", "CS8124",
+})
 _TSC_LINE = re.compile(r"^(?P<path>[^()]+)\((?P<line>\d+),\d+\): error TS(?P<code>\d+): (?P<message>.*)$")
 DISCLAIMER = (
     "Ce rapport décrit ce qui a été observé sur les cas exécutés. Il ne garantit pas l'équivalence des deux programmes : "
@@ -121,6 +130,8 @@ def _harness_command(session: _Session, language: str, is_source: bool) -> tuple
         return "rscript", "/opt/ct/harness.R", (), {"harness.R": (_HARNESS / "harness.R").read_text(encoding="utf-8")}
     if language == "matlab":  # octave: octave-cli --norc (sandbox/bubblewrap.py)
         return "octave", "/opt/ct/harness.m", (), {"harness.m": (_HARNESS / "harness.m").read_text(encoding="utf-8")}
+    if language == "csharp":  # csharp.py compiles the project and harness.cs with csc, then runs them on .NET
+        return "csharp", "", (), _csharp_support()
     if language in ("java", "kotlin"):  # Kotlin: the same harness, with the Kotlin compiler on its class path
         return language, _JAVA_HARNESS, (), {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8")}
     if language == "cpp":  # cxx.py compiles /opt/ct/driver.cpp, written for each plan by _observe
@@ -145,6 +156,10 @@ def _perl_inc(language: str, folder: Path) -> dict[str, list[str]]:
 
 def _cpp_support() -> dict[str, str]:
     return {name: (_HARNESS / name).read_text(encoding="utf-8") for name in ("cxx.py", "harness.hpp")}
+
+
+def _csharp_support() -> dict[str, str]:
+    return {name: (_HARNESS / name).read_text(encoding="utf-8") for name in ("csharp.py", "harness.cs")}
 
 
 def _native_support() -> dict[str, str]:
@@ -232,6 +247,14 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
                 (syntax if any(m in match["message"] for m in _SYNTAX) else build).append(item)
         complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
         messages = ("Erreurs de syntaxe signalées par javac", "Types vérifiés par javac (compilation complète)")
+    elif language == "csharp":
+        result = session.run(label, side, language, "check", folder, "csharp", "check", (), _csharp_support())
+        for line in (result.stdout + "\n" + result.stderr).splitlines():
+            if match := _CSC_LINE.match(line.strip()):
+                item = {"path": match["path"], "message": f"Ligne {match['line']} : {match['code']} {match['message']}"}
+                (syntax if match["code"] in _CSC_SYNTAX else build).append(item)
+        complete = result.status == "completed" and (result.exit_code == 0 or bool(syntax or build))
+        messages = ("Erreurs de syntaxe signalées par csc (Roslyn)", "Types vérifiés par csc (compilation complète, .NET)")
     elif language == "kotlin":
         from languages.kotlin.validator import LINE
         from languages.kotlin.validator import OPTIONS as KOTLIN_OPTIONS
@@ -363,6 +386,9 @@ def _observe(session: _Session, side: str, language: str, folder: Path, mode: st
         support["plan.json"] = json.dumps(plan)
         result = session.run(label, side, language, "run", folder, "native", mode, (language,), support)
         return _events(result), result.status
+    if language == "csharp":
+        result = session.run(label, side, language, "run", folder, tool, mode, (), support)
+        return _events(result), result.status
     result = session.run(label, side, language, "run", folder, tool, entry, (*lead, mode), support)
     return _events(result), result.status
 
@@ -392,7 +418,8 @@ def _compare_functions(
             for s in symbols if s.kind != "function" or not s.exported
         )
         functions[path] = [f for f in listed if f.exported and not (is_test_file(path) and f.name.lower().startswith("test"))
-                           and not (model.source_language == "java" and f.name == "main")]  # main: compared as a program
+                           and not (model.source_language == "java" and f.name == "main")  # main: compared as a program
+                           and not (model.source_language == "csharp" and f.name == "Main")]
     cases = check_user_cases(user_cases, {p: {f.name for f in items} for p, items in functions.items()})
     for path, items in functions.items():
         for function in items:
@@ -400,7 +427,7 @@ def _compare_functions(
             if reason and not any(c["path"] == path and c["function"] == function.name for c in cases):
                 unverified.append({"path": path, "element": function.name, "reason": f"Fonction non appelée : {reason}."})
             cases += [{"path": path, "function": function.name, "args": row, "origin": "automatic"} for row in rows]
-        for cls in model.linked[path].module.classes if model.source_language == "java" else ():  # objects: built by their callers
+        for cls in model.linked[path].module.classes if model.source_language in ("java", "csharp") else ():  # objects: built by their callers
             for method in cls.methods:
                 if not method.is_static or method.visibility == "private":
                     element = f"{cls.name}.{'constructeur' if method.name == '<init>' else method.name}"
@@ -438,9 +465,9 @@ def _compare_functions(
                  **(_matlab_call(model, c) if model.source_language == "matlab" else {}),
                  **({"params": c["params"], "returns": c["returns"]} if "params" in c else {}),
                  **({"context": contexts.get((c["path"], c["function"]), "scalar")} if model.source_language == "perl" else {}),
-                 **({"class": model.linked[c["path"]].module.name} if model.source_language == "java" else {})}
+                 **({"class": model.linked[c["path"]].module.name} if model.source_language in ("java", "csharp") else {})}
                 for c in group
-            ], **({"raw_names": True} if model.source_language == "java" else {}), **({"php": True} if model.source_language == "php" else {}),
+            ], **({"raw_names": True} if model.source_language == "java" else {}), **({"csharp": True} if model.source_language == "csharp" else {}), **({"php": True} if model.source_language == "php" else {}),
                **({"r": True} if model.source_language == "r" else {}), **({"matlab": True} if model.source_language == "matlab" else {})}
             for attempt in range(REPEAT):
                 events, status = _observe(session, side, language, folders[side], "calls", plan, f"Appels de {named} ({_SIDE[side]}, passage {attempt + 1})")
@@ -468,6 +495,10 @@ def _target_name(model: ProjectModel, side: str, name: str, path: str = "") -> s
     function as Python does; Octave calls the function of a file by the name of the file."""
     if model.source_language == "matlab":
         return posixpath.splitext(posixpath.basename(path))[0] if side == "source" else name
+    if side == "target" and model.source_language == "csharp":  # Java's camelCase
+        from languages.csharp.names import java_method
+
+        return java_method(name)
     if side == "target" and model.source_language == "ruby":
         from languages.ruby.names import python_function_name
 
@@ -494,7 +525,7 @@ def _strict(model: ProjectModel) -> bool | str:
         return "perl"
     if model.source_language == "matlab":
         return "matlab"  # classes and sizes compared, Octave's help text after « Invalid call to » left out (named)
-    return model.source_language in ("ruby", "java", "php", "r")  # Java and Kotlin: the same JVM values; PHP: 5 and 5.0 differ too; R: typed vectors
+    return model.source_language in ("ruby", "java", "php", "r", "csharp")  # Java and Kotlin: the same JVM values; PHP: 5 and 5.0 differ too; R: typed vectors
 
 
 def _judge(first: dict[str, dict[str, Any]], varies: list[str], strict: bool | str = False) -> dict[str, Any]:
@@ -523,18 +554,23 @@ def _run_tests(session: _Session, model: ProjectModel, folders: dict[str, Path],
     outcomes: dict[str, dict[str, dict[str, Any]]] = {}
     for side, language in (("source", model.source_language), ("target", model.target_language)):
         modules = [{"key": p, "module": p if side == "source" else targets[p],
-                    **({"class": model.linked[p].module.name} if model.source_language == "java" and p in model.linked else {})}
+                    **({"class": model.linked[p].module.name} if model.source_language in ("java", "csharp") and p in model.linked else {})}
                    for p in paths if side == "source" or p in targets]
         found: dict[str, dict[str, Any]] = {}
         if modules:
             plan = {"modules": modules, **({"raw_names": True} if model.source_language == "java" else {}),
+                    **({"csharp": True} if model.source_language == "csharp" else {}),
                     **({"php": True} if model.source_language == "php" else {}), **({"r": True} if model.source_language == "r" else {}),
                     **({"matlab": True} if model.source_language == "matlab" else {})}
             events, status = _observe(session, side, language, folders[side], "tests", plan, f"Tests ({_SIDE[side]})")
             for event in events:
                 if event.get("id"):
                     stopped = {"state": "failed", "message": f"Arrêté par une limite ({status})."}
-                    found[event["id"]] = stopped if event["state"] == "start" else event
+                    key = event["id"]
+                    if side == "source" and model.source_language == "csharp" and "::" in key:  # the Java name of the test
+                        module, _, test = key.rpartition("::")
+                        key = f"{module}::{_target_name(model, 'target', test)}"
+                    found[key] = stopped if event["state"] == "start" else event
         for key, event in list(found.items()):
             if event["state"] in ("unavailable", "unsupported", "skipped"):
                 message = event.get("message") or event.get("error", {}).get("message", "ignoré par le projet")
@@ -578,6 +614,10 @@ def _entry_commands(
         others = [f for f in _c_files(source_folder, without_main=True, language=language) if f != path] if source_folder else []
         target = ("program", "rust", f"src/bin/{command.split()[-1]}.rs") if command else None
         return ("program", language, path, *others), target
+    if model.source_language == "csharp":  # csharp.py compiles the project and runs its Main; then java -cp out pkg.Main
+        command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
+        main = command.split()[-1] if command else (model.linked[path].module.name if path in model.linked else "")
+        return ("program", main), (_JAVA_HARNESS, "program", main) if command else None
     if model.source_language == "java":  # java -cp out pkg.Main, then kotlin -cp out pkg.Main: the harness compiles, then runs main
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         main = command.split()[-1] if command else None
@@ -604,7 +644,7 @@ def _compare_programs(
 ) -> list[dict[str, Any]]:
     results = []
     tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++", "c": "native", "rust": "native", "ruby": "ruby", "perl": "perl",
-            "kotlin": "kotlin", "php": "php", "r": "rscript", "matlab": "octave"}
+            "kotlin": "kotlin", "php": "php", "r": "rscript", "matlab": "octave", "csharp": "csharp"}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in targets:
@@ -620,6 +660,8 @@ def _compare_programs(
             support = {"resolve.mjs": (_HARNESS / "resolve.mjs").read_text(encoding="utf-8")} if "--import" in command else {}
             if command[0] == _JAVA_HARNESS:
                 support = {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8"), "plan.json": "{}"}
+            if language == "csharp":
+                support = _csharp_support()
             if language == "cpp" and not native:
                 support = _cpp_support()
             if native:

@@ -39,6 +39,11 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
         "typing": {"List": "List<T>"},  # annotations only: nothing runs
         "__future__": {"annotations": "(sans effet à l'exécution)"},
     },
+    ("csharp", "java"): {  # the namespaces of .NET the C# subset knows; any other class is refused by the front end
+        "System": {},
+        "System.Collections.Generic": {},
+        "System.Text": {},
+    },
     ("java", "kotlin"): {  # the classes of java.util the Java subset knows; any other import is refused by the front end
         "java.util.List": {"List": "MutableList<T> (java.util.List sur la JVM)"},
         "java.util.ArrayList": {"ArrayList": "ArrayList<T> (java.util.ArrayList)"},
@@ -117,6 +122,8 @@ CPP_STANDARD_HEADERS = C_STANDARD_HEADERS | frozenset({
 def package_name(language: str, specifier: str) -> str:
     if language == "python":
         return specifier.split(".")[0]
+    if language == "csharp":  # a namespace (using), or a class of .NET used by its name: System
+        return specifier if ";" not in specifier else "System"
     if language in ("c", "cpp", "java"):
         return specifier
     parts = specifier.split("/")
@@ -133,6 +140,8 @@ def is_stdlib(language: str, specifier: str) -> bool:
         return specifier.strip("<>") in CPP_STANDARD_HEADERS
     if language == "java":
         return specifier.startswith(("java.", "javax."))
+    if language == "csharp":
+        return name == "System" or name.startswith(("System.", "Microsoft."))
     return specifier.startswith("node:") or name in _NODE_BUILTINS
 
 

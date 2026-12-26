@@ -84,10 +84,14 @@ class JavaAdapter(LanguageAdapter):
         return outline_java(file_path, content)
 
     def generate_from_ir(self, module: IRModule) -> str:
-        code, _ = JavaGenerator().generate(module)
-        return code
+        code, _ = self.generate_from_ir_with_diagnostics(module)
+        return str(code)
 
     def generate_from_ir_with_diagnostics(self, module: IRModule):
+        if module.provenance.source_language == "csharp":  # a C# file: one Java file of its namespace's package
+            from .from_csharp import CSharpToJava
+
+            return CSharpToJava().generate(module)
         return JavaGenerator().generate(module)
 
     def validate(self, file_path: str, content: str) -> ValidationReport:

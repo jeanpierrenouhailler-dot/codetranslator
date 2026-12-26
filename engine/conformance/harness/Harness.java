@@ -35,6 +35,9 @@ public final class Harness {
     private static FileOutputStream out;
     // Java read towards Kotlin: both sides are on the JVM, the exceptions keep their Java names.
     private static boolean rawNames;
+    // C# read towards Java: the names and messages of .NET, as the runtime class dotnet.DotNet of the translation gives them.
+    private static Method netName;
+    private static Method netMessage;
     // Java exceptions the generator throws for Python ones (see languages/java/generator.py EXCEPTIONS).
     private static final Map<String, String> PYTHON_NAMES = Map.ofEntries(
         Map.entry("IllegalArgumentException", "ValueError"), Map.entry("ClassCastException", "TypeError"),
@@ -68,6 +71,11 @@ public final class Harness {
             }
             emit(Map.of("id", "", "state", "end"));
             return;
+        }
+        if (Boolean.TRUE.equals(map(plan).get("csharp"))) {
+            Class<?> runtime = Class.forName("dotnet.DotNet", true, loader);
+            netName = runtime.getMethod("netName", Throwable.class);
+            netMessage = runtime.getMethod("message", Throwable.class);
         }
         switch (mode) {
             case "calls" -> calls(map(plan), loader);
@@ -295,6 +303,13 @@ public final class Harness {
     private static Map<String, Object> error(Throwable failure) {
         String java = failure.getClass().getSimpleName();
         String message = failure.getMessage() == null ? "" : failure.getMessage();
+        if (netName != null) {
+            try {
+                return error((String) netName.invoke(null, failure), (String) netMessage.invoke(null, failure));
+            } catch (ReflectiveOperationException unexpected) {
+                return error(java, message);
+            }
+        }
         if (rawNames) {
             return error(java, message);
         }

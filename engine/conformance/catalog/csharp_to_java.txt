@@ -1,0 +1,1382 @@
+# Catalogue de conformité C# -> Java.
+# Les cas d'un seul fichier sont traduits par groupes ; chacun déclare une classe de nom unique, dans l'espace de noms
+# global. La source (csc, .NET) et sa traduction (javac, JVM 21, avec la classe dotnet.DotNet) sont exécutées dans la
+# sandbox avec les mêmes entrées ; les exceptions sont comparées par leur nom et leur message .NET.
+# Seules les méthodes public static sont appelées ; Main est comparé comme un programme (sortie et code de sortie).
+# Format : #### id | construction | same/warned/blocked | CODES | [["fonction", [arguments]], ...]
+#### locals_and_consts | variables | same | |
+using System;
+public static class LocalsAndConsts
+{
+    const int Scale = 3;
+
+    public static int F(int a)
+    {
+        const int offset = 7;
+        int b = a * Scale;
+        int c;
+        c = b + offset;
+        var d = c - a;
+        return b + c + d;
+    }
+}
+#### static_state | variables | same | | [["Next", [1]], ["Next", [5]], ["Next", [-2]]]
+using System;
+public static class StaticState
+{
+    private static int counter;
+    public static long Total = 10L;
+
+    public static long Next(int step)
+    {
+        counter += step;
+        Total = Total + counter;
+        return Total * 2 + counter;
+    }
+}
+#### readonly_fields | variables | same | |
+using System;
+public static class ReadonlyFields
+{
+    public static readonly string Prefix = "n°";
+    public const double Rate = 1.5;
+    public const long Big = 1L << 40;
+
+    public static string F(int n)
+    {
+        return Prefix + (n % 40) + " " + n * Rate + " " + (Big + n);
+    }
+}
+#### several_declarators | variables | same | |
+using System;
+public static class SeveralDeclarators
+{
+    public static int F(int a)
+    {
+        int x = a, y = 2, z;
+        z = x * y;
+        int[] t = { x, y }, u = new int[2];
+        u[1] = z;
+        return x + y + z + t[0] + u[1];
+    }
+}
+#### reassigned_parameter | variables | same | |
+using System;
+public static class ReassignedParameter
+{
+    public static int Steps(int n)
+    {
+        int steps = 0;
+        n = Math.Abs(n) + 1;
+        while (n > 1)
+        {
+            n = n % 2 == 0 ? n / 2 : 3 * n + 1;
+            steps++;
+        }
+        return steps;
+    }
+}
+#### int_overflow | primitifs | same | |
+using System;
+public static class IntOverflow
+{
+    public static int Wrap(int a)
+    {
+        int big = int.MaxValue;
+        return big + a;
+    }
+
+    public static long Widen(int a) => (long)int.MaxValue + a;
+
+    public static int Shifts(int a) => (a << 30) + (a >> 1) + (-a >> 2) + (a << 33);
+}
+#### division_rules | primitifs | same | |
+using System;
+public static class DivisionRules
+{
+    public static int Div(int a, int b) => a / b;
+
+    public static int Rem(int a, int b) => a % b;
+
+    public static long LongDiv(long a, int b) => a / b;
+
+    public static double Real(double a, double b) => a / b + a % b;
+}
+#### min_value_division | primitifs | same | | [["Div", [-2147483648, -1]], ["Rem", [-2147483648, -1]], ["Div", [-2147483648, 2]], ["Rem", [7, -1]]]
+using System;
+public static class MinValueDivision
+{
+    public static int Div(int a, int b) => a / b;
+
+    public static int Rem(int a, int b) => a % b;
+}
+#### compound_assignments | primitifs | same | |
+using System;
+public static class CompoundAssignments
+{
+    public static int F(int a)
+    {
+        int x = a;
+        x += 5;
+        x *= 3;
+        x -= 2;
+        x /= 2;
+        x %= 7;
+        x <<= 2;
+        x >>= 1;
+        x |= 8;
+        x &= 0x3F;
+        x ^= 5;
+        return x;
+    }
+
+    public static short Narrow(short s)
+    {
+        s += 30000;
+        s *= 2;
+        return s;
+    }
+}
+#### increments | primitifs | same | |
+using System;
+public static class Increments
+{
+    public static int F(int a)
+    {
+        int i = a;
+        int b = i++ + ++i;
+        int c = i-- - --i;
+        char letter = 'a';
+        letter++;
+        letter += (char)2;
+        return b * 100 + c * 10 + letter;
+    }
+}
+#### numeric_casts | primitifs | same | |
+using System;
+public static class NumericCasts
+{
+    public static int ToInt(double x) => (int)(x * 1e9);
+
+    public static long ToLong(double x) => (long)(x * 1e18);
+
+    public static short ToShort(int a) => (short)(a * 40000);
+
+    public static sbyte ToSByte(int a) => (sbyte)(a * 100);
+
+    public static char ToChar(int a) => (char)(a + 65);
+
+    public static float ToFloat(double x) => (float)(x / 3);
+}
+#### float_arithmetic | primitifs | same | |
+using System;
+public static class FloatArithmetic
+{
+    public static float Mix(float a, float b) => a * b + a / 3f - b;
+
+    public static double Mixed(int n, float f) => n / 2 + f / 2 + n / 2.0;
+}
+#### special_doubles | primitifs | same | |
+using System;
+public static class SpecialDoubles
+{
+    public static string F(double x)
+    {
+        double inf = x / 0.0;
+        double nan = 0.0 / 0.0;
+        return inf + " " + nan + " " + (nan == nan) + " " + double.IsNaN(nan) + " " + double.IsInfinity(inf)
+            + " " + (-x * 0.0) + " " + double.MaxValue + " " + double.Epsilon;
+    }
+}
+#### nan_comparisons | primitifs | same | |
+using System;
+public static class NanComparisons
+{
+    public static string F(double x)
+    {
+        double nan = double.NaN;
+        return x.CompareTo(nan) + " " + nan.CompareTo(x) + " " + nan.Equals(nan) + " " + (-0.0).Equals(0.0)
+            + " " + Math.Max(x, nan) + " " + Math.Min(-0.0, 0.0) + " " + x.CompareTo(1.5);
+    }
+}
+#### bit_operations | primitifs | same | |
+using System;
+public static class BitOperations
+{
+    public static long F(long a, int b)
+    {
+        return (a & 0xFF) | ((long)b << 40) ^ ~a ^ (a >> 3);
+    }
+
+    public static bool Logic(bool p, bool q) => p & q | !p ^ q || p && !q;
+}
+#### string_basics | chaines | same | |
+using System;
+public static class StringBasics
+{
+    public static string F(string s)
+    {
+        return s.Length + "|" + s.ToUpper() + "|" + s.ToLower() + "|" + s.Trim() + "|" + s.Replace("b", "B")
+            + "|" + s.Contains("a") + "|" + s.IndexOf('b') + "|" + string.IsNullOrEmpty(s) + "|" + s.ToUpperInvariant();
+    }
+}
+#### string_index | chaines | same | |
+using System;
+public static class StringIndex
+{
+    public static string F(string s)
+    {
+        string t = s + "xyz";
+        return t[0] + "-" + t[t.Length - 1] + "-" + t.Substring(1) + "-" + t.Substring(1, 2) + "-" + t.LastIndexOf('z')
+            + "-" + t.IndexOf('y', 1) + "-" + t.Remove(0, 1) + "-" + t.Insert(1, "__");
+    }
+
+    public static string Bad(string s) => s.Substring(2, 3);
+}
+#### string_trim_pad | chaines | same | |
+using System;
+public static class StringTrimPad
+{
+    public static string F(string s)
+    {
+        string t = "--" + s + "  ";
+        return "[" + t.TrimEnd() + "][" + t.TrimStart('-') + "][" + t.Trim('-', ' ') + "][" + s.PadLeft(6) + "]["
+            + s.PadRight(6, '.') + "]";
+    }
+}
+#### string_split_join | chaines | same | |
+using System;
+public static class StringSplitJoin
+{
+    public static string F(string s)
+    {
+        string[] parts = (s + ",x,,y").Split(',');
+        string[] words = ("a " + s + " b").Split(" ");
+        return parts.Length + ":" + string.Join("|", parts) + ":" + words.Length + ":" + string.Join("+", words);
+    }
+}
+#### string_builder | chaines | same | |
+using System;
+public static class StringBuilderCase
+{
+    public static string F(int n)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < 4; i++)
+        {
+            sb.Append(i * n).Append(',');
+        }
+        sb.Append(1.5).Append(true).Append('c');
+        sb.Insert(0, "[").AppendLine("]");
+        sb.Replace(",", ";");
+        sb.Remove(1, 1);
+        sb.Length = sb.Length - 1;
+        sb[0] = '{';
+        return sb.ToString() + sb.Length;
+    }
+}
+#### string_equality | chaines | same | |
+using System;
+public static class StringEquality
+{
+    public static bool Same(string a, string b) => a == b;
+
+    public static bool Differs(string a, string b) => a != b && !a.Equals(b);
+
+    public static int Ordinal(string a, string b) => Math.Sign(string.CompareOrdinal(a, b));
+}
+#### chars | chaines | same | |
+using System;
+public static class Chars
+{
+    public static string F(char c)
+    {
+        return char.IsLetter(c) + " " + char.IsDigit(c) + " " + char.IsWhiteSpace(c) + " " + char.IsUpper(c) + " "
+            + char.IsLower(c) + " " + char.ToUpper(c) + char.ToLower(c) + " " + (int)c + " " + char.IsLetterOrDigit(c)
+            + " " + char.IsPunctuation(c) + " " + c.ToString() + " " + (c + 1);
+    }
+}
+#### char_loop | chaines | same | |
+using System;
+public static class CharLoop
+{
+    public static int Vowels(string s)
+    {
+        int count = 0;
+        foreach (char c in s.ToLower())
+        {
+            if ("aeiouyé".IndexOf(c) >= 0)
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public static string Reverse(string s)
+    {
+        char[] letters = s.ToCharArray();
+        Array.Reverse(letters);
+        return new string(letters);
+    }
+}
+#### interpolation | conversions | same | |
+using System;
+public static class Interpolation
+{
+    public static string F(int n, double x)
+    {
+        return $"n={n,5}|x={x:F2}|{x,-8:F1}|{n:D4}|{n:X}|{x:N1}|{x:E3}|{{n}}|{n * 2}|{x / 3}";
+    }
+}
+#### double_text | conversions | same | |
+using System;
+public static class DoubleText
+{
+    public static string F(double x)
+    {
+        return x + " " + x * 1e17 + " " + x / 1e6 + " " + (x + 0.1) + " " + (float)x / 7 + " " + x.ToString() + " " + 1e16
+            + " " + 1e-4 + " " + 123456789.125;
+    }
+}
+#### composite_format | conversions | same | |
+using System;
+public static class CompositeFormat
+{
+    public static string F(int n, double x)
+    {
+        return string.Format("{0} + {1:F3} = {2} [{0,6}] [{1,-7:F1}] {{}}", n, x, n + x);
+    }
+
+    public static string Percent(double x) => x.ToString("P1") + " " + x.ToString("F0") + " " + x.ToString("N");
+}
+#### parsing | conversions | same | |
+using System;
+public static class Parsing
+{
+    public static int Int(string s) => int.Parse(s);
+
+    public static double Real(string s) => double.Parse(s);
+
+    public static bool Flag(string s) => bool.Parse(s);
+}
+#### parsing_inputs | conversions | same | | [["Int", [" 42 "]], ["Int", ["-0"]], ["Int", ["2147483648"]], ["Int", ["1_000"]], ["Real", ["1,000.5"]], ["Real", ["1e400"]], ["Real", ["-nan"]], ["Real", [".5"]], ["Real", ["1.2.3"]], ["Long", ["-9223372036854775808"]], ["Long", ["9223372036854775808"]]]
+using System;
+public static class ParsingInputs
+{
+    public static int Int(string s) => int.Parse(s);
+
+    public static double Real(string s) => double.Parse(s);
+
+    public static long Long(string s) => long.Parse(s);
+}
+#### convert_class | conversions | same | |
+using System;
+public static class ConvertClass
+{
+    public static int Round(double x) => Convert.ToInt32(x * 1e9);
+
+    public static long RoundLong(double x) => Convert.ToInt64(x * 2.5);
+
+    public static string Text(double x) => Convert.ToString(x) + Convert.ToInt32("12") + Convert.ToDouble("2.5");
+}
+#### math_rounding | conversions | same | |
+using System;
+public static class MathRounding
+{
+    public static string F(double x)
+    {
+        return Math.Round(x) + " " + Math.Round(x * 1.005, 2) + " " + Math.Round(x / 3, 4) + " "
+            + Math.Round(x, MidpointRounding.AwayFromZero) + " " + Math.Floor(x) + " " + Math.Ceiling(-x) + " "
+            + Math.Truncate(x * 7.5) + " " + Math.Sign(x) + " " + Math.Abs(-x) + " " + Math.Sqrt(Math.Abs(x)) + " "
+            + Math.Max(3, 7L) + " " + Math.Min(Math.Max(x, 0.5), 2.0);
+    }
+}
+#### math_transcendental | conversions | warned | FLOAT_PRECISION_DIFFERENCE |
+using System;
+public static class MathTranscendental
+{
+    public static double F(double x) => Math.Sin(x) + Math.Exp(x / 10) + Math.Log10(Math.Abs(x) + 1);
+}
+#### bool_print | conversions | same | |
+using System;
+public static class BoolPrint
+{
+    public static void Show(bool b, int n)
+    {
+        Console.WriteLine(b);
+        Console.WriteLine(n > 0);
+        Console.Write(b + "!");
+        Console.WriteLine();
+        Console.WriteLine("{0} and {1}", b, n);
+        Console.WriteLine(2.0 * n);
+    }
+}
+#### static_functions | fonctions | same | |
+using System;
+public static class StaticFunctions
+{
+    public static int Square(int x) => x * x;
+
+    private static int Twice(int x)
+    {
+        return Square(x) * 2;
+    }
+
+    public static int Sum(int a, int b) => Twice(a) + StaticFunctions.Square(b);
+}
+#### recursion | fonctions | same | |
+using System;
+public static class Recursion
+{
+    public static long Fact(int n) => n <= 1 ? 1 : n * Fact(n - 1);
+
+    public static int Fib(int n)
+    {
+        if (n < 0 || n > 25)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "n must be within [0, 25]");
+        }
+        return n < 2 ? n : Fib(n - 1) + Fib(n - 2);
+    }
+}
+#### void_and_arrays | fonctions | same | |
+using System;
+public static class VoidAndArrays
+{
+    public static void Fill(int[] items, int value)
+    {
+        for (int i = 0; i < items.Length; i++)
+        {
+            items[i] = value + i;
+        }
+    }
+
+    public static int[] Make(int n)
+    {
+        int[] result = new int[Math.Abs(n) % 5];
+        Fill(result, n);
+        return result;
+    }
+}
+#### top_level_program | fonctions | same | |
+--- Main.cs
+using System;
+using Demo.Helpers;
+
+int total = 0;
+for (int i = 1; i <= 5; i++)
+{
+    total += Square(i);
+}
+Console.WriteLine($"total = {total}");
+Console.WriteLine(Words.Describe(total));
+return total % 7;
+
+static int Square(int x) => x * x;
+--- Helpers.cs
+namespace Demo.Helpers
+{
+    public static class Words
+    {
+        public static string Describe(int n) => n > 50 ? "grand" : "petit";
+    }
+}
+#### overloads_same_arity | fonctions | blocked | OVERLOAD_UNSUPPORTED |
+using System;
+public static class OverloadsSameArity
+{
+    public static int F(int a) => a;
+
+    public static double F(double a) => a;
+}
+#### conditions | conditions | same | |
+using System;
+public static class Conditions
+{
+    public static string Classify(int n)
+    {
+        if (n < 0)
+        {
+            return "négatif";
+        }
+        else if (n == 0)
+        {
+            return "zéro";
+        }
+        else if (n % 2 == 0 && n < 10)
+        {
+            return "petit pair";
+        }
+        return n > 50 ? "grand" : "moyen";
+    }
+}
+#### switch_statement | conditions | same | |
+using System;
+public static class SwitchStatement
+{
+    public static string F(int n)
+    {
+        string result = "";
+        switch (n % 5)
+        {
+            case 0:
+                result = "zero";
+                break;
+            case 1:
+            case -1:
+                result = "one";
+                break;
+            case 2 or 3:
+                result = "two-three";
+                break;
+            default:
+                if (n > 50)
+                {
+                    return "big";
+                }
+                result = "other";
+                break;
+        }
+        return result;
+    }
+
+    public static int Letters(char c)
+    {
+        switch (c)
+        {
+            case 'a':
+                return 1;
+            case 'é':
+                return 2;
+            default:
+                return 0;
+        }
+    }
+}
+#### switch_on_string | conditions | same | |
+using System;
+public static class SwitchOnString
+{
+    public static int F(string s)
+    {
+        switch (s)
+        {
+            case "abc":
+                return 1;
+            case "":
+                return 2;
+            default:
+                return s.Length;
+        }
+    }
+}
+#### switch_expression | conditions | same | |
+using System;
+public static class SwitchExpression
+{
+    public static string F(int n) => (n % 4) switch
+    {
+        0 => "zéro",
+        1 or -1 => "un",
+        2 => "deux",
+        _ => "trois",
+    };
+
+    public static int G(string s) => s switch
+    {
+        "abc" => 1,
+        "0" => throw new ArgumentException("zero", nameof(s)),
+        _ => -1,
+    };
+}
+#### switch_goto_case | conditions | blocked | GOTO_UNSUPPORTED |
+using System;
+public static class SwitchFallthrough
+{
+    public static int F(int n)
+    {
+        switch (n)
+        {
+            case 1:
+                n++;
+                goto case 2;
+            case 2:
+                return n;
+        }
+        return 0;
+    }
+}
+#### relational_pattern | conditions | blocked | PATTERN_UNSUPPORTED |
+using System;
+public static class RelationalPattern
+{
+    public static string F(int n) => n switch { > 0 => "positif", _ => "autre" };
+}
+#### loops | boucles | same | |
+using System;
+public static class Loops
+{
+    public static int F(int n)
+    {
+        int total = 0;
+        for (int i = 0; i < 10; i++)
+        {
+            if (i == 3)
+            {
+                continue;
+            }
+            if (i * n > 40)
+            {
+                break;
+            }
+            total += i * n;
+        }
+        int j = 0;
+        while (j < 3)
+        {
+            total -= j;
+            j++;
+        }
+        do
+        {
+            total++;
+        } while (total < 0);
+        return total;
+    }
+}
+#### nested_loops | boucles | same | |
+using System;
+public static class NestedLoops
+{
+    public static string F(int n)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int i = 1, k = 10; i <= 3; i++, k--)
+        {
+            for (int j = 0; j < i; j++)
+            {
+                sb.Append(i * j + k + n).Append(' ');
+            }
+        }
+        return sb.ToString();
+    }
+}
+#### foreach_arrays | boucles | same | |
+using System;
+public static class ForeachArrays
+{
+    public static double Sum(double[] values)
+    {
+        double total = 0;
+        foreach (var v in values)
+        {
+            total += v;
+        }
+        return total;
+    }
+
+    public static int Longest(string[] words)
+    {
+        int best = 0;
+        foreach (string w in words)
+        {
+            best = Math.Max(best, w.Length);
+        }
+        return best;
+    }
+}
+#### foreach_list_modified | boucles | blocked | LIST_MODIFIED_IN_FOREACH |
+using System;
+using System.Collections.Generic;
+
+public static class ForeachListModified
+{
+    public static int F(List<int> items)
+    {
+        foreach (int x in items)
+        {
+            items.Add(x);
+        }
+        return items.Count;
+    }
+}
+#### goto_statement | boucles | blocked | LABEL_UNSUPPORTED |
+using System;
+public static class GotoStatement
+{
+    public static int F(int n)
+    {
+    again:
+        n--;
+        if (n > 0) goto again;
+        return n;
+    }
+}
+#### arrays | listes | same | |
+using System;
+public static class Arrays1
+{
+    public static string F(int n)
+    {
+        int[] a = new int[4];
+        int[] b = { 5, 3, 9, n };
+        var c = new[] { 1.5, 2.5 };
+        a[0] = b[1] + b.Length;
+        Array.Sort(b);
+        int[][] grid = { new int[] { 1, 2 }, new int[3] };
+        grid[1][2] = n;
+        return string.Join(",", a) + " " + string.Join(",", b) + " " + c[1] + " " + grid[1].Length + " " + Array.IndexOf(b, 9);
+    }
+
+    public static int OutOfRange(int[] items) => items[items.Length];
+}
+#### array_sort_doubles | listes | same | |
+using System;
+public static class ArraySortDoubles
+{
+    public static double[] F(double[] items)
+    {
+        double[] copy = new double[items.Length + 2];
+        for (int i = 0; i < items.Length; i++)
+        {
+            copy[i] = items[i];
+        }
+        copy[items.Length] = double.NaN;
+        copy[items.Length + 1] = -0.0;
+        Array.Sort(copy);
+        return copy;
+    }
+}
+#### lists | listes | same | |
+using System;
+using System.Collections.Generic;
+
+public static class Lists
+{
+    public static string F(int n)
+    {
+        var items = new List<int> { 3, 1, 2 };
+        items.Add(n);
+        items.Insert(0, n * 2);
+        items.Remove(1);
+        items.Sort();
+        items.Reverse();
+        int total = 0;
+        foreach (int x in items)
+        {
+            total += x;
+        }
+        return string.Join(" ", items) + " count=" + items.Count + " total=" + total + " has3=" + items.Contains(3)
+            + " idx=" + items.IndexOf(n) + " first=" + items[0];
+    }
+
+    public static int Get(List<int> items, int i) => items[i];
+}
+#### list_mutation | listes | same | |
+using System;
+using System.Collections.Generic;
+
+public static class ListMutation
+{
+    public static List<string> Tag(List<string> words)
+    {
+        for (int i = 0; i < words.Count; i++)
+        {
+            words[i] = words[i] + "!";
+        }
+        words.Add("fin");
+        return words;
+    }
+
+    public static double[] Copy(List<double> values)
+    {
+        var more = new List<double>(values);
+        more.AddRange(new[] { 0.5, -1.0 });
+        more.RemoveAt(0);
+        return more.ToArray();
+    }
+}
+#### list_compound_assignment | listes | same | |
+using System;
+using System.Collections.Generic;
+using System.Text;
+public static class ListCompoundAssignment
+{
+    public static string F(int n)
+    {
+        var items = new List<int> { 1, 2, 3 };
+        items[1] += n;
+        items[2] *= -n;
+        items[0] -= items[1];
+        var sb = new StringBuilder("abc");
+        sb[0] += (char)1;
+        return string.Join(",", items) + " " + sb;
+    }
+
+    public static long Sum(List<long> values)
+    {
+        for (int i = 0; i < values.Count; i++)
+        {
+            values[i] += i;
+        }
+        long total = 0;
+        foreach (long v in values)
+        {
+            total += v;
+        }
+        return total;
+    }
+}
+#### list_of_lists | listes | blocked | COLLECTION_UNSUPPORTED |
+using System;
+using System.Collections.Generic;
+
+public static class ListOfLists
+{
+    public static string F(int n)
+    {
+        var rows = new List<List<int>>();
+        for (int i = 0; i < 3; i++)
+        {
+            rows.Add(new List<int>());
+            for (int j = 0; j <= i; j++)
+            {
+                rows[i].Add(i * j + n);
+            }
+        }
+        var parts = new List<string>();
+        foreach (var row in rows)
+        {
+            parts.Add(string.Join("-", row));
+        }
+        return string.Join(" / ", parts);
+    }
+}
+#### dictionary | dictionnaires | blocked | MAP_UNSUPPORTED |
+using System;
+using System.Collections.Generic;
+
+public static class DictionaryCase
+{
+    public static int F(string s)
+    {
+        var counts = new Dictionary<string, int>();
+        counts[s] = 1;
+        return counts.Count;
+    }
+}
+#### hashset | dictionnaires | blocked | COLLECTION_UNSUPPORTED |
+using System;
+using System.Collections.Generic;
+
+public static class HashSetCase
+{
+    public static int F(int n)
+    {
+        var seen = new HashSet<int>();
+        return seen.Count + n;
+    }
+}
+#### classes | classes | same | |
+using System;
+public class Counter
+{
+    private int count;
+    private readonly string name;
+
+    public Counter(string name)
+    {
+        this.name = name;
+    }
+
+    public Counter() : this("défaut")
+    {
+    }
+
+    public int Add(int step)
+    {
+        count += step;
+        return count;
+    }
+
+    public override string ToString() => $"{name}={count}";
+
+    public static string Run(int n)
+    {
+        var a = new Counter("a");
+        var b = new Counter();
+        a.Add(n);
+        a.Add(2);
+        b.Add(a.Add(1));
+        return a + " " + b.ToString() + " " + a.Add(0);
+    }
+}
+#### properties | classes | same | |
+using System;
+public class Temperature
+{
+    public double Celsius { get; set; }
+    public string Label { get; } = "temp";
+    public double Fahrenheit => Celsius * 9 / 5 + 32;
+    public static int Created { get; private set; }
+
+    public Temperature(double celsius)
+    {
+        Celsius = celsius;
+        Created++;
+    }
+
+    public static string Run(double c)
+    {
+        var t = new Temperature(c);
+        t.Celsius += 10;
+        var u = new Temperature(-c);
+        return $"{t.Label} {t.Celsius} {t.Fahrenheit:F1} {u.Fahrenheit} {Created}";
+    }
+}
+#### static_class | classes | same | |
+using System;
+public static class Geometry
+{
+    public const double Pi = 3.14159;
+    private static int calls;
+
+    public static double Circle(double r)
+    {
+        calls++;
+        return Pi * r * r;
+    }
+
+    public static int Calls() => calls;
+}
+#### object_print | classes | same | |
+using System;
+public class Plain
+{
+    public int Value;
+
+    public static string Run(int n)
+    {
+        var p = new Plain();
+        p.Value = n;
+        return p + " " + p.Value;
+    }
+}
+#### objects_in_list | classes | same | |
+using System;
+using System.Collections.Generic;
+
+public class Item
+{
+    public string Name { get; }
+    public int Price { get; set; }
+
+    public Item(string name, int price)
+    {
+        Name = name;
+        Price = price;
+    }
+
+    public static int Total(int n)
+    {
+        var items = new List<Item> { new Item("a", 3), new Item("b", n) };
+        items[1].Price *= 2;
+        int total = 0;
+        foreach (Item item in items)
+        {
+            total += item.Price;
+        }
+        return total;
+    }
+}
+#### null_value | classes | blocked | NULL_UNSUPPORTED |
+using System;
+public static class NullValue
+{
+    public static int F(string s)
+    {
+        string t = null;
+        return t == s ? 1 : 0;
+    }
+}
+#### struct_type | types_complexes | blocked | STRUCT_UNSUPPORTED |
+using System;
+public struct Point
+{
+    public int X;
+}
+#### interface_type | types_complexes | blocked | INTERFACE_UNSUPPORTED |
+using System;
+public interface IShape
+{
+    double Area();
+}
+#### enum_type | types_complexes | blocked | ENUM_UNSUPPORTED |
+using System;
+public enum Color
+{
+    Red,
+    Green,
+}
+#### record_type | types_complexes | blocked | RECORD_UNSUPPORTED |
+using System;
+public record Person(string Name, int Age);
+#### generic_method | types_complexes | blocked | GENERICS_UNSUPPORTED |
+using System;
+public static class GenericMethod
+{
+    public static T First<T>(T[] items) => items[0];
+}
+#### tuples | types_complexes | blocked | TUPLE_UNSUPPORTED |
+using System;
+public static class Tuples
+{
+    public static (int, int) Pair(int n) => (n, n + 1);
+}
+#### inheritance | heritage | blocked | INHERITANCE_UNSUPPORTED |
+using System;
+public class Animal
+{
+    public virtual string Speak() => "...";
+}
+
+public class Dog : Animal
+{
+    public override string Speak() => "Woof";
+}
+#### abstract_class | heritage | blocked | ABSTRACT_UNSUPPORTED |
+using System;
+public abstract class Shape
+{
+    public abstract double Area();
+}
+#### custom_exception | exceptions | same | |
+using System;
+public static class CustomException
+{
+    public static string Check(int n)
+    {
+        try
+        {
+            if (n < 0)
+            {
+                throw new ValidationError("négatif : " + n, 7);
+            }
+            return "ok " + n;
+        }
+        catch (ValidationError e)
+        {
+            return e.Message + " (" + e.Code + ") " + e.GetType().Name;
+        }
+    }
+
+    public static int Raise(int n)
+    {
+        if (n > 5)
+        {
+            throw new ValidationError("trop grand", n);
+        }
+        return n;
+    }
+}
+
+public class ValidationError : Exception
+{
+    public int Code { get; }
+
+    public ValidationError(string message, int code) : base(message)
+    {
+        Code = code;
+    }
+}
+#### library_exceptions | exceptions | same | |
+using System;
+public static class LibraryExceptions
+{
+    public static string F(int n)
+    {
+        var log = new System.Text.StringBuilder();
+        try
+        {
+            int[] a = new int[2];
+            a[n] = 10 / (n - 1);
+            log.Append("ok;");
+        }
+        catch (IndexOutOfRangeException e)
+        {
+            log.Append(e.GetType().Name).Append(':').Append(e.Message).Append(';');
+        }
+        catch (DivideByZeroException e)
+        {
+            log.Append(e.GetType().FullName).Append(':').Append(e.Message).Append(';');
+        }
+        catch (Exception e)
+        {
+            log.Append("other ").Append(e.Message);
+        }
+        finally
+        {
+            log.Append("finally");
+        }
+        return log.ToString();
+    }
+
+    public static int Fail(int n)
+    {
+        if (n == 0) throw new InvalidOperationException();
+        if (n == 1) throw new ArgumentException("mauvais", "n");
+        if (n == 2) throw new NotSupportedException("non");
+        if (n == 7) throw new FormatException();
+        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n));
+        throw new NotImplementedException();
+    }
+}
+#### rethrow | exceptions | same | |
+using System;
+public static class Rethrow
+{
+    private static int attempts;
+
+    public static int F(int n)
+    {
+        try
+        {
+            try
+            {
+                attempts++;
+                return 100 / n;
+            }
+            catch (DivideByZeroException)
+            {
+                attempts += 10;
+                throw;
+            }
+        }
+        catch (ArithmeticException e)
+        {
+            return -attempts - e.Message.Length;
+        }
+    }
+}
+#### unhandled_exception | exceptions | same | |
+using System;
+public class UnhandledException
+{
+    public static void Main()
+    {
+        Console.WriteLine("avant");
+        int[] items = { 1, 2 };
+        Console.WriteLine(items[5]);
+    }
+}
+#### exception_filter | exceptions | blocked | EXCEPTION_FILTER_UNSUPPORTED |
+using System;
+public static class ExceptionFilter
+{
+    public static int F(int n)
+    {
+        try
+        {
+            return 10 / n;
+        }
+        catch (DivideByZeroException) when (n == 0)
+        {
+            return -1;
+        }
+    }
+}
+#### lambdas | fonctions_anonymes | blocked | LAMBDA_UNSUPPORTED |
+using System;
+
+public static class Lambdas
+{
+    public static int F(int n)
+    {
+        Func<int, int> twice = x => x * 2;
+        return twice(n);
+    }
+}
+#### linq | comprehensions | blocked | LINQ_UNSUPPORTED |
+using System;
+using System.Linq;
+
+public static class LinqCase
+{
+    public static int F(int[] items) => items.Sum();
+}
+#### iterator | generateurs | blocked | ITERATOR_UNSUPPORTED |
+using System;
+using System.Collections.Generic;
+
+public static class IteratorCase
+{
+    public static IEnumerable<int> Numbers(int n)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            yield return i;
+        }
+    }
+}
+#### async_method | async | blocked | ASYNC_UNSUPPORTED |
+using System;
+using System.Threading.Tasks;
+
+public static class AsyncCase
+{
+    public static async Task<int> F(int n)
+    {
+        await Task.Delay(1);
+        return n;
+    }
+}
+#### attributes | decorateurs | blocked | ANNOTATION_UNSUPPORTED |
+using System;
+public static class AttributesCase
+{
+    [Obsolete]
+    public static int F(int n) => n;
+}
+#### default_parameter | parametres_defaut | blocked | OPTIONAL_PARAMETER_UNSUPPORTED |
+using System;
+public static class DefaultParameter
+{
+    public static int F(int n, int step = 2) => n * step;
+}
+#### params_array | parametres_defaut | blocked | VARARGS_UNSUPPORTED |
+using System;
+public static class ParamsArray
+{
+    public static int Sum(params int[] items) => items.Length;
+}
+#### ref_parameter | parametres_defaut | blocked | REF_PARAMETER_UNSUPPORTED |
+using System;
+public static class RefParameter
+{
+    public static void Swap(ref int a, ref int b)
+    {
+        int t = a;
+        a = b;
+        b = t;
+    }
+}
+#### console_input | modules | blocked | INPUT_UNSUPPORTED |
+using System;
+public static class ConsoleInput
+{
+    public static string F() => Console.ReadLine();
+}
+#### unknown_namespace | modules | blocked | USING_UNSUPPORTED |
+using System;
+using System.Net.Sockets;
+
+public static class UnknownNamespace
+{
+    public static int F(int n) => n;
+}
+#### culture_comparison | modules | warned | CULTURE_SENSITIVE_COMPARISON |
+using System;
+public static class CultureComparison
+{
+    public static bool F(string s) => s.StartsWith("ab");
+}
+#### string_compare | modules | blocked | CULTURE_UNSUPPORTED |
+using System;
+public static class StringCompare
+{
+    public static int F(string a, string b) => string.Compare(a, b);
+}
+#### namespaces | modules | same | |
+--- Shop/Pricing.cs
+namespace Shop.Core
+{
+    public static class Pricing
+    {
+        public const int Vat = 20;
+
+        public static int WithVat(int price) => price + price * Vat / 100;
+    }
+}
+--- Shop/Cart.cs
+using System.Collections.Generic;
+
+namespace Shop.Core
+{
+    public class Cart
+    {
+        private readonly List<int> prices = new List<int>();
+
+        public void Add(int price)
+        {
+            prices.Add(Pricing.WithVat(price));
+        }
+
+        public int Total()
+        {
+            int total = 0;
+            foreach (int p in prices)
+            {
+                total += p;
+            }
+            return total;
+        }
+    }
+}
+--- Program.cs
+using System;
+using Shop.Core;
+
+namespace Shop
+{
+    public static class Program
+    {
+        public static int Checkout(int a, int b)
+        {
+            var cart = new Cart();
+            cart.Add(a);
+            cart.Add(b);
+            return cart.Total();
+        }
+
+        public static void Main(string[] args)
+        {
+            Console.WriteLine($"Total : {Checkout(100, 250)} ({Pricing.Vat} %)");
+        }
+    }
+}
+#### file_scoped_namespace | modules | same | |
+--- Util/Text.cs
+namespace Tools.Util;
+
+public static class Text
+{
+    public static string Shout(string s) => s.ToUpper() + "!";
+}
+--- App.cs
+using Tools.Util;
+
+namespace Tools;
+
+public static class App
+{
+    public static string Greet(string name) => Text.Shout("bonjour " + name);
+
+    public static int Main()
+    {
+        System.Console.WriteLine(Greet("monde"));
+        return 3;
+    }
+}
+#### program_exit_code | modules | same | |
+using System;
+public class ProgramExitCode
+{
+    public static int Main(string[] args)
+    {
+        Console.WriteLine("args: " + args.Length);
+        Console.Error.WriteLine("message d'erreur");
+        Environment.Exit(4);
+        return 0;
+    }
+}

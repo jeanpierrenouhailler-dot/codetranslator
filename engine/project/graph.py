@@ -27,6 +27,7 @@ class ModuleResolver:
         self.headers = headers  # C: headers (.h) of the project, which are not modules
         self.aliases = aliases  # tsconfig `paths` prefixes, which are recognized but not followed
         self.dirs = {"" if d == "." else d for p in paths for d in _ancestors(p)}
+        self.symbols: dict[str, str] = {}  # C#: qualified class name -> file (languages/csharp/frontend.symbol_index)
 
     def resolve(self, importer: str, specifier: str, level: int = 0) -> Resolution:
         if self.language == "python":
@@ -48,6 +49,11 @@ class ModuleResolver:
             from languages.matlab.frontend import resolve_function
 
             status, path = resolve_function(self.paths, specifier)
+            return Resolution(status, path)
+        if self.language == "csharp":
+            from languages.csharp.frontend import resolve_csharp
+
+            status, path = resolve_csharp(self.symbols, importer, specifier)
             return Resolution(status, path)
         if self.language == "java":
             from languages.java.source.frontend import resolve_java
@@ -348,7 +354,8 @@ def build_graph(
             entries.append({"path": path, "reason": declared_entries[path]})
         elif outline.has_main_guard:
             reason = ("Fonction main()" if resolver.language in ("c", "cpp") else "Méthode public static void main(String[])"
-                      if resolver.language == "java" else 'Bloc if __name__ == "__main__"')
+                      if resolver.language == "java" else "Méthode static Main ou instructions de premier niveau"
+                      if resolver.language == "csharp" else 'Bloc if __name__ == "__main__"')
             entries.append({"path": path, "reason": reason})
         elif path.endswith("__main__.py"):
             entries.append({"path": path, "reason": "Module __main__.py"})

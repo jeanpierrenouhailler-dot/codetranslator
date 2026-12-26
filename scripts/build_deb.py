@@ -35,22 +35,23 @@ Maintainer: CodeTranslator Contributors <noreply@codetranslator.invalid>
 Installed-Size: {size}
 Depends: nodejs (>= 22.18), python3 (>= 3.11), bubblewrap, systemd, util-linux, xdg-utils
 Recommends: git, libnotify-bin
-Suggests: openjdk-21-jdk-headless, g++, gcc, ruby, perl, php-cli, r-base-core, octave
+Suggests: openjdk-21-jdk-headless, g++, gcc, ruby, perl, php-cli, r-base-core, octave, dotnet-sdk-10.0
 Section: devel
 Priority: optional
 Description: traduction de code entre langages, en local
- CodeTranslator traduit un sous-ensemble vérifié de quatorze sens : Python
+ CodeTranslator traduit un sous-ensemble vérifié de quinze sens : Python
  vers et depuis TypeScript, Python vers JavaScript, Java et C++, JavaScript
  vers TypeScript, C et C++ vers Rust, Ruby, Perl, PHP, R et MATLAB vers
- Python, Java vers Kotlin.
+ Python, Java vers Kotlin, C# vers Java.
  Il migre des projets et compare le comportement des deux versions dans une
  sandbox. L'interface s'ouvre dans le navigateur ; le serveur n'écoute que
  sur cette machine.
  .
  Chaque sens demande les outils de ses deux langages : JDK 21 (Java, Kotlin),
  g++ et gcc (C, C++), rustc (Rust, par rustup), ruby, perl, php, Rscript,
- octave-cli (GNU Octave 9, pour MATLAB) et kotlinc. Sans eux, la traduction
- reste possible mais n'est pas vérifiée, et le résultat le dit.
+ octave-cli (GNU Octave 9, pour MATLAB), kotlinc et le SDK .NET 10 (C#, dans
+ /usr/share/dotnet, dépôt de Microsoft). Sans eux, la traduction reste
+ possible mais n'est pas vérifiée, et le résultat le dit.
  .
  Version expérimentale : relisez le code produit.
 """
@@ -150,6 +151,7 @@ SNIPPETS: dict[tuple[str, str], str] = {
     ("php", "python"): "<?php\nfunction twice(int $n): int {\n    return $n * 2;\n}\n",
     ("r", "python"): "twice <- function(n) {\n  n * 2\n}\n",
     ("matlab", "python"): "n = 21;\ntwice = n * 2\n",
+    ("csharp", "java"): "public static class Program\n{\n    public static int Twice(int n) => n * 2;\n}\n",
 }
 
 

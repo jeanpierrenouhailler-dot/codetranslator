@@ -1,6 +1,6 @@
 # 📌 Contexte du projet et reste à faire
 
-Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À tenir à jour en fin de session.
+Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À tenir à jour en fin de session.
 
 ---
 
@@ -8,14 +8,14 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.17.0**, non publiée : MATLAB → Python commité (`20edb63`) et poussé. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.18.0**, non publiée : C# → Java fait et validé localement, **pas encore commité**. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.14.0**, le 2026-12-24 (`v0.14.0` sur GitHub), avec `codetranslator_0.14.0_amd64.deb` et `SHA256SUMS` : les onze sens, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté en sandbox). Précédente : 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
-| **Moteur** | `0.17.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
-| **Sens disponibles** | 14, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python. |
-| **Conformité** | 1610/1610 cas conformes à l'attendu, 201,6 s, enregistrés le 2026-12-26 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 371 tests en 224 s (2026-12-26, 0.17.0), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, Bubblewrap 0.12.0). |
+| **Moteur** | `0.18.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
+| **Sens disponibles** | 15, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java. |
+| **Conformité** | 1700/1700 cas conformes à l'attendu, 250,9 s, enregistrés le 2026-12-26 (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 385 tests en 271 s (2026-12-26, 0.18.0), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` 0.14.0 (installé le 2026-12-24 par `sudo apt install`, mise à jour depuis 0.5.1 ; service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -36,6 +36,7 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 | PHP → Python | 131 | 94 | 0 | 37 | 939 | `php_to_python.txt` (comparaison stricte, paires clé-valeur ordonnées : 939 identiques) |
 | R → Python | 135 | 105 | 0 | 30 | 849 | `r_to_python.txt` (comparaison stricte, vecteurs avec type et noms : 849 identiques) |
 | MATLAB → Python | 110 | 91 | 0 | 19 | 705 | `matlab_to_python.txt` (comparaison stricte + `OCTAVE_USAGE_TEXT`, valeurs avec classe et taille : 705 identiques) |
+| C# → Java | 90 | 59 | 2 | 29 | 630 | `csharp_to_java.txt` (comparaison stricte, exceptions par leur nom et leur message .NET : 629 identiques, 1 différente dans le cas averti `FLOAT_PRECISION_DIFFERENCE`) |
 
 Depuis 0.17.0, la suite compte aussi les **programmes** d'un cas (scripts et `main`) parmi les exécutions comparées :
 d'où quelques exécutions de plus qu'en 0.16.0 pour JavaScript → TypeScript, C, C++, Ruby, Perl, Java → Kotlin et PHP.
@@ -45,7 +46,7 @@ change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la ci
 
 ### Connecteurs enregistrés
 
-`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 (cible depuis Python, source vers Kotlin) · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `kotlin` 0.1.0 (cible depuis Java) · `php` 0.1.0 (source vers Python) · `r` 0.1.0 (source vers Python) · `matlab` 0.1.0 (source vers Python, analyseur `codetranslator-matlab`) · `demo-exp` 0.1.0-exp.
+`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 (cible depuis Python, source vers Kotlin) · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `kotlin` 0.1.0 (cible depuis Java) · `php` 0.1.0 (source vers Python) · `r` 0.1.0 (source vers Python) · `matlab` 0.1.0 (source vers Python, analyseur `codetranslator-matlab`) · `csharp` 0.1.0 (source vers Java, analyseur `codetranslator-csharp-subset`, sous-classe de l'analyseur Java) · `demo-exp` 0.1.0-exp.
 
 ---
 
@@ -114,6 +115,7 @@ un couple l'exige.
 | 0.15.0 | PHP → Python | `cc81a41` (+ correctif et doc `47d03bf`) | 131 | `test_phase5_php_to_python.py` |
 | 0.16.0 | R → Python | `af9e4b1` | 135 | `test_phase5_r_to_python.py` |
 | 0.17.0 | MATLAB → Python | `20edb63` | 110 | `test_phase5_matlab_to_python.py` |
+| 0.18.0 | C# → Java | (à commiter) | 90 | `test_phase5_csharp_to_java.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -492,9 +494,69 @@ un couple l'exige.
     listées comme dépendances externes « sans équivalent démontré » (statut `builtin` ajouté au résolveur), et
     `assert` était refusé.
 
+- **C# → Java (0.18.0, pas encore commité)** — premier langage source compilé vers une cible déjà générée depuis Python ;
+  la référence est le SDK .NET 10.0.405 (runtime 10.0.16, `csc` de Roslyn puis `dotnet`), installé par l'utilisateur
+  depuis le dépôt de Microsoft (`packages-microsoft-prod.deb`, puis `sudo apt install dotnet-sdk-10.0`). Télémétrie
+  coupée partout (`DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_NOLOGO=1`), culture invariante, messages en anglais.
+  - Analyseur `languages/csharp/` (`lexer.py`, `parser.py`, `lower.py`, `names.py`, `frontend.py`, `adapter.py`) :
+    **sous-classes** de l'analyseur et de l'abaissement Java (`CsParser(Parser)`, `CsLowerer(Lowerer)`, points
+    d'extension `primary()` et `exception_base()` ajoutés au front Java), qui écrivent les nœuds et les conventions
+    d'IR du front Java. Espaces de noms (bloc ou `namespace X;`), `using` de `System`, `System.Collections.Generic`,
+    `System.Text` et du projet, instructions de premier niveau, classes `static` et à instances, propriétés
+    automatiques et calculées (→ champs et méthodes), constructeurs et `this(...)`, exceptions du projet, `switch`
+    d'instruction et d'expression (`or`), chaînes interpolées avec alignement et format, `string.Format`, `List<T>`,
+    `StringBuilder`, tableaux en escalier, `const` locales. Module = classe principale (celle qui a `static Main`,
+    sinon celle qui porte le nom du fichier, sinon la première). Noms : casse de Java (`Count` → `count`, `HTMLText` →
+    `htmlText`), sauf `Main` et les noms qui redéfiniraient une méthode d'`Object` ou de `Throwable` ; deux membres
+    qui donneraient le même nom Java sont refusés (`NAME_CONFLICT`). Refusés comme `csc` : expression constante qui
+    déborde (CS0220) et division par la constante zéro (CS0020), avec les constantes locales et de champ.
+  - Générateur `languages/java/from_csharp.py` (`CSharpToJava`), choisi par `JavaAdapter` quand l'IR vient de C# ; un
+    paquet Java par espace de noms (`App.Lib` → `App/Lib/X.java`), classe principale publique, autres classes du
+    fichier privées au paquet ; `main` Java qui appelle `DotNet.run(() -> Main(args))` (pile de 256 Mio comme .NET
+    sur le fil principal, sortie tamponnée, exception non rattrapée → `Unhandled exception. System.X: message` et
+    code 134) ; `ToString()` d'une classe sans redéfinition → nom complet comme .NET ; exceptions de .NET → classes
+    Java (`InvalidOperationException` → `IllegalStateException`…), noms et messages rendus par `DotNet.netName` et
+    `DotNet.message`.
+  - Classe `languages/java/dotnet/DotNet.java` (paquet `dotnet`, copiée dans le projet produit et ajoutée par le
+    validateur Java quand un fichier l'importe) : affichage des `double`/`float` de .NET (chiffres les plus courts,
+    notation `E+` selon .NET), formats `F`/`N`/`P`/`E`/`D`/`X` arrondis comme .NET, alignements, `int.Parse`/
+    `long.Parse`/`double.Parse`/`bool.Parse` (règles invariantes de .NET), `Convert`, `Math.Round` (chiffres et
+    `MidpointRounding`), `Math.Sign` de `NaN`, `Math.Abs` de `MinValue`, divisions `MinValue / -1` →
+    `OverflowException`, comparaisons et tris de doubles (`NaN` d'abord), méthodes de `string`, de `char`, de
+    `StringBuilder` et de `List<T>` avec les exceptions et messages de .NET. Comparée à .NET par un programme
+    différentiel (14 399 lignes : doubles et floats tirés au hasard, formats, entiers, analyses) : aucune différence ;
+    une version réduite est dans les tests unitaires.
+  - Avertis : `Math.Sin`/`Cos`/`Tan`/`Exp`/`Log`/`Pow`… (`FLOAT_PRECISION_DIFFERENCE` : la JVM et .NET peuvent
+    différer sur le dernier chiffre ; observé sur `Sin(-2.25)` + `Exp` + `Log10`), `StartsWith`/`EndsWith`/`IndexOf`
+    d'une chaîne (`CULTURE_SENSITIVE_COMPARISON`). Refusés : `Math.Cbrt`, `Math.Log2`, `string.Compare`, `CompareTo`
+    de chaînes, tri de chaînes (`CULTURE_UNSUPPORTED`), héritage hors exceptions, et ce que liste le README.
+  - Sandbox : outil `csharp` (lanceur Python `engine/conformance/harness/csharp.py` monté en `/opt/ct/csharp.py`,
+    `/usr/share/dotnet` monté au même chemin) avec les modes `--version`, `check`, `program`, `calls`, `tests` ;
+    `csc` lancé directement (environ 0,5 s, sans MSBuild) ; instructions de premier niveau compilées sans `-main`
+    (CS8804/CS1558) ; politiques `csharp-check` et `csharp-run` (60 s, 1 Go, 128 processus : .NET réserve beaucoup de
+    mémoire virtuelle, la limite est celle du cgroup). Harnais `harness.cs` (plan JSON, conversions vers les types
+    des paramètres, `List<T>`, sortie capturée par appel, valeurs encodées comme `Harness.java`) ; `Harness.java`
+    rend en mode C# le nom et le message .NET des exceptions (`DotNet.netName`/`netMessage`).
+  - Projets : `.cs` dans `TARGETS` (vers Java), classes trouvées par leur nom complet dans tout le projet
+    (`symbol_index`), une classe utilisée depuis un autre espace de noms doit être la classe principale de son
+    fichier (`CLASS_ACCESS_UNSUPPORTED` sinon, car Java n'a qu'une classe publique par fichier) ; `System…` et
+    `Microsoft…` sont la bibliothèque standard ; lanceur `dotnet run (Program.cs)` → `java -cp out App.Program`,
+    `BUILD-java.md` (`javac -encoding UTF-8 -d out $(find . -name '*.java')`).
+  - Suite : catalogue `csharp_to_java.txt` (90 cas sur les 20 constructions : 59 identiques attendus, 2 avertis, 29
+    bloqués ; 630 exécutions comparées : 629 identiques, 1 différente dans le cas averti) ; tests
+    `tests/test_phase5_csharp_to_java.py` (14, aucun ignoré sur cette machine) : exemple compilé par `csc` et `javac`
+    puis exécuté des deux côtés, différentiel de `DotNet.java` contre .NET, noms, refus, projet, sandbox, catalogue.
+  - Essayé dans l'application (2026-12-26) : exemple C# → Java (« compilation : ok », programme et 6 appels
+    identiques en sandbox, csc et javac réussis) ; projet `Program.cs` + `Geo/Point.cs` + `Geo/OutOfBounds.cs`
+    détecté « C# vers Java », 3 modules sans blocage, traduit en `App/Program.java`, `Geo/Point.java`,
+    `Geo/OutOfBounds.java`, programme et 7 appels identiques (8 cas). Projet et dossier d'essai supprimés.
+  - `mypy` a trouvé un vrai défaut avant la validation : `liste[i] += n` (affectation composée sur un élément de
+    `List<T>` ou de `StringBuilder`) faisait échouer le générateur. Corrigé, vérifié contre .NET et ajouté au
+    catalogue (`list_compound_assignment`).
+
 ---
 
-## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python et MATLAB → Python)
+## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python et C# → Java)
 
 1. **Sandbox** : outil dans `BubblewrapRunner.tools` (`sandbox/bubblewrap.py`), version dans `tool_versions`,
    politiques `(langage, "check")` et `(langage, "run")` dans `sandbox/policy.py`.
@@ -520,7 +582,7 @@ un couple l'exige.
    (`package.json`, `package-lock.json` ×2, `pyproject.toml`, `ENGINE_VERSION` et textes de phase dans
    `engine/core/__init__.py`), README, CHANGELOG, CONTEXT, `docs/roadmap.md`, puis proposer le couple suivant.
 
-### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C, C++, Ruby, Perl, Java, PHP, R et MATLAB)
+### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C, C++, Ruby, Perl, Java, PHP, R, MATLAB et C#)
 
 1. **Analyseur** `languages/<source>/` (ou `languages/<langage>/source/` si le langage est déjà une cible) : lexique,
    analyse syntaxique, abaissement vers l'IR où **toutes les règles implicites deviennent explicites** ; une
@@ -572,6 +634,13 @@ un couple l'exige.
     une fonction du langage ou un fichier du projet : le résolveur doit distinguer les deux (`builtin`), sinon
     l'interface affiche des dépendances fantômes. Essayer un projet réel dans l'application révèle ce que le
     catalogue ne montre pas (ici `assert` et les dépendances).
+12. **Leçons de C#** : quand la cible tourne sur une autre plateforme (JVM contre .NET), les différences sont dans les
+    bibliothèques plus que dans le langage : affichage et analyse des nombres, formats, arrondis, messages
+    d'exception. Les rassembler dans **une** classe de la cible (`DotNet.java`) et la comparer à la référence par un
+    programme différentiel sur des milliers de valeurs tirées au hasard avant d'écrire le catalogue. Vérifier ce que
+    le compilateur source refuse avant de le refuser (`csc` accepte `a / 0` pour une variable `a`, refuse `5 / 0`).
+    Un analyseur voisin se prolonge par sous-classe (C# prolonge Java) ; les noms changent de casse, donc chercher les
+    collisions. Un module à instructions de premier niveau se compile sans `-main`.
 
 ---
 
@@ -625,6 +694,9 @@ un couple l'exige.
    - Ou directement la 0.17.0 : quatorze sens (l'exemple MATLAB est déjà dans `scripts/build_deb.py`, avec
      `Suggests: … octave`) ; le service installé doit trouver `/usr/bin/octave-cli`, `/usr/share/octave` et
      `/usr/lib/x86_64-linux-gnu/octave` (ce que vérifie `_system_octave` dans `sandbox/bubblewrap.py`).
+   - Ou directement la 0.18.0 : quinze sens (l'exemple C# est dans `scripts/build_deb.py`, avec `Suggests: …
+     dotnet-sdk-10.0`, paquet du dépôt de Microsoft) ; le service installé doit trouver `/usr/share/dotnet` avec
+     `dotnet`, `sdk/*/Roslyn/bincore/csc.dll` et `packs/Microsoft.NETCore.App.Ref` (ce que vérifie `_system_dotnet`).
    - Les sens C → Rust et C++ → Rust demandent les bibliothèques des sanitizers de gcc (`libasan`, `libubsan`) : à
      vérifier sur une machine sans outils de développement. `kotlinc` n'est pas un paquet Debian : documenté dans le
      README (cherché dans `~/.local/opt/kotlinc`, `~/.local/bin`, `/opt/kotlinc`…), pas embarqué.
@@ -653,7 +725,7 @@ un couple l'exige.
     workflow GitHub n'a jamais tourné. Un échec isolé de la suite sous la charge de `npm run validate` (Python →
     C++, « non comparé ») n'a pas été expliqué : si la raison enregistrée (`not_compared`) le montre de nouveau,
     regarder les durées et la mémoire des unités C++ pendant les compilations `kotlinc` simultanées.
-12. **Durée de la suite** : 201,6 s pour 1610 cas (les 110 cas MATLAB → Python coûtent environ 6,5 s seuls) ; 213,3 s pour 1500 cas avant (les 135 cas R → Python coûtent environ 12 s seuls) ; 194,9 s pour 1365 cas avant (les 131 cas PHP → Python coûtent environ 5 s seuls) ; 211,2 s pour 1234 cas avant, dont environ 140 s pour les 117 cas Java → Kotlin (chaque cas
+12. **Durée de la suite** : 250,9 s pour 1700 cas (les 90 cas C# → Java coûtent environ 55 s seuls : `csc` et une JVM par groupe) ; 201,6 s pour 1610 cas avant (les 110 cas MATLAB → Python coûtent environ 6,5 s seuls) ; 213,3 s pour 1500 cas avant (les 135 cas R → Python coûtent environ 12 s seuls) ; 194,9 s pour 1365 cas avant (les 131 cas PHP → Python coûtent environ 5 s seuls) ; 211,2 s pour 1234 cas avant, dont environ 140 s pour les 117 cas Java → Kotlin (chaque cas
     lance `kotlinc` dans une JVM neuve : environ 2,4 s et 365 Mo ; compiler tous les cas dans une seule JVM, ou garder
     un démon de compilation dans la sandbox, réduirait beaucoup ce temps). Avant : 71,0 s pour 1117 cas (61,6 s avant Perl → Python, dont les 118 cas coûtent environ 5 s seuls ; 59,9 s avant Ruby → Python, dont les 113 cas coûtent environ 4 s seuls ; 44,5 s avant C++ → Rust ; les 68 cas JavaScript → TypeScript coûtent
     environ 4 s, les 67 cas C → Rust environ 8 s seuls, les 99 cas C++ → Rust environ 15 s seuls, un projet par cas,
@@ -683,7 +755,7 @@ un couple l'exige.
     Aucun document de `docs/` ne mentionne encore Rust, Ruby, Perl, Kotlin, PHP, R ni MATLAB (politiques `matlab-*`,
     outil `octave`, harnais `harness.m`, valeurs `mval`, règle `OCTAVE_USAGE_TEXT`, statut d'import `builtin`).
 15. `docs/audit/phase-4.1-conformance.md` décrit la suite à 245 cas (état de l'audit, à garder) : ajouter une page
-    ou une section pour la suite actuelle (quatorze sens, 1610 cas, catalogues de couche).
+    ou une section pour la suite actuelle (quinze sens, 1700 cas, catalogues de couche).
 
 ### 5.4 🔤 Langages (Phase 5)
 
@@ -737,6 +809,15 @@ un couple l'exige.
     `feval` d'un nom littéral connu, texte d'aide après « Invalid call to » (tiré de la documentation d'Octave),
     caractères 128 à 255 (octets bruts sur la sortie, ordre d'octet signé), `fliplr`/`flipud` d'une poignée,
     avertissement « lcm: possible loss of precision » (non reproduit).
+17 septies. **C# → Java : fait (0.18.0, à commiter)**, voir §2. Pistes pour l'étendre : héritage de classes
+    (`virtual`/`override` → méthodes Java, `abstract`, `base.M()`) et interfaces (le front Java devra les représenter
+    aussi pour Java → Kotlin), `struct` (copie à l'affectation : classe Java avec copie explicite), `enum` → `enum`
+    Java (avec `ToString` du nom), `record` → `record`, `Dictionary<K, V>` → `LinkedHashMap` (ordre d'insertion de
+    .NET tant qu'on ne supprime pas : à vérifier), `HashSet`, listes de listes, `null` et types nullables, génériques
+    simples, lambdas `Func`/`Action` → interfaces fonctionnelles, LINQ simple (`Where`, `Select`, `Sum` → boucles ou
+    flux), `out`/`ref` (cellule ou valeur rendue), paramètres optionnels (surcharges générées), `decimal` →
+    `BigDecimal` avec les règles d'arrondi de .NET, `Math.Cbrt`/`Log2`, comparaison de chaînes ordinale explicite
+    (`StringComparison.Ordinal`), motifs relationnels, `goto case`.
 17 bis. **Ensuite, possibles sur cette machine** :
     - Étendre C++ → Rust : `std::string` → `String`, `std::map` → `BTreeMap`, plusieurs constructeurs, `enum class`
       → `enum`, références locales, exceptions → `Result`. Valeurs de test pour les structures et les vecteurs de
@@ -746,12 +827,17 @@ un couple l'exige.
       corps.
     - Étendre C → Rust : `struct` → `struct`, `enum` → constantes ou `enum`, pointeurs en paramètre de sortie →
       `&mut`, chaînes `const char *` → `&str`.
-    - Autres langages présents (vérifié le 2026-12-24 par `command -v`) : aucun en dehors de ceux déjà traduits (Perl 5
-      est fait) ; ni Lua, Go, Octave ni .NET (Kotlin installé le 2026-12-24 pour Java → Kotlin, `php-cli` le
-      même jour pour PHP → Python, `r-base-core` le 2026-12-25 pour R → Python). Les prochains couples demandent donc
-      une installation.
-18. **Demandent une installation (avec accord)** : C# → Java (SDK .NET, absent des dépôts Debian : dépôt de Microsoft ;
-    proposé ensuite). MATLAB → Python est fait (Octave installé le 2026-12-25). Windows 11 et macOS sont disponibles si un couple l'exige.
+    - Autres langages présents (vérifié le 2026-12-24 par `command -v`, complété depuis) : aucun en dehors de ceux déjà
+      traduits ; ni Lua, Go ni Swift (Kotlin installé le 2026-12-24 pour Java → Kotlin, `php-cli` le même jour pour
+      PHP → Python, `r-base-core` le 2026-12-25 pour R → Python, Octave le 2026-12-25 pour MATLAB → Python, le SDK
+      .NET 10 le 2026-12-26 pour C# → Java). **Chaque langage installé a maintenant au moins un sens.**
+    - Nouveaux couples sans installation, entre langages déjà présents : **Python → Rust** (proposé ensuite : front
+      Python et générateur Rust existent ; il faut les règles de Python en Rust — entiers sans limite, division,
+      `print` — et les possessions), Java → Python, Kotlin → Java (Kotlin comme source), TypeScript → JavaScript
+      (retrait des types), Python → Kotlin, C# → Python.
+18. **Demandent une installation (avec accord)** : Go → Rust (`golang-go`), Lua → Python (`lua5.4`), Swift (toolchain
+    de swift.org, hors dépôts Debian). MATLAB → Python (Octave, 2026-12-25) et C# → Java (SDK .NET, 2026-12-26) sont
+    faits. Windows 11 et macOS sont disponibles si un couple l'exige.
 19. **Constructions encore bloquées partout** (prochaines extensions du sous-ensemble) : classes et héritage,
     dictionnaires et ensembles, compréhensions, lambdas, générateurs, `async`, décorateurs, f-strings et méthodes de
     texte, tranches, appartenance (`in`), `pop`/`sorted`, plusieurs blocs `except` (non représentés dans l'IR),
@@ -865,6 +951,14 @@ un couple l'exige.
     `format long` et les autres formats refusés ; arrêt au 254ᵉ appel imbriqué comme Octave
     (`max_recursion_depth exceeded`) ; le code produit est plus long que le source (fonctions `_m_*`).
 
+24 undecies. **C# → Java** : la référence est .NET 10 (culture invariante) ; un programme qui dépend de la culture
+    (comparaisons et tris de chaînes) est refusé ou averti. `Math.Sin`, `Exp`, `Log`… peuvent différer sur le dernier
+    chiffre (averti, observé une fois dans la suite) ; une exception non rattrapée écrit la première ligne de .NET
+    sans la pile (sortie d'erreur non comparée) et sort avec le code 134 ; une propriété devient un champ public (le
+    code Java lit `p.x`, pas `p.getX()`) ; le Java produit importe la classe `dotnet.DotNet`, copiée dans le projet ;
+    pas d'héritage hors exceptions, pas de `null`, de génériques, de LINQ, de lambdas ni de `Dictionary` (voir §2) ;
+    une méthode d'instance n'est vérifiée qu'à travers ses appelants.
+
 ### 5.6 🖥️ Fonctionnalités et plateformes
 
 25. **Fenêtre de bureau** : `apps/desktop` (Tauri 2) n'est qu'un squelette, ni construit ni testé ; il faut
@@ -877,12 +971,14 @@ un couple l'exige.
 2. ✅ **PHP → Python** (0.15.0) fait, commité (`cc81a41`, puis correctif des affectations enchaînées) et poussé.
 3. ✅ **R → Python** (0.16.0) fait, validé localement, commité (`af9e4b1`) et poussé.
 4. ✅ **MATLAB → Python** (0.17.0) fait, validé localement, commité (`20edb63`) et poussé.
-5. 📦 **Préversion 0.17.0** (point 1 bis, avec quatorze sens) si l'utilisateur veut essayer PHP → Python, R → Python
-   et MATLAB → Python depuis le paquet installé.
-6. 📥 **C# → Java** (.NET), après accord pour installer le SDK .NET (dépôt de Microsoft) ; ensuite proposer le couple
-   suivant, un à la fois, en demandant l'accord avant chaque téléchargement.
-7. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant une release.
-8. 🔧 **Extensions des sous-ensembles** (points 16 à 17 sexies et 19) quand un projet réel en a besoin.
+5. ✅ **C# → Java** (0.18.0) fait et validé localement ; à commiter et pousser sur demande.
+6. 📦 **Préversion 0.18.0** (point 1 bis, avec quinze sens) si l'utilisateur veut essayer PHP → Python, R → Python,
+   MATLAB → Python et C# → Java depuis le paquet installé.
+7. 🦀 **Python → Rust** proposé ensuite (aucune installation) ; puis les autres couples entre langages présents
+   (§5.4, point 17 bis), et ceux qui demandent une installation (point 18), un à la fois, avec accord avant chaque
+   téléchargement.
+8. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant une release.
+9. 🔧 **Extensions des sous-ensembles** (points 16 à 17 septies et 19) quand un projet réel en a besoin.
 
 ---
 
@@ -891,8 +987,8 @@ un couple l'exige.
 - 🧪 Développement : `npm run dev` (port 3000, configuration `codetranslator-dev` de `.claude/launch.json`).
   Paquet installé : `codetranslator` (port 3210).
 - 📦 Paquet : `npm run build:deb` → `release/` (ignoré par git) ; le build déballe, lance et teste le paquet.
-- ✅ Validation : `npm run validate` (environ 4 min, 345 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
+- ✅ Validation : `npm run validate` (environ 4 min, 385 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
   Conformité seule : `python3 -m engine.conformance.suite` (`--write` pour enregistrer, environ 3 min 30).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
-  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl, `harness.php` pour PHP, `harness.R` pour R, `harness.m` pour MATLAB (Octave) ; `Harness.java` sert aussi à Kotlin).
+  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl, `harness.php` pour PHP, `harness.R` pour R, `harness.m` pour MATLAB (Octave), `harness.cs` + `csharp.py` pour C# ; `Harness.java` sert aussi à Kotlin et au Java produit depuis C#).
 - 📚 Audits : `docs/audit/phase-4.1-*.md`. Feuille de route : `docs/roadmap.md`. Historique : `CHANGELOG.md`.

@@ -1,9 +1,9 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.17.0-blue)
+![Version](https://img.shields.io/badge/version-0.18.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.14.0-lightgrey)
-![Conformité](https://img.shields.io/badge/conformit%C3%A9-1610%2F1610%20cas-brightgreen)
-![Sens](https://img.shields.io/badge/sens%20de%20traduction-14-blueviolet)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-1700%2F1700%20cas-brightgreen)
+![Sens](https://img.shields.io/badge/sens%20de%20traduction-15-blueviolet)
 ![Validation locale](https://img.shields.io/badge/npm%20run%20validate-VALID%C3%89-success)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
@@ -15,23 +15,23 @@ déterministe, sans IA obligatoire et sans service distant.
 
 > [!IMPORTANT]
 > **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
-> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1610 cas** exécutés en sandbox, dans **quatorze sens**. Aucun langage n'est
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1700 cas** exécutés en sandbox, dans **quinze sens**. Aucun langage n'est
 > pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
 > jamais deviné.
 >
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.17.0** (non publiée). Dernière préversion publiée : **0.14.0** (2026-12-24), avec un paquet Debian.
+📍 **Version 0.18.0** (non publiée). Dernière préversion publiée : **0.14.0** (2026-12-24), avec un paquet Debian.
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
 
 | | |
 | --- | --- |
-| 🔀 **Sens de traduction** | 14, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin ; PHP → Python ; R → Python ; MATLAB → Python |
-| 🧪 **Conformité** | 1610/1610 cas conformes à l'attendu, exécutés en sandbox (environ 205 s, dont l'essentiel pour `kotlinc`) |
-| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 371 tests, aucun ignoré (environ 4 min) |
+| 🔀 **Sens de traduction** | 15, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin ; PHP → Python ; R → Python ; MATLAB → Python ; C# → Java |
+| 🧪 **Conformité** | 1700/1700 cas conformes à l'attendu, exécutés en sandbox (environ 250 s, dont l'essentiel pour `kotlinc`) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 385 tests, aucun ignoré (environ 4 min 30) |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
 
@@ -46,6 +46,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 - [🐘 Exemple : PHP → Python](#-exemple--php--python)
 - [📈 Exemple : R → Python](#-exemple--r--python)
 - [🧮 Exemple : MATLAB → Python](#-exemple--matlab--python)
+- [🟪 Exemple : C# → Java](#-exemple--c--java)
 - [🧩 Ce qui est traduit, ce qui est bloqué](#-ce-qui-est-traduit-ce-qui-est-bloqué)
 - [🛡️ Sandbox et validation](#️-sandbox-et-validation)
 - [🤖 Assistance IA facultative](#-assistance-ia-facultative)
@@ -79,16 +80,16 @@ flowchart LR
     A --> IR["📐 IR v0.3.0<br/>typée et versionnée"]
     IR --> R["⚖️ Règles d'équivalence<br/>bloquer plutôt que deviner"]
     R --> G["🏗️ Générateur déterministe"]
-    G --> C["🧰 Vrai compilateur<br/>tsc · javac · g++ · rustc · kotlinc · compile de Python"]
+    G --> C["🧰 Vrai compilateur<br/>tsc · javac · g++ · rustc · kotlinc · csc · compile de Python"]
     C --> X["🛡️ Sandbox<br/>source et cible exécutées<br/>avec les mêmes entrées"]
     X --> V["📊 Rapport<br/>identique · normalisé · différent"]
 ```
 
 1. 🔎 **Analyse** : chaque langage source a son analyseur (module `ast` pour Python, analyseurs écrits à la main pour
-   TypeScript, JavaScript, C, C++, Ruby, Perl, Java, PHP, R et MATLAB). Une construction hors du sous-ensemble est **bloquée**
+   TypeScript, JavaScript, C, C++, Ruby, Perl, Java, PHP, R, MATLAB et C#). Une construction hors du sous-ensemble est **bloquée**
    avec un diagnostic.
 2. 📐 **IR** : une représentation intermédiaire unique, où les règles implicites du langage source deviennent
-   explicites (conversions du C et de Java, références du C++, véracité de Python, copies des tableaux de PHP, recyclage des vecteurs de R, tableaux en ordre de colonnes de MATLAB…).
+   explicites (conversions du C et de Java, références du C++, véracité de Python, copies des tableaux de PHP, recyclage des vecteurs de R, tableaux en ordre de colonnes de MATLAB, divisions et affichage des nombres de .NET…).
 3. 🏗️ **Génération** : un générateur déterministe par langage cible ; le même code donne toujours la même sortie.
 4. 🧰 **Compilation** : le code produit est vérifié par le compilateur du langage cible, dans la sandbox (pour un
    module Python : `ast.parse` et `compile`, qui ne vérifient pas les types).
@@ -110,12 +111,13 @@ flowchart LR
 | 🐘 **PHP** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 📈 **R** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 🧮 **MATLAB** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
+| 🟪 **C#** | ⛔ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ | ⛔ |
 
 ✅ disponible (expérimental, sous-ensemble) · ⛔ pas encore. Rust et Kotlin ne sont pas encore des langages source.
 
 ## 🔀 Sens de traduction
 
-Quatorze sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Quinze sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -135,6 +137,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | 🐘 PHP → 🐍 Python | Modules Python qui gardent la sémantique de PHP 8.4 (fonctions `_php_*`) | `ast.parse`, `compile` | 131 | 94 / 0 / 37 |
 | 📈 R → 🐍 Python | Modules Python qui gardent la sémantique de R 4.5 (fonctions `_r_*`) | `ast.parse`, `compile` | 135 | 105 / 0 / 30 |
 | 🧮 MATLAB → 🐍 Python | Modules Python qui gardent la sémantique de MATLAB, comme GNU Octave 9 (fonctions `_m_*`) | `ast.parse`, `compile` | 110 | 91 / 0 / 19 |
+| 🟪 C# → ☕ Java | Java 21, un paquet par espace de noms, règles de .NET 10 gardées par la classe `dotnet.DotNet` | `csc` (source), `javac` | 90 | 59 / 2 / 29 |
 
 - **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
   utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
@@ -243,9 +246,27 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   `string` (`"…"`), `containers.Map`, `eval`, `parfor`/`spmd`, `inv`, `det`, `eig`, fichiers, hasard et boîtes à
   outils sont bloqués ; `A \ b` et `b / A` par une matrice (résolution d'un système) sont signalés à l'exécution ; un caractère de code 128 à 255 obtenu d'un nombre est refusé à l'exécution
   (Octave l'écrit comme un octet seul et l'ordonne comme un octet signé).
+- **C# → Java** : le sous-ensemble de C# 12 que le SDK .NET 10 compile (`csc` de Roslyn, puis `dotnet`, qui servent
+  de référence), traduit en Java 21 pour la même famille de programmes : classes, champs, propriétés, méthodes
+  statiques et d'instance, exceptions, tableaux, `List<T>`, `StringBuilder`. Un espace de noms devient un paquet
+  (`App.Lib` → dossier `App/Lib/`), une propriété automatique un champ, un membre prend la casse de Java (`Count` →
+  `count`, sauf `Main` et les noms qui redéfiniraient une méthode d'`Object`). Ce qui diffère entre les deux
+  plateformes est gardé par la classe `dotnet.DotNet`, copiée dans le projet produit : affichage des nombres de .NET
+  (`1E+20`, `0.30000000000000004`, `True`), formats standard (`F2`, `N1`, `P0`, `E3`, `D4`, `X`, alignements `{x,6}`),
+  analyse de `int.Parse`/`double.Parse` (invariante), `Math.Round` au pair le plus proche, `int.MinValue / -1` qui lève
+  `OverflowException`, messages et noms des exceptions de .NET (`System.IndexOutOfRangeException: Index was outside
+  the bounds of the array.`), exception non rattrapée → `Unhandled exception. …` et code 134, `Array.Sort` et
+  `List.Sort` des doubles (`NaN` d'abord). La classe a été comparée à .NET sur 14 399 valeurs (doubles et floats tirés
+  au hasard, formats, analyses) : aucune différence. `Math.Sin`, `Exp`, `Log`… sont traduits avec l'avertissement
+  `FLOAT_PRECISION_DIFFERENCE` (la JVM et .NET peuvent différer sur le dernier chiffre) ; `StartsWith`, `IndexOf`…
+  sur des chaînes, qui dépendent de la culture en .NET, avec `CULTURE_SENSITIVE_COMPARISON`. Héritage hors
+  exceptions, classes abstraites, interfaces, `struct`, `record`, `enum`, `null`, génériques, lambdas et délégués,
+  LINQ, `async`, itérateurs (`yield`), `Dictionary`, tuples, paramètres optionnels, `ref`/`out`, `params`,
+  attributs, `goto` et comparaisons de chaînes selon la culture (`string.Compare`, `CompareTo`) sont bloqués. Une
+  expression constante qui déborde ou une division par la constante zéro sont refusées, comme `csc` les refuse.
 - Rust et Kotlin ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
-  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby, Perl, PHP, R et MATLAB vers Python, Java vers Kotlin
-  (Java l'est aussi comme cible depuis Python).
+  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby, Perl, PHP, R et MATLAB vers Python, Java vers
+  Kotlin, C# vers Java (Java l'est aussi comme cible depuis Python).
 
 ## 🔍 Exemple : C++ → Rust
 
@@ -571,6 +592,192 @@ ans =
 classe(4,_): out of bound 3 (dimensions are 3x3)
 ```
 
+## 🟪 Exemple : C# → Java
+
+Un programme C# et le Java que le moteur en tire (lignes coupées ici pour la lecture ; la classe `dotnet.DotNet` est
+copiée à côté). Les deux programmes écrivent exactement la même chose : alignements et formats de .NET, `switch` à
+plusieurs valeurs, exception levée puis rattrapée, affichage des doubles et des floats de .NET, arrondi au pair,
+division entière, et pour finir un indice hors bornes que rien ne rattrape.
+
+<table>
+<tr><th>🟪 C# 12 (.NET 10)</th><th>☕ Java 21 généré</th></tr>
+<tr><td>
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace Ecole
+{
+    public class Eleve
+    {
+        public string Nom { get; }
+        public List<double> Notes { get; } = new List<double>();
+
+        public Eleve(string nom)
+        {
+            Nom = nom;
+        }
+
+        public double Moyenne()
+        {
+            if (Notes.Count == 0)
+            {
+                throw new InvalidOperationException($"{Nom} n'a aucune note");
+            }
+            double somme = 0;
+            foreach (double n in Notes)
+            {
+                somme += n;
+            }
+            return somme / Notes.Count;
+        }
+    }
+
+    public static class Program
+    {
+        public static string Mention(double moyenne) => ((int)moyenne / 2) switch
+        {
+            7 or 8 or 9 or 10 => "bien",
+            5 or 6 => "passable",
+            _ => "insuffisant",
+        };
+
+        public static void Main(string[] args)
+        {
+            var classe = new List<Eleve> { new Eleve("Ana"), new Eleve("Léo"), new Eleve("Zoé") };
+            double[][] notes = { new[] { 12, 17, 8.5 }, new[] { 18.0, 11, 16 }, new double[0] };
+            for (int i = 0; i < classe.Count; i++)
+            {
+                classe[i].Notes.AddRange(notes[i]);
+            }
+            foreach (Eleve e in classe)
+            {
+                try
+                {
+                    double m = e.Moyenne();
+                    Console.WriteLine($"{e.Nom,-4}|{m,6:F2}|{Mention(m)}");
+                }
+                catch (InvalidOperationException ex)
+                {
+                    Console.WriteLine("Erreur : " + ex.Message);
+                }
+            }
+            var sb = new StringBuilder();
+            for (int k = 1; k <= 3; k++)
+            {
+                sb.Append(k / 3.0).Append(' ');
+            }
+            Console.WriteLine(sb.ToString().TrimEnd());
+            Console.WriteLine($"{1e15} {1e16} {0.1 + 0.2} {(float)(1 / 3.0)} {Math.Round(2.5)} {-7 / 2} {-7 % 2}");
+            Console.WriteLine($"{12345.678:N1} {0.256:P0} {255:X4} {int.Parse(" 42 ") * 2}");
+            int[] tableau = { 3, 1, 2 };
+            Console.WriteLine(tableau[3]);
+        }
+    }
+}
+```
+
+</td><td>
+
+```java
+package Ecole;
+
+import dotnet.DotNet;
+import java.util.ArrayList;
+import java.util.List;
+
+public class Program {
+    public static String mention(double moyenne) {
+        return switch ((int) moyenne / 2) {
+            case 7, 8, 9, 10 -> "bien";
+            case 5, 6 -> "passable";
+            default -> "insuffisant";
+        };
+    }
+
+    public static void Main(String[] args) {
+        List<Eleve> classe = new ArrayList<Eleve>(List.of(
+            new Eleve("Ana"), new Eleve("L\u00e9o"), new Eleve("Zo\u00e9")));
+        double[][] notes = new double[][] {{12.0, 17.0, 8.5},
+            {18.0, 11.0, 16.0}, new double[0]};
+        for (int i = 0; i < classe.size(); i++) {
+            DotNet.addAll(DotNet.get(classe, i).notes, notes[i]);
+        }
+        for (Eleve e : classe) {
+            try {
+                double m = e.moyenne();
+                System.out.println(DotNet.align(e.nom, -4) + "|"
+                    + DotNet.align(DotNet.format(m, "F2"), 6) + "|" + mention(m));
+            } catch (IllegalStateException
+                     | java.util.ConcurrentModificationException ex) {
+                System.out.println("Erreur : " + DotNet.message(ex));
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int k = 1; k <= 3; k++) {
+            sb.append(DotNet.str((double) k / 3.0)).append(' ');
+        }
+        System.out.println(DotNet.trimEnd(sb.toString()));
+        System.out.println(DotNet.str(1e15) + " " + DotNet.str(1e16) + " "
+            + DotNet.str(0.1 + 0.2) + " " + DotNet.str((float) (1.0 / 3.0))
+            + " " + DotNet.str(Math.rint(2.5)) + " " + -7 / 2 + " " + -7 % 2);
+        System.out.println(DotNet.format(12345.678, "N1") + " "
+            + DotNet.format(0.256, "P0") + " " + DotNet.format(255, "X4") + " "
+            + DotNet.parseInt(" 42 ") * 2);
+        int[] tableau = new int[] {3, 1, 2};
+        System.out.println(tableau[3]);
+    }
+
+    public static void main(String[] args) {
+        DotNet.run(() -> Main(args));
+    }
+}
+
+class Eleve {
+    public String nom;
+    public List<Double> notes = new ArrayList<>();
+
+    public Eleve(String nom) {
+        this.nom = nom;
+    }
+
+    public double moyenne() {
+        if (notes.size() == 0) {
+            throw new IllegalStateException(nom + " n'a aucune note");
+        }
+        double somme = 0.0;
+        for (double n : notes) {
+            somme += n;
+        }
+        return somme / (double) notes.size();
+    }
+
+    @Override
+    public String toString() {
+        return getClass().getName();
+    }
+}
+```
+
+</td></tr>
+</table>
+
+Sortie commune (`dotnet` et `java`) :
+
+```text
+Ana | 12.50|passable
+Léo | 15.00|bien
+Erreur : Zoé n'a aucune note
+0.3333333333333333 0.6666666666666666 1
+1000000000000000 10000000000000000 0.30000000000000004 0.33333334 2 -3 -1
+12,345.7 26 % 00FF 84
+```
+
+Puis, des deux côtés, `Unhandled exception. System.IndexOutOfRangeException: Index was outside the bounds of the
+array.` sur la sortie d'erreur et le code de sortie 134 (.NET y ajoute la pile d'appels, qui n'est pas comparée).
+
 ## 🧩 Ce qui est traduit, ce qui est bloqué
 
 Le détail par construction est dans l'onglet **État du moteur**, calculé à partir des résultats enregistrés de la suite.
@@ -726,6 +933,36 @@ nom calculé, `A \ b` et `b / A` par une matrice, `assert(observé, attendu)`, u
 d'un nombre ; une
 fonction de script dans un script (`SCRIPT_FUNCTIONS`), un cycle d'appels entre fichiers (`IMPORT_CYCLE`).
 
+### 🟪 Depuis C# 12, comme .NET 10 (vers Java)
+
+✅ **Traduit** : espaces de noms (en bloc ou `namespace X;`) et `using` de `System`, `System.Collections.Generic`,
+`System.Text` et du projet ; instructions de premier niveau ; classes `static` et classes à instances (champs,
+`const`, `readonly`, propriétés automatiques et calculées `=>`, constructeurs, `this(...)`, `ToString`), exceptions du
+projet (`: Exception`, `base(message)`) ; `int`, `long`, `short`, `sbyte`, `byte`, `char`, `bool`, `double`, `float`,
+`string`, tableaux (y compris en escalier `int[][]`), `List<T>` (`Add`, `Insert`, `Remove`, `RemoveAt`, `Contains`,
+`IndexOf`, `Sort`, `Reverse`, `AddRange`, `ToArray`, indexeur), `StringBuilder` ; `var`, `const` locales, plusieurs
+déclarations par ligne ; `if`, `while`, `do … while`, `for`, `foreach`, `break`, `continue`, `switch` (instruction
+sans chute, `case a or b`, `switch` d'expression, sur des nombres, caractères ou chaînes), ternaire ; `try`/`catch`
+(plusieurs, sans variable)/`finally`, `throw;`, exceptions de .NET (`ArgumentException`, `ArgumentOutOfRangeException`,
+`InvalidOperationException`, `FormatException`, `OverflowException`, `DivideByZeroException`,
+`IndexOutOfRangeException`, `NotSupportedException`, `NotImplementedException`…) avec leurs messages et leurs noms
+(`e.GetType().Name`, `FullName`) ; chaînes interpolées (`$"{x,6:F2}"`), `string.Format`, `ToString("N2")`,
+`Console.WriteLine`/`Write` (avec format composite), `Console.Error`, `Environment.Exit`, `int.Parse`, `long.Parse`,
+`double.Parse`, `bool.Parse`, `Convert.ToInt32`/`ToInt64`/`ToDouble`/`ToString`, méthodes courantes de `string`, de
+`char` et de `Math` (`Abs`, `Max`, `Min`, `Sign`, `Round` avec chiffres et `MidpointRounding`, `Floor`, `Ceiling`,
+`Truncate`, `Sqrt`), `Array.Sort`, `Array.Reverse`, `Array.IndexOf`, `nameof`.
+
+⛔ **Bloqué, avec un diagnostic** : héritage hors exceptions (`virtual`, `override`), classes abstraites, interfaces,
+`struct`, `record`, `enum`, `null` et types nullables, génériques, lambdas, délégués et événements, LINQ, `async`/`await`,
+itérateurs (`yield`), `Dictionary`, `HashSet` et listes de listes, tuples, paramètres optionnels et nommés, `ref`/`out`,
+`params`, attributs, surcharges de même arité, opérateurs et indexeurs, méthodes d'extension, classes imbriquées,
+`partial`, `dynamic`, `decimal`, entiers non signés (`uint`, `ulong`), `checked`, `unsafe`, `goto` et étiquettes,
+motifs relationnels (`> 0`), filtres d'exception (`when`), `using` de ressources, comparaisons de chaînes selon la
+culture (`string.Compare`, `CompareTo`), expressions régulières, hasard et horloge, fichiers, entrée standard, threads,
+réflexion ; deux membres dont les noms Java seraient identiques (`count` et `Count` → `NAME_CONFLICT`) ; une classe
+utilisée depuis un autre espace de noms sans être dans son propre fichier ; une expression constante qui déborde
+(CS0220) ou une division par la constante zéro (CS0020), refusées comme `csc` les refuse.
+
 ## 🛡️ Sandbox et validation
 
 - 🐧 **Linux x86-64 uniquement** : Bubblewrap, espaces de noms, filtre seccomp, limites cgroup relues dans le noyau,
@@ -767,11 +1004,12 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - 💾 Données : `~/.local/share/codetranslator`. `sudo apt remove codetranslator` ne les supprime pas.
 - 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
-- 🧰 Le paquet 0.14.0 contient onze sens (PHP → Python, R → Python et MATLAB → Python arriveront avec le prochain). Chacun demande les outils de ses
+- 🧰 Le paquet 0.14.0 contient onze sens (PHP → Python, R → Python, MATLAB → Python et C# → Java arriveront avec le prochain). Chacun demande les outils de ses
   deux langages, que le paquet ne fournit pas : JDK 21 (Java, Kotlin), `g++` et `gcc` (C, C++), `rustc` (Rust, par
-  rustup), `ruby`, `perl`, `php` (paquet `php-cli`), `Rscript` (paquet `r-base-core`), `octave-cli` (paquet `octave`) et `kotlinc`. Ils sont
+  rustup), `ruby`, `perl`, `php` (paquet `php-cli`), `Rscript` (paquet `r-base-core`), `octave-cli` (paquet `octave`), `kotlinc` et le SDK .NET 10 (paquet `dotnet-sdk-10.0` du dépôt de Microsoft). Ils sont
   cherchés dans les dossiers du système, puis dans `~/.cargo/bin` et `~/.local/bin` ; `kotlinc` aussi dans
-  `~/.local/opt/kotlinc`. Sans eux, la traduction reste possible mais n'est pas vérifiée, et le résultat le dit.
+  `~/.local/opt/kotlinc`. Le SDK .NET (C#) est cherché dans `/usr/share/dotnet`. Sans eux, la traduction reste
+  possible mais n'est pas vérifiée, et le résultat le dit.
 
 ## 🧑‍💻 Développement
 
@@ -782,7 +1020,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | Node.js | Serveur, interface, `tsc` | 22.24 (>= 22.18 requis, voir `.nvmrc`) |
 | Python | Moteur (bibliothèque standard seule) | 3.13.5 |
 | Bubblewrap | Sandbox | 0.12.0 |
-| OpenJDK | Sens Python → Java et Java → Kotlin | 21.0.13 |
+| OpenJDK | Sens Python → Java, Java → Kotlin et C# → Java | 21.0.13 |
 | g++ | Sens Python → C++ | 14.2 |
 | gcc, rustc | Sens C → Rust (gcc avec `-fsanitize=address,undefined`) | 14.2, 1.100.1 (rustup) |
 | g++, rustc | Sens C++ → Rust (g++ avec les sanitizers et `-D_GLIBCXX_ASSERTIONS`) | 14.2, 1.100.1 |
@@ -791,11 +1029,12 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | php | Sens PHP → Python (paquet `php-cli`, lancé avec `-n` : extensions du cœur seulement, sans `php.ini`) | 8.4.29 |
 | Rscript | Sens R → Python (paquet `r-base-core` sans les recommandés ; paquets de base seulement, lancé avec `--vanilla`, `LANG=C.UTF-8`, `LC_COLLATE=C`, `LANGUAGE=en`) | 4.5.0 |
 | octave-cli | Sens MATLAB → Python (paquet `octave` sans les recommandés ; lancé avec `--norc --quiet --no-history`, dans la sandbox avec ses bibliothèques BLAS et LAPACK) | 9.4.0 |
+| SDK .NET | Sens C# → Java (paquet `dotnet-sdk-10.0` du dépôt de Microsoft, dans `/usr/share/dotnet` ; `csc` de Roslyn lancé directement, puis `dotnet` ; télémétrie coupée par `DOTNET_CLI_TELEMETRY_OPTOUT=1`, culture invariante, messages en anglais) | 10.0.405 (runtime 10.0.16) |
 | kotlinc | Sens Java → Kotlin (compilateur lancé par le `java` du système ; cherché dans `PATH`, `~/.local/opt/kotlinc`, `/usr/local/lib/kotlinc`, `/opt/kotlinc` ou `CODETRANSLATOR_KOTLIN_HOME`) | 2.5.0 |
 | ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
 
 > [!NOTE]
-> Sans JDK, g++, gcc, rustc, ruby, perl, php, Rscript, octave-cli ou kotlinc, le sens concerné ne peut pas être vérifié : le résultat le
+> Sans JDK, g++, gcc, rustc, ruby, perl, php, Rscript, octave-cli, kotlinc ou SDK .NET, le sens concerné ne peut pas être vérifié : le résultat le
 > dit, il n'est jamais présenté comme vérifié. `rustc` installé par rustup est trouvé dans `~/.rustup`.
 
 ### Commandes
@@ -827,7 +1066,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité : quatorze sens, 1610 cas, projets traduits en parallèle (environ 3 min 30, sandbox requise)
+# Suite de conformité : quinze sens, 1700 cas, projets traduits en parallèle (environ 3 min 30, sandbox requise)
 # --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
 python3 -m engine.conformance.suite --write
@@ -840,7 +1079,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 371 tests, aucun ignoré, conformité 1610/1610 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 385 tests, aucun ignoré, conformité 1700/1700 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -852,8 +1091,8 @@ ou **ÉCHEC**. Dernier verdict : VALIDÉ, 371 tests, aucun ignoré, conformité 
 │   ├── analysis/        │   analyse, graphe de dépendances
 │   ├── project/         │   import, traduction, export de projets
 │   ├── validation/      │   règles d'équivalence sémantique
-│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java/Kotlin, C++, natif C/C++/Rust, Ruby, Perl, PHP, R)
-├── languages/           🔤 Connecteurs : python, typescript, javascript, java (cible et source), cpp (cible et source), c, rust, ruby, perl, php, r, matlab, kotlin, demo-exp
+│   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java/Kotlin, C++, natif C/C++/Rust, Ruby, Perl, PHP, R, MATLAB, C#)
+├── languages/           🔤 Connecteurs : python, typescript, javascript, java (cible et source), cpp (cible et source), c, rust, ruby, perl, php, r, matlab, csharp, kotlin, demo-exp
 ├── sandbox/             🛡️  Bubblewrap, seccomp, cgroups, politiques par langage
 ├── ai/                  🤖 Assistance IA facultative : fournisseurs, protection des données, contrôles
 ├── backend/             🐍 Référence FastAPI + SQLite
@@ -926,7 +1165,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 🐘 PHP → 🐍 Python | 0.15.0 | ✅ fait (`php-cli` 8.4 installé par apt) |
 | 📈 R → 🐍 Python | 0.16.0 | ✅ fait (`r-base-core` 4.5 installé par apt) |
 | 🧮 MATLAB → 🐍 Python | 0.17.0 | ✅ fait (`octave` 9.4 installé par apt) |
-| 🟪 C# → ☕ Java | — | 🔜 proposé ensuite, 📥 demande .NET |
+| 🟪 C# → ☕ Java | 0.18.0 | ✅ fait (SDK .NET 10 installé depuis le dépôt de Microsoft) |
 
 📥 = installation à autoriser d'abord. Windows 11 et macOS sont disponibles si un couple l'exige.
 

@@ -138,8 +138,13 @@ def validate_java_project(files: dict[str, str]) -> ProjectCheck:
 
 def validate_java_code(file_path: str, content: str) -> ValidationReport:
     """Validate one generated class; its file is named after the class, as javac requires."""
-    match = re.search(r"public final class (\w+)", content)
-    check = validate_java_project({f"{match[1] if match else 'Generated'}.java": content})
+    match = re.search(r"^public (?:final )?class (\w+)", content, re.M)
+    files = {f"{match[1] if match else 'Generated'}.java": content}
+    if re.search(r"^import dotnet\.DotNet;", content, re.M):  # translated from C#: the runtime class goes with it
+        from .dotnet import RUNTIME_PATH, runtime_source
+
+        files[RUNTIME_PATH] = runtime_source()
+    check = validate_java_project(files)
     metadata: dict[str, Any] = {"validator": "none" if check.isolation is None else "javac", "isolation": check.isolation}
     if check.status == "passed":
         message = "Syntaxe et types validés par javac." + (_UNISOLATED if check.isolation == "none" else "")

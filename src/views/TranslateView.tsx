@@ -217,6 +217,82 @@ catch err
 end
 `;
 
+const CSHARP_SAMPLE = `// Exemple : C# -> Java ; formats, divisions, listes et exceptions gardent la sémantique de .NET 10
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace Ecole
+{
+    public class Eleve
+    {
+        public string Nom { get; }
+        public List<double> Notes { get; } = new List<double>();
+
+        public Eleve(string nom)
+        {
+            Nom = nom;
+        }
+
+        public double Moyenne()
+        {
+            if (Notes.Count == 0)
+            {
+                throw new InvalidOperationException($"{Nom} n'a aucune note");
+            }
+            double somme = 0;
+            foreach (double n in Notes)
+            {
+                somme += n;
+            }
+            return somme / Notes.Count;
+        }
+    }
+
+    public static class Program
+    {
+        public static string Mention(double moyenne) => ((int)moyenne / 2) switch
+        {
+            7 or 8 or 9 or 10 => "bien",
+            5 or 6 => "passable",
+            _ => "insuffisant",
+        };
+
+        public static void Main(string[] args)
+        {
+            var classe = new List<Eleve> { new Eleve("Ana"), new Eleve("Léo"), new Eleve("Zoé") };
+            double[][] notes = { new[] { 12, 17, 8.5 }, new[] { 18.0, 11, 16 }, new double[0] };
+            for (int i = 0; i < classe.Count; i++)
+            {
+                classe[i].Notes.AddRange(notes[i]);
+            }
+            foreach (Eleve e in classe)
+            {
+                try
+                {
+                    double m = e.Moyenne();
+                    Console.WriteLine($"{e.Nom,-4}|{m,6:F2}|{Mention(m)}");
+                }
+                catch (InvalidOperationException ex)
+                {
+                    Console.WriteLine("Erreur : " + ex.Message);
+                }
+            }
+            var sb = new StringBuilder();
+            for (int k = 1; k <= 3; k++)
+            {
+                sb.Append(k / 3.0).Append(' ');
+            }
+            Console.WriteLine(sb.ToString().TrimEnd());
+            Console.WriteLine($"{1e15} {1e16} {0.1 + 0.2} {(float)(1 / 3.0)} {Math.Round(2.5)} {-7 / 2} {-7 % 2}");
+            Console.WriteLine($"{12345.678:N1} {0.256:P0} {255:X4} {int.Parse(" 42 ") * 2}");
+            int[] tableau = { 3, 1, 2 };
+            Console.WriteLine(tableau[3]);
+        }
+    }
+}
+`;
+
 const PHP_SAMPLE = `<?php
 // Exemple : PHP -> Python ; tableaux, chaînes d'octets, conversions et exceptions gardent la sémantique de PHP 8.4
 declare(strict_types=1);
@@ -420,7 +496,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
   }, []);
 
   // Only Python and TypeScript translate into each other: other directions have no way back.
-  const canSwap = !['javascript', 'c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r', 'matlab'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang);
+  const canSwap = !['javascript', 'c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r', 'matlab', 'csharp'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang);
 
   const handleSwapDirection = () => {
     if (!canSwap) return;
@@ -444,11 +520,12 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     if (val === 'python' && ['python', 'rust', 'kotlin'].includes(targetLang)) setTargetLang('typescript');
     if (val === 'typescript' && ['typescript', 'javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang)) setTargetLang('python');
     if (val === 'java') setTargetLang('kotlin');
+    if (val === 'csharp') setTargetLang('java');
     if (val === 'javascript') setTargetLang('typescript');
     if (val === 'c' || val === 'cpp') setTargetLang('rust');
     if (val === 'ruby' || val === 'perl' || val === 'php' || val === 'r' || val === 'matlab') setTargetLang('python');
     setFilePath(
-      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c', cpp: 'examples/account.cpp', ruby: 'examples/notes.rb', perl: 'examples/notes.pl', java: 'examples/Notes.java', php: 'examples/notes.php', r: 'examples/notes.R', matlab: 'examples/notes.m' }[val] ??
+      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c', cpp: 'examples/account.cpp', ruby: 'examples/notes.rb', perl: 'examples/notes.pl', java: 'examples/Notes.java', php: 'examples/notes.php', r: 'examples/notes.R', matlab: 'examples/notes.m', csharp: 'examples/Notes.cs' }[val] ??
         'examples/sample.ctdemo',
     );
     setOutcome(null);
@@ -532,7 +609,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
   };
 
   // Monaco has no MATLAB mode: plain text rather than a wrong colouring.
-  const monacoSourceLang = sourceLang === 'matlab' ? 'plaintext' : ['typescript', 'javascript', 'c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r'].includes(sourceLang) ? sourceLang : 'python';
+  const monacoSourceLang = sourceLang === 'matlab' ? 'plaintext' : ['typescript', 'javascript', 'c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r', 'csharp'].includes(sourceLang) ? sourceLang : 'python';
   const monacoTargetLang = ['typescript', 'javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang) ? targetLang : 'python';
 
   return (
@@ -543,7 +620,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python et MATLAB → Python (sans IA), avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python et C# → Java (sans IA), avec validation cible réelle.
           </p>
         </div>
         <div
@@ -601,6 +678,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 <option value="php">PHP 8 (sous-ensemble)</option>
                 <option value="r">R 4.5 (sous-ensemble)</option>
                 <option value="matlab">MATLAB (sous-ensemble, comme Octave 9)</option>
+                <option value="csharp">C# 12 (sous-ensemble, comme .NET 10)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -626,12 +704,12 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 }}
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="typescript" disabled={['c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r', 'matlab'].includes(sourceLang)}>TypeScript (sous-ensemble)</option>
+                <option value="typescript" disabled={['c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r', 'matlab', 'csharp'].includes(sourceLang)}>TypeScript (sous-ensemble)</option>
                 <option value="javascript" disabled={sourceLang !== 'python'}>JavaScript (depuis Python)</option>
-                <option value="java" disabled={sourceLang !== 'python'}>Java (depuis Python)</option>
+                <option value="java" disabled={!['python', 'csharp'].includes(sourceLang)}>Java (depuis Python ou C#)</option>
                 <option value="cpp" disabled={sourceLang !== 'python'}>C++ (depuis Python)</option>
                 <option value="rust" disabled={!['c', 'cpp'].includes(sourceLang)}>Rust (depuis C ou C++)</option>
-                <option value="python" disabled={['javascript', 'c', 'cpp', 'java'].includes(sourceLang)}>Python (depuis TypeScript, Ruby, Perl, PHP, R ou MATLAB)</option>
+                <option value="python" disabled={['javascript', 'c', 'cpp', 'java', 'csharp'].includes(sourceLang)}>Python (depuis TypeScript, Ruby, Perl, PHP, R ou MATLAB)</option>
                 <option value="kotlin" disabled={sourceLang !== 'java'}>Kotlin (depuis Java)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
@@ -865,6 +943,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
               className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
             >
               Java → Kotlin
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('csharp');
+                setTargetLang('java');
+                setFilePath('examples/Notes.cs');
+                setSourceCode(CSHARP_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              C# → Java
             </button>
             <span aria-hidden="true">·</span>
             <button

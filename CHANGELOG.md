@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.18.0 — Non publiée (Phase 5 : C# → Java)
+
+### Ajouté
+- C# → Java, pour un fichier ou un projet. Nouveau connecteur source `languages/csharp/` (`lexer.py`, `parser.py`, `lower.py`, `names.py`, `frontend.py`, `adapter.py`) : sous-ensemble de C# 12 tel que le SDK .NET 10 le compile, analyseur `codetranslator-csharp-subset`, écrit par **sous-classes** de l'analyseur et de l'abaissement Java (points d'extension `primary()` et `exception_base()` ajoutés au front Java). Générateur `languages/java/from_csharp.py`, choisi par le connecteur Java quand l'IR vient de C#.
+- Demande le SDK .NET 10 (10.0.405, runtime 10.0.16, installé depuis le dépôt de Microsoft), qui sert de référence : `csc` de Roslyn lancé directement (sans MSBuild), puis `dotnet`. Télémétrie coupée (`DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_NOLOGO=1`), culture invariante, messages en anglais, sur la machine comme dans la sandbox.
+- Traduits : espaces de noms (→ paquets Java, `App.Lib` → `App/Lib/`), `using` de `System`, `System.Collections.Generic`, `System.Text` et du projet, instructions de premier niveau, classes `static` et à instances (champs, `const`, `readonly`, propriétés automatiques et calculées, constructeurs, `this(...)`, `ToString`), exceptions du projet et de .NET (noms, messages, `GetType().Name`/`FullName`), types numériques signés, `char`, `bool`, `string`, tableaux (y compris en escalier), `List<T>`, `StringBuilder`, `switch` d'instruction et d'expression (`or`), boucles, `try`/`catch`/`finally`, `throw;`, chaînes interpolées avec alignement et format, `string.Format`, `Console.WriteLine`/`Write`/`Error`, `Environment.Exit`, analyses et conversions (`int.Parse`, `double.Parse`, `Convert`), méthodes courantes de `string`, `char`, `Math` et `Array`.
+- Classe `languages/java/dotnet/DotNet.java` (paquet `dotnet`, copiée dans le projet produit) : affichage des nombres de .NET, formats standard (`F`, `N`, `P`, `E`, `D`, `X`), alignements, analyses invariantes, `Math.Round` au pair, `MinValue / -1` → `OverflowException`, tris de doubles, méthodes de chaînes et de listes avec les exceptions et messages de .NET, exception non rattrapée → `Unhandled exception. System.X: message` et code 134. Comparée à .NET sur 14 399 valeurs (doubles et floats au hasard, formats, analyses) : aucune différence.
+- Avertis : fonctions transcendantes de `Math` (`FLOAT_PRECISION_DIFFERENCE`), `StartsWith`/`EndsWith`/`IndexOf` de chaînes (`CULTURE_SENSITIVE_COMPARISON`).
+- Bloqués, avec un diagnostic : héritage hors exceptions, classes abstraites, interfaces, `struct`, `record`, `enum`, `null`, génériques, lambdas, délégués, événements, LINQ, `async`, itérateurs, `Dictionary`, `HashSet`, listes de listes, tuples, paramètres optionnels et nommés, `ref`/`out`, `params`, attributs, surcharges de même arité, opérateurs, indexeurs, méthodes d'extension, classes imbriquées, `dynamic`, `decimal`, entiers non signés, `checked`, `unsafe`, `goto`, étiquettes, motifs relationnels, filtres d'exception, `using` de ressources, comparaisons de chaînes selon la culture, expressions régulières, hasard, horloge, fichiers, entrée standard, threads, réflexion ; deux membres dont les noms Java se confondraient (`NAME_CONFLICT`) ; expression constante qui déborde (CS0220) et division par la constante zéro (CS0020), comme `csc`.
+- Projets C# (`.cs`) : classes trouvées par leur nom complet dans tout le projet, bibliothèque standard `System…`/`Microsoft…`, lanceur `dotnet run (Program.cs)` → `java -cp out App.Program`, `BUILD-java.md`.
+- Sandbox : outil `csharp` (lanceur `engine/conformance/harness/csharp.py`, SDK monté depuis `/usr/share/dotnet`), politiques `csharp-check` et `csharp-run` (60 s, 1 Go, 128 processus). Harnais `harness.cs` ; `Harness.java` rend le nom et le message .NET des exceptions en mode C#.
+- Suite de conformité : sens `csharp->java` (90 cas, catalogue `csharp_to_java.txt` : 59 identiques attendus, 2 avertis, 29 bloqués ; 630 exécutions comparées, 629 identiques, 1 différente dans le cas averti `FLOAT_PRECISION_DIFFERENCE`). 1700 cas en tout, conformes à l'attendu.
+- Validation locale : `npm run validate` VALIDÉ, 385 tests, aucun ignoré, ruff et mypy sans signalement.
+- Interface : source « C# 12 (sous-ensemble, comme .NET 10) » (cible Java, coloration C# de Monaco), exemple C# → Java, ligne C# → Java sur l'accueil ; C# dans les projets ; le serveur accepte `csharp`.
+- Tests `tests/test_phase5_csharp_to_java.py` (14) : exemple compilé par `csc` et `javac` et exécuté des deux côtés, différentiel de `DotNet.java` contre .NET, noms, refus, projet, sandbox, catalogue.
+- README : exemple C# → Java (code, Java produit, sortie commune), section « Depuis C# », matrice, badges et chiffres à jour (quinze sens), SDK .NET dans les outils.
+
+### Modifié
+- Front Java : points d'extension `primary()` et `exception_base()`, abaissement paramétrable (`make=Lowerer`) pour le réutiliser par sous-classe.
+- Validateur Java : ajoute `dotnet/DotNet.java` à la compilation quand un fichier l'importe.
+- Paquet Debian : `dotnet-sdk-10.0` suggéré, exemple C# ajouté aux vérifications de `npm run build:deb` (pas encore construit en 0.18.0), description à quinze sens.
+- Moteur `0.18.0-phase5`.
+
+### Corrigé (avant publication)
+- `liste[i] += n` sur un élément de `List<T>` ou de `StringBuilder` faisait échouer le générateur (trouvé par `mypy`) ; vérifié contre .NET et ajouté au catalogue.
+
 ## 0.17.0 — Non publiée (Phase 5 : MATLAB → Python)
 
 ### Ajouté

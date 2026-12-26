@@ -24,8 +24,6 @@ from .lower import (
     Refused,
     _constant,
     _id,
-    _is_exception_name,
-    exception_type,
 )
 from .parser import N, ParseFailure, Parser
 from .types import STRING, VOID, JT
@@ -82,9 +80,10 @@ def _register(ctx: FileContext, project: Project) -> Refused | None:
     return None
 
 
-def _declare(ctx: FileContext, project: Project) -> None:
-    """Types of the fields, methods and constructors of the classes of one file."""
-    lowerer = Lowerer(ctx, project)
+def _declare(ctx: FileContext, project: Project, make: type[Lowerer] = Lowerer) -> None:
+    """Types of the fields, methods and constructors of the classes of one file (`make`: the lowering of the source
+    language, a subclass of Lowerer for a language that reuses this front end)."""
+    lowerer = make(ctx, project)
     for node in ctx.unit.types:
         info = project.classes[f"{ctx.package}.{node.name}" if ctx.package else node.name]
         lowerer.cls = info
@@ -92,11 +91,9 @@ def _declare(ctx: FileContext, project: Project) -> None:
             name = node.extends.name
             if node.extends.args or node.extends.dims:
                 raise Refused("INHERITANCE_UNSUPPORTED", "L'héritage n'est pris en charge que depuis une exception.", node)
-            if _is_exception_name(name):
-                simple = name.rsplit(".", 1)[-1]
-                if simple in ("Throwable", "Error", "StackOverflowError", "AssertionError"):
-                    raise Refused("INHERITANCE_UNSUPPORTED", f"Une classe dérivée de {simple} n'est pas prise en charge.", node)
-                info.base = exception_type(name).name
+            library = lowerer.exception_base(node.extends, node)
+            if library is not None:
+                info.base = library
             else:
                 parent = project.lookup(name, ctx)
                 if parent is None or parent.node.extends is None:
@@ -162,8 +159,8 @@ def _params(lowerer: Lowerer, member: N) -> list[tuple[str, JT]]:
     return params
 
 
-def _lower(ctx: FileContext, project: Project) -> AnalysisResult:
-    lowerer = Lowerer(ctx, project)
+def _lower(ctx: FileContext, project: Project, make: type[Lowerer] = Lowerer) -> AnalysisResult:
+    lowerer = make(ctx, project)
     try:
         module = lowerer.module()
     except Refused as exc:

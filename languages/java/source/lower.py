@@ -346,6 +346,15 @@ class Lowerer:
             return exception_type(name)
         self.refuse("TYPE_UNSUPPORTED", f"Type inconnu ou non pris en charge : {name}.", at)
 
+    def exception_base(self, ref: TypeRef, at: N) -> str | None:
+        """The qualified name of the library exception a class extends, or None when it names a class of the project."""
+        if not _is_exception_name(ref.name) or self.project.lookup(ref.name, self.ctx) is not None:
+            return None
+        simple = ref.name.rsplit(".", 1)[-1]
+        if simple in ("Throwable", "Error", "StackOverflowError", "AssertionError"):
+            raise Refused("INHERITANCE_UNSUPPORTED", f"Une classe dérivée de {simple} n'est pas prise en charge.", at)
+        return exception_type(ref.name).name
+
     def info(self, t: JT) -> ClassInfo | None:
         return self.project.classes.get(t.name) if t.kind == "cls" else None
 
@@ -374,7 +383,7 @@ class Lowerer:
     def module(self) -> IRModule:
         unit = self.ctx.unit
         infos = [self.project.classes[self.fqcn(c.name)] for c in unit.types]
-        primary = next((i for i in infos if i.public), infos[0] if infos else None)
+        primary = self.primary(infos)
         functions: list[IRFunction] = []
         constants: list[IRConstant] = []
         variables: list[IRVariable] = []
@@ -405,6 +414,10 @@ class Lowerer:
             functions=tuple(functions), classes=tuple(classes), comments=self.header_comments(),
             diagnostics=tuple(self.diagnostics),
         )
+
+    def primary(self, infos: list[ClassInfo]) -> ClassInfo | None:
+        """The class whose static members are the module's functions: the public class of the file, else the first."""
+        return next((i for i in infos if i.public), infos[0] if infos else None)
 
     def check_import(self, item: N) -> None:
         """An import names a class of the project, or one of the few classes of java.util the subset knows."""

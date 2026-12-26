@@ -34,8 +34,11 @@ def _python_identifier(segment: str) -> str:
     return f"{name}_" if keyword.iskeyword(name) else name
 
 
-def plan_layout(paths: list[str], source: str, occupied: set[str], target_language: str = "") -> TargetLayout:
-    """`occupied` holds non-module files that keep their path in the target."""
+def plan_layout(
+    paths: list[str], source: str, occupied: set[str], target_language: str = "", names: dict[str, str] | None = None,
+) -> TargetLayout:
+    """`occupied` holds non-module files that keep their path in the target; `names`, the module names the front end
+    gave (C#: the namespace and the primary class, which name the Java file)."""
     layout = TargetLayout()
     taken = {p.lower(): p for p in occupied}
     if source == "python" and target_language == "java":
@@ -63,6 +66,14 @@ def plan_layout(paths: list[str], source: str, occupied: set[str], target_langua
         targets, layout.renamed = rust_paths(paths)
         for path, target in targets.items():
             _claim(layout, taken, path, target)
+        return layout
+
+    if source == "csharp" and target_language == "java":  # the folders of the namespace, the file of the primary class
+        from languages.csharp.frontend import java_path
+
+        for path in sorted(paths):
+            name = (names or {}).get(path) or posixpath.splitext(posixpath.basename(path))[0]
+            _claim(layout, taken, path, java_path(name, path))
         return layout
 
     if source == "java" and target_language == "kotlin":  # same folders (the package) and names: Kotlin's convention

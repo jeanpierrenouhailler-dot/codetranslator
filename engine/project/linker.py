@@ -276,12 +276,12 @@ class ModuleLinker:
 
         top = rewriter(set())
         entry_visit = rewriter(_local_names(module.entry_statements))
-        if self.source == "java":  # the front end resolved every class itself; its calls name their callee, not an operand
+        if self.source in ("java", "csharp"):  # the front end resolved every class itself; its calls name their callee, not an operand
             top = entry_visit = lambda expr: expr
         new_imports = list(imports.values())
         if math_names or math_aliases:
             new_imports.append(IRImport(id=generate_stable_id("imp", "math", path), source="math", import_kind="namespace"))
-        functions = module.functions if self.source == "java" else tuple(_rebuild(fn, rewriter(_local_names(fn))) for fn in module.functions)
+        functions = module.functions if self.source in ("java", "csharp") else tuple(_rebuild(fn, rewriter(_local_names(fn))) for fn in module.functions)
         module = replace(
             module,
             dependencies=(),

@@ -167,6 +167,15 @@ def _system_php() -> str | None:
     return None
 
 
+def _system_dotnet() -> str | None:
+    """The .NET SDK installed by the system (package dotnet-sdk): /usr/share/dotnet, with csc (Roslyn) and the reference
+    assemblies. A copy in the home folder (dotnet-install.sh) is not used: the sandbox hides the home folder."""
+    root = Path("/usr/share/dotnet")
+    if (root / "dotnet").is_file() and any(root.glob("sdk/*/Roslyn/bincore/csc.dll")) and any(root.glob("packs/Microsoft.NETCore.App.Ref/*")):
+        return str(root)
+    return None
+
+
 def _system_r() -> str | None:
     """R (r-base-core): its executable under /usr/lib/R, started without the shell script of Rscript (/bin/sh is not in the
     sandbox). Base packages under /usr/lib/R/library (already visible), the shared files under /usr/share/R."""
@@ -317,6 +326,11 @@ class BubblewrapRunner(SandboxRunner):
                         mounts[str(chosen.resolve())] = f"/opt/tools/octlib/{library}"
                         break
             found["octave"] = (["/opt/tools/python3", "-E", "-s", "-B", "-c", _OCTAVE_LAUNCHER], mounts)
+        dotnet = _system_dotnet()
+        if dotnet and python:
+            # The .NET SDK of the system (csc and the runtime), at its own path: csharp.py compiles, then runs, in one run.
+            found["csharp"] = (["/opt/tools/python3", "-E", "-s", "-B", "/opt/ct/csharp.py"],
+                               {python[0]: "/opt/tools/python3", dotnet: dotnet})
         compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
         if compilers:
             found["tsc"] = (["/opt/tsc/tsc"], {str(compilers[0].resolve().parent): "/opt/tsc"})
@@ -326,12 +340,16 @@ class BubblewrapRunner(SandboxRunner):
         versions = {}
         tools = (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version"), ("g++", "--version"),
                  ("gcc", "--version"), ("rustc", "--version"), ("ruby", "--version"), ("kotlinc", "-version"),
-                 ("perl", "--version"), ("php", "--version"), ("rscript", "--version"), ("octave", "--version"))
+                 ("perl", "--version"), ("php", "--version"), ("rscript", "--version"), ("octave", "--version"),
+                 ("csharp", "--version"))
         wanted = set(only) if only is not None else None
         for tool, flag in tools:
             if tool in self.tools and (wanted is None or tool in wanted):
                 with tempfile.TemporaryDirectory() as empty:
-                    result = self._run(ExecutionRequest(tool, empty, flag, ExecutionPolicy(max_memory_mb=512, max_processes=64)))
+                    # csharp: the launcher of the C# side (engine/conformance/harness/csharp.py) gives the version of .NET.
+                    support = {"csharp.py": (_REPO / "engine" / "conformance" / "harness" / "csharp.py").read_text(encoding="utf-8")} \
+                        if tool == "csharp" else {}
+                    result = self._run(ExecutionRequest(tool, empty, flag, ExecutionPolicy(max_memory_mb=512, max_processes=128), (), "", support))
                 text = result.stdout.strip() or result.stderr.strip()  # kotlinc -version writes on stderr
                 versions[tool] = (text.splitlines() or [""])[0] if result.exit_code == 0 else "indisponible"
         return versions

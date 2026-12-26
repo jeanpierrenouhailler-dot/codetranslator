@@ -30,6 +30,8 @@ def _test_functions(model: ProjectModel, path: str) -> list[str]:
 
 def scaffold(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:
     """Build generated files from the modules in `ready`; returns files and launch scripts."""
+    if model.target_language == "java" and model.source_language == "csharp":
+        return _java_from_csharp(model, ready, set(taken))
     if model.target_language == "java":
         return _java(model, ready, set(taken))
     if model.target_language == "cpp":
@@ -253,6 +255,35 @@ def _java_main_class(model: ProjectModel, path: str) -> str | None:
         if any(m.name == "main" and m.is_static for m in cls.methods):
             return f"{package}.{cls.name}" if package else cls.name
     return None
+
+
+def _java_from_csharp(model: ProjectModel, ready: set[str], taken: set[str]) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Java files in the folders of their packages, with the runtime class dotnet/DotNet.java (the behaviours of .NET
+    the translation keeps); BUILD-java.md says how to compile and run each program."""
+    from languages.java.dotnet import RUNTIME_PATH, runtime_source
+
+    files: dict[str, str] = {RUNTIME_PATH: runtime_source()}
+    launches: list[dict[str, Any]] = []
+    programs: list[str] = []
+    for entry in model.graph.entry_points:
+        path = entry["path"]
+        main = model.linked[path].module.name if path in ready and path in model.linked else None
+        command = f"dotnet run ({path})"
+        if main is None or path not in model.layout.paths:
+            launches.append(_launch_record({"name": path, "origin": path, "command": command}, None, "Programme non traduit."))
+            continue
+        target = f"java -cp out {main}"
+        programs.append(target)
+        launches.append(_launch_record({"name": path, "origin": path, "command": command}, target))
+    lines = [
+        "# Projet Java généré par CodeTranslator depuis C#", "",
+        "Java 21. Chaque fichier C# est devenu un fichier Java du paquet de son espace de noms ; `dotnet/DotNet.java` "
+        "reproduit ce que .NET définit autrement que Java (texte des nombres, formats, analyse des nombres, messages "
+        "d'exception). Compilez tous les fichiers ensemble :", "",
+        "```bash", "javac -encoding UTF-8 -d out $(find . -name '*.java')", *programs, "```", "",
+    ]
+    files[model.layout.unique("BUILD-java.md", taken | set(files))] = "\n".join(lines)
+    return files, launches
 
 
 def _kotlin(model: ProjectModel, ready: set[str], taken: set[str]) -> tuple[dict[str, str], list[dict[str, Any]]]:

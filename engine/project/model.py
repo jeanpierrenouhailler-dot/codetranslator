@@ -28,7 +28,7 @@ from .naming import TargetLayout, plan_layout
 TARGETS = {
     "python": ("typescript", "javascript", "java", "cpp"), "typescript": ("python",), "javascript": ("typescript",),
     "c": ("rust",), "cpp": ("rust",), "ruby": ("python",), "perl": ("python",), "java": ("kotlin",),
-    "php": ("python",), "r": ("python",), "matlab": ("python",),
+    "php": ("python",), "r": ("python",), "matlab": ("python",), "csharp": ("java",),
 }
 # Headers of C and C++: read with the files that include them, never translated on their own.
 HEADER_EXTENSIONS = {"c": (".h",), "cpp": (".h", ".hpp", ".hh")}
@@ -89,7 +89,7 @@ class ProjectModel:
             return None, diagnostics
         diagnostics += [*linked.module.diagnostics, *linked.diagnostics]
         module = linked.module
-        if self.target_language == "java" and path in self.layout.paths:  # the class takes the name of its file
+        if self.target_language == "java" and self.source_language == "python" and path in self.layout.paths:  # the class takes the name of its file
             module = replace(module, name=posixpath.basename(self.layout.paths[path]).removesuffix(".java"))
         if any(is_blocking(d) for d in diagnostics):
             # Still run the equivalence rules, so one pass reports every problem.
@@ -171,6 +171,10 @@ def build_model(
     if source_language == "cpp":
         _header_structures(model, adapter)
     resolver = ModuleResolver(source_language, set(model.modules), _tsconfig_aliases(model.configs), frozenset(model.headers))
+    if source_language == "csharp":  # a class is found by its namespace, whatever the file that declares it
+        from languages.csharp.frontend import symbol_index
+
+        resolver.symbols = symbol_index({p: model.texts[p] for p in model.modules if p in model.texts})
     together = getattr(adapter, "parse_project_to_ir", None)
     if callable(together):  # a language whose modules are typed together (JavaScript: calls between modules)
         def internal(importer: str, specifier: str) -> str | None:
@@ -189,7 +193,8 @@ def build_model(
     entries = _launch_scripts(model, resolver)
     model.graph = build_graph(model.outlines, resolver, entries)
     occupied = {f["path"] for f in files if f["sha256"] and (f["category"] == "asset" or f["language"] == target_language)}
-    model.layout = plan_layout(model.modules, source_language, occupied, target_language)
+    names = {p: r.ir_module.name for p, r in model.analyses.items() if r.ir_module is not None}
+    model.layout = plan_layout(model.modules, source_language, occupied, target_language, names)
     for path, other in model.layout.collisions.items():
         model.report(path, "TARGET_PATH_COLLISION", f"Le fichier cible entrerait en conflit avec celui de '{other}'.",
                      DiagnosticSeverity.ERROR, "Renommez l'un des deux fichiers source.")

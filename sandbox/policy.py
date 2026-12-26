@@ -166,6 +166,15 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
         name="matlab-run", timeout_seconds=30, max_cpu_seconds=20, max_memory_mb=768, max_processes=16,
         allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
     ),
+    ("csharp", "check"): ExecutionPolicy(  # csharp.py starts csc (Roslyn, on the .NET runtime, with its threads): nothing run
+        name="csharp-check", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1024, max_processes=128,
+        cpu_quota_percent=200, max_stdout_bytes=MB, max_file_bytes=64 * MB, max_workspace_bytes=192 * MB,
+    ),
+    ("csharp", "run"): ExecutionPolicy(  # csharp.py compiles the project and the harness with csc, then runs them on .NET
+        name="csharp-run", timeout_seconds=60, max_cpu_seconds=60, max_memory_mb=1024, max_processes=128,
+        cpu_quota_percent=200, allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+        max_file_bytes=64 * MB, max_workspace_bytes=192 * MB,
+    ),
     ("r", "run"): ExecutionPolicy(
         name="r-run", timeout_seconds=20, max_cpu_seconds=15, max_memory_mb=512, max_processes=16,
         allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,

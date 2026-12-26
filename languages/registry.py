@@ -39,7 +39,7 @@ class CompatibilityEntry:
 TRANSLATION_PAIRS = frozenset({
     ("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java"), ("python", "cpp"), ("javascript", "typescript"),
     ("c", "rust"), ("cpp", "rust"), ("ruby", "python"), ("perl", "python"), ("java", "kotlin"),
-    ("php", "python"), ("r", "python"), ("matlab", "python"),
+    ("php", "python"), ("r", "python"), ("matlab", "python"), ("csharp", "java"),
 })
 
 
@@ -148,6 +148,7 @@ def create_default_registry() -> LanguageRegistry:
     """Create the default registry: Python, TypeScript, JavaScript, Java, C++ and Rust (targets), C (source) and demo-exp."""
     from languages.c.adapter import CAdapter
     from languages.cpp.adapter import CppAdapter
+    from languages.csharp.adapter import CSharpAdapter
     from languages.experimental_demo.adapter import ExperimentalDemoAdapter
     from languages.java.adapter import JavaAdapter
     from languages.kotlin.adapter import KotlinAdapter
@@ -175,5 +176,6 @@ def create_default_registry() -> LanguageRegistry:
     registry.register(RAdapter())
     registry.register(MatlabAdapter())
     registry.register(KotlinAdapter())
+    registry.register(CSharpAdapter())
     registry.register(ExperimentalDemoAdapter())
     return registry
