@@ -39,7 +39,7 @@ class CompatibilityEntry:
 TRANSLATION_PAIRS = frozenset({
     ("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java"), ("python", "cpp"), ("javascript", "typescript"),
     ("c", "rust"), ("cpp", "rust"), ("ruby", "python"), ("perl", "python"), ("java", "kotlin"),
-    ("php", "python"), ("r", "python"),
+    ("php", "python"), ("r", "python"), ("matlab", "python"),
 })
 
 
@@ -154,6 +154,7 @@ def create_default_registry() -> LanguageRegistry:
     from languages.perl.adapter import PerlAdapter
     from languages.php.adapter import PhpAdapter
     from languages.javascript.adapter import JavaScriptAdapter
+    from languages.matlab.adapter import MatlabAdapter
     from languages.python.adapter import PythonAdapter
     from languages.r.adapter import RAdapter
     from languages.ruby.adapter import RubyAdapter
@@ -172,6 +173,7 @@ def create_default_registry() -> LanguageRegistry:
     registry.register(PerlAdapter())
     registry.register(PhpAdapter())
     registry.register(RAdapter())
+    registry.register(MatlabAdapter())
     registry.register(KotlinAdapter())
     registry.register(ExperimentalDemoAdapter())
     return registry

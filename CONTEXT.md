@@ -8,14 +8,14 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.16.0**, non publiée : R → Python commité (`af9e4b1`) et poussé. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.17.0**, non publiée : MATLAB → Python commité et poussé. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.14.0**, le 2026-12-24 (`v0.14.0` sur GitHub), avec `codetranslator_0.14.0_amd64.deb` et `SHA256SUMS` : les onze sens, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté en sandbox). Précédente : 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
-| **Moteur** | `0.16.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
-| **Sens disponibles** | 13, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python. |
-| **Conformité** | 1500/1500 cas conformes à l'attendu, 213,3 s, enregistrés le 2026-12-25 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 345 tests en 237 s (2026-12-25, 0.16.0, `af9e4b1`), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, Bubblewrap 0.12.0). |
+| **Moteur** | `0.17.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
+| **Sens disponibles** | 14, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python. |
+| **Conformité** | 1610/1610 cas conformes à l'attendu, 201,6 s, enregistrés le 2026-12-26 (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 371 tests en 224 s (2026-12-26, 0.17.0), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` 0.14.0 (installé le 2026-12-24 par `sudo apt install`, mise à jour depuis 0.5.1 ; service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -27,21 +27,25 @@ Point d'étape au **2026-12-24**, pour reprendre le travail sans rien perdre. À
 | Python → JavaScript | 130 | 41 | 19 | 70 | 395 | même catalogue que Python → TypeScript |
 | Python → Java | 135 | 63 | 5 | 67 | 447 | `python_to_typescript.txt` + `python_to_java.txt` |
 | Python → C++ | 142 | 75 | 4 | 63 | 571 | `python_to_typescript.txt` + `python_to_cpp.txt` |
-| JavaScript → TypeScript | 68 | 41 | 0 | 27 | 293 | `javascript_to_typescript.txt` |
-| C → Rust | 67 | 42 | 1 | 24 | 351 | `c_to_rust.txt` (un projet par cas) |
-| C++ → Rust | 99 | 63 | 1 | 35 | 547 | `cpp_to_rust.txt` (un projet par cas) |
-| Ruby → Python | 113 | 72 | 3 | 38 | 952 | `ruby_to_python.txt` (comparaison stricte : 947 identiques, 5 différents dans les cas avertis) |
-| Perl → Python | 118 | 79 | 0 | 39 | 1087 | `perl_to_python.txt` (comparaison stricte + `PERL_NUMBER`, `DIE_EXIT_STATUS` : 1087 identiques) |
-| Java → Kotlin | 117 | 76 | 0 | 41 | 722 | `java_to_kotlin.txt` (comparaison stricte : 722 identiques) |
-| PHP → Python | 131 | 94 | 0 | 37 | 935 | `php_to_python.txt` (comparaison stricte, paires clé-valeur ordonnées : 935 identiques) |
+| JavaScript → TypeScript | 68 | 41 | 0 | 27 | 296 | `javascript_to_typescript.txt` |
+| C → Rust | 67 | 42 | 1 | 24 | 353 | `c_to_rust.txt` (un projet par cas) |
+| C++ → Rust | 99 | 63 | 1 | 35 | 549 | `cpp_to_rust.txt` (un projet par cas) |
+| Ruby → Python | 113 | 72 | 3 | 38 | 953 | `ruby_to_python.txt` (comparaison stricte : 948 identiques, 5 différents dans les cas avertis) |
+| Perl → Python | 118 | 79 | 0 | 39 | 1093 | `perl_to_python.txt` (comparaison stricte + `PERL_NUMBER`, `DIE_EXIT_STATUS` : 1093 identiques) |
+| Java → Kotlin | 117 | 76 | 0 | 41 | 725 | `java_to_kotlin.txt` (comparaison stricte : 725 identiques) |
+| PHP → Python | 131 | 94 | 0 | 37 | 939 | `php_to_python.txt` (comparaison stricte, paires clé-valeur ordonnées : 939 identiques) |
 | R → Python | 135 | 105 | 0 | 30 | 849 | `r_to_python.txt` (comparaison stricte, vecteurs avec type et noms : 849 identiques) |
+| MATLAB → Python | 110 | 91 | 0 | 19 | 705 | `matlab_to_python.txt` (comparaison stricte + `OCTAVE_USAGE_TEXT`, valeurs avec classe et taille : 705 identiques) |
+
+Depuis 0.17.0, la suite compte aussi les **programmes** d'un cas (scripts et `main`) parmi les exécutions comparées :
+d'où quelques exécutions de plus qu'en 0.16.0 pour JavaScript → TypeScript, C, C++, Ruby, Perl, Java → Kotlin et PHP.
 
 Un catalogue de couche (`python_to_java.txt`, `python_to_cpp.txt`) garde le **même code** que le catalogue Python et ne
 change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la cible.
 
 ### Connecteurs enregistrés
 
-`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 (cible depuis Python, source vers Kotlin) · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `kotlin` 0.1.0 (cible depuis Java) · `php` 0.1.0 (source vers Python) · `r` 0.1.0 (source vers Python) · `demo-exp` 0.1.0-exp.
+`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 (cible depuis Python, source vers Kotlin) · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `kotlin` 0.1.0 (cible depuis Java) · `php` 0.1.0 (source vers Python) · `r` 0.1.0 (source vers Python) · `matlab` 0.1.0 (source vers Python, analyseur `codetranslator-matlab`) · `demo-exp` 0.1.0-exp.
 
 ---
 
@@ -109,6 +113,7 @@ un couple l'exige.
 | 0.14.0 | Java → Kotlin | `2b62871` | 117 | `test_phase5_java_to_kotlin.py` |
 | 0.15.0 | PHP → Python | `cc81a41` (+ correctif et doc `47d03bf`) | 131 | `test_phase5_php_to_python.py` |
 | 0.16.0 | R → Python | `af9e4b1` | 135 | `test_phase5_r_to_python.py` |
+| 0.17.0 | MATLAB → Python | non commité | 110 | `test_phase5_matlab_to_python.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -412,9 +417,84 @@ un couple l'exige.
     projet `main.R` + `lib/outils.R` détecté « R vers Python » (2 modules traduits sans diagnostic, `parse()` et
     `compile` réussis, programme et 25 appels identiques en sandbox).
 
+- **MATLAB → Python (0.17.0, non commité)** — cinquième langage dynamique en source, même méthode que R ; la référence
+  est **GNU Octave 9.4.0** (MATLAB lui-même n'est pas sur la machine), installé par l'utilisateur le 2026-12-25 avec
+  `sudo apt install --no-install-recommends octave` (`octave-cli --norc --quiet`, m-files dans
+  `/usr/share/octave/9.4.0/m/`) :
+  - Analyseur (`languages/matlab/`) : `lexer.py` (transposée `'` contre chaîne, `...`, `%{ %}`, `[1 -2]` à deux
+    éléments, nombres ; refusés : syntaxe propre à Octave `#`, `!=`, `++`, `endif`…, chaînes `"…"`, `0x…`/`0b…`),
+    `parser.py` (descente récursive, priorités de MATLAB, scripts et fichiers de fonctions, sous-fonctions, fonctions
+    anonymes ; refusés avec leur code : `NESTED_FUNCTION`, `CLASS_UNSUPPORTED` (`classdef`), `GLOBAL_UNSUPPORTED`
+    (`global`, `persistent`), `COMMAND_SYNTAX` (`hold on`), `SCRIPT_FUNCTIONS` (fonction définie dans un script),
+    `UNSUPPORTED_CONSTRUCT` (`parfor`, `spmd`…)), `names.py`, `builtins.py` (185 fonctions avec leurs sorties et
+    leurs effets, 8 constantes, 89 noms refusés avec un message : entiers typés, complexes, `inv`/`det`/`eig`,
+    `eval`, `str2func`, fichiers, hasard, graphiques, `tic`/`toc`, `display`…), `lower.py` (abaissement vers l'IR :
+    opérateurs → `_m_plus`…, indexation `_m_paren`/`_m_brace`/`_m_field`, affectations indexées qui reconstruisent la
+    valeur, `end` dans un indice, `nargout` passé à chaque appel, listes séparées par des virgules `_m_csl`, `assert`
+    avec le texte de sa condition tel qu'Octave l'écrit ; refus d'un tableau à trois dimensions ou plus dès
+    l'analyse, `NON_ASCII_TEXT`, `UNKNOWN_NAME`), `frontend.py` (fichier, projet : chaque nom appelé qui n'est pas
+    une variable devient l'import possible de `nom.m` ; une fonction de MATLAB est « builtin », sans arête ni
+    dépendance ; cycles refusés `IMPORT_CYCLE`), `octave_functions.txt` (les 1755 noms de fonctions d'Octave 9.4.0 :
+    une variable de ce nom ajoute la note d'Octave à ses erreurs d'indice), `adapter.py`.
+  - Générateur : `languages/python/from_matlab.py` ; fonctions `_m_*` de `languages/python/mrt.py` (≈ 4600 lignes),
+    copiées par `runtime_code` (seulement celles que le module utilise). Valeurs : double 1x1 → `float`, logique 1x1
+    → `bool`, ligne de caractères → `str`, sinon `_MArray(classe, lignes, colonnes, éléments par colonnes)`,
+    `_MCell`, `_MStruct`, `_MFunc`, `_MError` (partagés par tous les modules par `sys.modules["_m_values"]`) ;
+    aucune valeur modifiée en place (copie de MATLAB). Une erreur non rattrapée écrit `error: message` sur la sortie
+    d'erreur et sort avec le code 1 ; un programme commence par `_m_main()`.
+  - Faits d'Octave 9 vérifiés par `octave-cli` et reproduits : affichage `format short` (`x = 3`, `ans = …`, matrices
+    avec un facteur commun `Columns … through …` à 80 colonnes, intervalles, cellules, structures, `Diagonal Matrix`
+    pour `eye` et `A ^ 0`), `disp`, `fprintf`/`sprintf` (recyclage du format),
+    `num2str`, `mat2str` ; tailles de concaténation selon `dim_vector::hvcat` (0x0 et 1x0 s'effacent, le message cite
+    la taille accumulée) ; classes du résultat d'une affectation indexée (un `[]` qui reçoit des caractères reste
+    double, un tableau logique qui reçoit un nombre reste logique avec un avertissement, logique ← caractère est une
+    erreur) ; nombres joints à des caractères tronqués modulo 256 ; `char()` arrondit et met 0 hors de 0..255 avec
+    l'avertissement d'Octave ; `A ^ n` par carrés successifs dans l'ordre d'Octave ; `ceil`/`floor` gardent `-0` ;
+    messages des fonctions selon le type d'argument (`sqrt: argument must be numeric`, `mod: wrong type argument
+    'sq_string'`, `mean: X must be either a numeric, boolean, or character array`, `octave_base_value::sort ():
+    wrong type argument …`, `max: cannot compute max (sq_string, scalar)`…) ; `max`/`min`/`median`/`mode` d'un logique
+    rendent un logique ; `union`/`intersect`/`setdiff`/`unique` portés depuis les m-files d'Octave (formes et
+    messages de `validsetargs`) ; une erreur rattrapée est une `struct` (`message`, `identifier`, `stack`) ;
+    `assert(cond)` échoue si la condition est vide, du texte, ou contient un zéro, avec « assert (cond) failed »
+    écrit comme Octave réécrit l'expression ; `assert(cond, fmt, …)` lève `error(fmt, …)` ; arrêt au 254ᵉ appel
+    imbriqué (`max_recursion_depth exceeded`).
+  - Signalé à l'exécution (exception `_MUnsupported`, qu'aucun `catch` du programme ne rattrape : le programme
+    s'arrête avec le code 2, qu'Octave ne donne jamais pour une erreur, et le message « codetranslator : … » sur la
+    sortie d'erreur ; jamais une valeur fausse) : nombre complexe produit (`sqrt(-1)`), division matricielle `A \ b`, `b / A`, `feval` d'un nom calculé,
+    `assert(observé, attendu)` (comparaison détaillée d'Octave), affichage d'une erreur rattrapée ou de `err.stack`,
+    caractère de code 128 à 255 obtenu d'un nombre (Octave l'écrit comme un octet seul, invalide en UTF-8, et
+    l'ordonne comme un octet signé), `fliplr`/`flipud` d'une poignée.
+  - Validation : harnais `harness.m` (lecteur et écrivain JSON en Octave, `__parse_file__` de chaque fichier, appels
+    écrits comme des expressions MATLAB par le validateur, tests `test*`) ; harnais Python en mode MATLAB ; type de
+    valeur `mval` (classe, taille, éléments) dans `compare.py`, comparaison stricte avec la règle `OCTAVE_USAGE_TEXT`
+    (Octave ajoute le texte d'aide de la fonction à « Invalid call to f » : seule la première phrase est comparée) ;
+    valeurs de test `matlab_value` dans `cases.py` (entrées automatiques ajoutées aux appels déclarés : les fonctions
+    du catalogue se protègent par des gardes `error(…)` quand l'entrée n'a pas de sens) ; outil `octave` (lanceur
+    Python qui fixe `OCTAVE_HOME` et monte `/usr/share/octave` et les `libblas`/`liblapack` choisis par Debian),
+    politiques `matlab-check` (30 s, 768 Mo) et `matlab-run` (20 s de CPU, 768 Mo) ; la suite compte aussi les
+    programmes (scripts) d'un cas.
+  - Projets : `.m` dans `TARGETS` (vers Python seulement), fichiers de fonctions du dossier racine appelés par leur
+    nom (`stats(v)` → `stats.m`, importé du module `stats.py`), lanceur `octave-cli main.m` → `python run.py
+    main`, `json.m` → `json_mod.py`, découpage en éléments.
+  - Suite : catalogue `matlab_to_python.txt` (110 cas sur les 20 constructions : 91 identiques attendus, 19 bloqués ;
+    705 exécutions comparées, toutes identiques) ; tests `tests/test_phase5_matlab_to_python.py` (26), dont des
+    comparaisons des sorties d'`octave-cli` et du Python produit. Pendant le développement, 30 programmes
+    différentiels (hors dépôt) ont comparé l'affichage, les règles de types de 63 fonctions sur 6 sortes de valeurs,
+    les opérations d'ensembles et les concaténations : 22 identiques à la dernière exécution ; les 8 autres s'arrêtent
+    exprès (code 2) sur un refus : caractères 128 à 255 obtenus d'un nombre, `fliplr` d'une poignée, `feval` d'un nom
+    calculé. Ce dernier point a montré qu'un refus était d'abord une erreur ordinaire, rattrapable par `try/catch` :
+    corrigé (`_MUnsupported`).
+  - Essayé dans l'application (2026-12-25) : exemple MATLAB → Python (traduit, « compilation : ok », aucune
+    différence en sandbox) ; projet `carre.m` + `stats.m` + `main.m` + `test_carre.m` (avec `assert`) détecté
+    « MATLAB vers Python », 4 modules sur 4 sans blocage, aucune dépendance externe, traduit sans diagnostic,
+    `__parse_file__` et `compile` réussis, test réussi des deux côtés, programme et 16 appels identiques en sandbox
+    (17 cas). L'essai a montré deux défauts corrigés aussitôt : les fonctions de MATLAB (`fprintf`, `mean`…) étaient
+    listées comme dépendances externes « sans équivalent démontré » (statut `builtin` ajouté au résolveur), et
+    `assert` était refusé.
+
 ---
 
-## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python et R → Python)
+## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python et MATLAB → Python)
 
 1. **Sandbox** : outil dans `BubblewrapRunner.tools` (`sandbox/bubblewrap.py`), version dans `tool_versions`,
    politiques `(langage, "check")` et `(langage, "run")` dans `sandbox/policy.py`.
@@ -440,7 +520,7 @@ un couple l'exige.
    (`package.json`, `package-lock.json` ×2, `pyproject.toml`, `ENGINE_VERSION` et textes de phase dans
    `engine/core/__init__.py`), README, CHANGELOG, CONTEXT, `docs/roadmap.md`, puis proposer le couple suivant.
 
-### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C, C++, Ruby, Perl, Java, PHP et R)
+### 3 bis. 🆕 En plus, pour un nouveau langage **source** (appris avec JavaScript, C, C++, Ruby, Perl, Java, PHP, R et MATLAB)
 
 1. **Analyseur** `languages/<source>/` (ou `languages/<langage>/source/` si le langage est déjà une cible) : lexique,
    analyse syntaxique, abaissement vers l'IR où **toutes les règles implicites deviennent explicites** ; une
@@ -484,6 +564,14 @@ un couple l'exige.
     modifient la copie ; une classe de valeurs (`_PhpArray`) doit être partagée entre modules comme les exceptions ;
     un programme sans fonction n'est pas jugé par la suite (mettre une fonction dans un dernier fichier du cas) ;
     les messages qui citent un chemin (« called in ») demandent le chemin réel du fichier d'origine à l'exécution.
+11. **Leçons de MATLAB** : quand la référence est un autre interpréteur (Octave pour MATLAB), lire ses m-files et son
+    code C++ (`dim_vector::hvcat`, `validsetargs`) plutôt que la documentation de MATLAB ; sonder chaque fonction sur
+    chaque sorte de valeur (nombre, logique, texte, cellule, structure, poignée) : les messages d'erreur dépendent du
+    type. Les entrées automatiques de la suite atteignent des branches que les cas déclarés n'atteignent pas : garder
+    les fonctions du catalogue par des `error(…)` explicites plutôt que de retirer ces entrées. Un nom appelé peut être
+    une fonction du langage ou un fichier du projet : le résolveur doit distinguer les deux (`builtin`), sinon
+    l'interface affiche des dépendances fantômes. Essayer un projet réel dans l'application révèle ce que le
+    catalogue ne montre pas (ici `assert` et les dépendances).
 
 ---
 
@@ -534,6 +622,9 @@ un couple l'exige.
    - Si l'on publie directement la 0.16.0 à la place : même chose avec treize sens (l'exemple R est déjà dans
      `scripts/build_deb.py`, avec `Suggests: … r-base-core`) ; le service installé doit trouver `/usr/bin/Rscript`
      et `/usr/lib/R/bin/exec/R` (la sandbox lance ce dernier).
+   - Ou directement la 0.17.0 : quatorze sens (l'exemple MATLAB est déjà dans `scripts/build_deb.py`, avec
+     `Suggests: … octave`) ; le service installé doit trouver `/usr/bin/octave-cli`, `/usr/share/octave` et
+     `/usr/lib/x86_64-linux-gnu/octave` (ce que vérifie `_system_octave` dans `sandbox/bubblewrap.py`).
    - Les sens C → Rust et C++ → Rust demandent les bibliothèques des sanitizers de gcc (`libasan`, `libubsan`) : à
      vérifier sur une machine sans outils de développement. `kotlinc` n'est pas un paquet Debian : documenté dans le
      README (cherché dans `~/.local/opt/kotlinc`, `~/.local/bin`, `/opt/kotlinc`…), pas embarqué.
@@ -554,15 +645,15 @@ un couple l'exige.
 8. **Compilateurs hors sandbox** : sans sandbox, `tsc`, `javac`, `g++`, `rustc` et `kotlinc` tournent sur la machine
    avec un environnement réduit ; risque diminué, pas supprimé (`CODETRANSLATOR_REQUIRE_SANDBOX=1` l'interdit).
 9. **A21, partiel** : la référence FastAPI n'expose ni projets importés, ni validation, ni assistance IA, ni les
-    sens JavaScript, Java, C++, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin et PHP → Python
-    (non vérifié).
+    sens JavaScript, Java, C++, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python,
+    R → Python et MATLAB → Python (non vérifié).
 10. **`mypy` non strict** : le corps des fonctions sans annotation n'est pas vérifié.
 11. **Divers** : la traduction d'un projet refait l'analyse de l'import ; le message d'une division décimale par zéro
     diffère entre langages (avertissement) ; `bun.lock` est obsolète (`package-lock.json` fait référence) ; le
     workflow GitHub n'a jamais tourné. Un échec isolé de la suite sous la charge de `npm run validate` (Python →
     C++, « non comparé ») n'a pas été expliqué : si la raison enregistrée (`not_compared`) le montre de nouveau,
     regarder les durées et la mémoire des unités C++ pendant les compilations `kotlinc` simultanées.
-12. **Durée de la suite** : 213,3 s pour 1500 cas (les 135 cas R → Python coûtent environ 12 s seuls) ; 194,9 s pour 1365 cas avant (les 131 cas PHP → Python coûtent environ 5 s seuls) ; 211,2 s pour 1234 cas avant, dont environ 140 s pour les 117 cas Java → Kotlin (chaque cas
+12. **Durée de la suite** : 201,6 s pour 1610 cas (les 110 cas MATLAB → Python coûtent environ 6,5 s seuls) ; 213,3 s pour 1500 cas avant (les 135 cas R → Python coûtent environ 12 s seuls) ; 194,9 s pour 1365 cas avant (les 131 cas PHP → Python coûtent environ 5 s seuls) ; 211,2 s pour 1234 cas avant, dont environ 140 s pour les 117 cas Java → Kotlin (chaque cas
     lance `kotlinc` dans une JVM neuve : environ 2,4 s et 365 Mo ; compiler tous les cas dans une seule JVM, ou garder
     un démon de compilation dans la sandbox, réduirait beaucoup ce temps). Avant : 71,0 s pour 1117 cas (61,6 s avant Perl → Python, dont les 118 cas coûtent environ 5 s seuls ; 59,9 s avant Ruby → Python, dont les 113 cas coûtent environ 4 s seuls ; 44,5 s avant C++ → Rust ; les 68 cas JavaScript → TypeScript coûtent
     environ 4 s, les 67 cas C → Rust environ 8 s seuls, les 99 cas C++ → Rust environ 15 s seuls, un projet par cas,
@@ -589,9 +680,10 @@ un couple l'exige.
     stricte), ni de Perl (politiques `perl-*`, harnais `harness.pl`, règles `PERL_NUMBER` et `DIE_EXIT_STATUS`,
     montage de `/usr/share/perl/5.*`), ni de Kotlin (politiques `kotlin-*`, jars montés sur `/opt/kotlinc`), ni de
     PHP (politiques `php-*`, `php -n`, harnais `harness.php`, valeurs `map`, valeurs de test par type déclaré).
-    Aucun document de `docs/` ne mentionne encore Rust, Ruby, Perl, Kotlin, PHP ni R.
+    Aucun document de `docs/` ne mentionne encore Rust, Ruby, Perl, Kotlin, PHP, R ni MATLAB (politiques `matlab-*`,
+    outil `octave`, harnais `harness.m`, valeurs `mval`, règle `OCTAVE_USAGE_TEXT`, statut d'import `builtin`).
 15. `docs/audit/phase-4.1-conformance.md` décrit la suite à 245 cas (état de l'audit, à garder) : ajouter une page
-    ou une section pour la suite actuelle (treize sens, 1500 cas, catalogues de couche).
+    ou une section pour la suite actuelle (quatorze sens, 1610 cas, catalogues de couche).
 
 ### 5.4 🔤 Langages (Phase 5)
 
@@ -636,6 +728,15 @@ un couple l'exige.
       `r_to_python.txt`, tests `test_phase5_r_to_python.py` avec comparaisons différentielles contre `Rscript`.
     - Bloquer d'abord : `data.frame`, facteurs, `apply`/`lapply` sauf cas simples, environnements, S3/S4/R5,
       évaluation non standard (`substitute`, `quote`), graphiques, `library()` hors base.
+17 sexies. **MATLAB → Python : fait (0.17.0)**, voir §2. Pistes pour l'étendre : nombres complexes (paire de
+    flottants dans `_MArray`, affichage `1 + 2i` d'Octave), entiers typés (`int32`… : saturation et arrondi de
+    MATLAB), tableaux à N dimensions, `classdef` simple (propriétés, méthodes, valeur contre `handle`), fonctions
+    imbriquées (variables partagées → cellules Python), `global`/`persistent` (attribut de module), `containers.Map`
+    (→ `dict` ordonné par clé comme MATLAB), `\` et `/` matriciels (élimination de Gauss avec pivot partiel ; LAPACK
+    donne des arrondis qu'il faudra comparer), `inv`/`det`, `assert(observé, attendu)` (tableau d'erreurs d'Octave),
+    `feval` d'un nom littéral connu, texte d'aide après « Invalid call to » (tiré de la documentation d'Octave),
+    caractères 128 à 255 (octets bruts sur la sortie, ordre d'octet signé), `fliplr`/`flipud` d'une poignée,
+    avertissement « lcm: possible loss of precision » (non reproduit).
 17 bis. **Ensuite, possibles sur cette machine** :
     - Étendre C++ → Rust : `std::string` → `String`, `std::map` → `BTreeMap`, plusieurs constructeurs, `enum class`
       → `enum`, références locales, exceptions → `Result`. Valeurs de test pour les structures et les vecteurs de
@@ -649,8 +750,8 @@ un couple l'exige.
       est fait) ; ni Lua, Go, Octave ni .NET (Kotlin installé le 2026-12-24 pour Java → Kotlin, `php-cli` le
       même jour pour PHP → Python, `r-base-core` le 2026-12-25 pour R → Python). Les prochains couples demandent donc
       une installation.
-18. **Demandent une installation (avec accord)** : MATLAB → Python (Octave, paquet Debian `octave` ; proposé ensuite : vecteurs et matrices à partir de 1 comme R, mais tout est matrice, `end`,
-    `disp`/`fprintf`, fonctions dans des fichiers `.m`), C# → Java (SDK .NET, absent des dépôts Debian : dépôt de Microsoft). Windows 11 et macOS sont disponibles si un couple l'exige.
+18. **Demandent une installation (avec accord)** : C# → Java (SDK .NET, absent des dépôts Debian : dépôt de Microsoft ;
+    proposé ensuite). MATLAB → Python est fait (Octave installé le 2026-12-25). Windows 11 et macOS sont disponibles si un couple l'exige.
 19. **Constructions encore bloquées partout** (prochaines extensions du sous-ensemble) : classes et héritage,
     dictionnaires et ensembles, compréhensions, lambdas, générateurs, `async`, décorateurs, f-strings et méthodes de
     texte, tranches, appartenance (`in`), `pop`/`sorted`, plusieurs blocs `except` (non représentés dans l'IR),
@@ -754,6 +855,16 @@ un couple l'exige.
     `switch` à plusieurs valeurs sans nom sur une chaîne donne le message des appels compilés par le JIT de R ; le
     code produit est plus long que le source (fonctions `_r_*`).
 
+24 decies. **MATLAB → Python** : la référence est GNU Octave 9.4.0, pas MATLAB : là où les deux diffèrent
+    (messages d'erreur, affichage, `"…"`), la traduction suit Octave ; le sous-ensemble refuse ce qui n'existe que dans
+    Octave (`#`, `!=`, `++`, `endif`, `printf`…) pour rester du MATLAB. Pas de nombres complexes, d'entiers typés, de
+    tableaux à 3 dimensions et plus, de `classdef`, de fonctions imbriquées ni de `global` (voir §2) ; un refus à
+    l'exécution (`_MUnsupported`) arrête le programme avec le code 2 ; une erreur non rattrapée écrit `error: message`
+    sans la pile d'Octave (sortie d'erreur non comparée) ; le texte d'aide qu'Octave ajoute à « Invalid call to f »
+    n'est pas reproduit (règle `OCTAVE_USAGE_TEXT`) ; texte non ASCII refusé dans le code (Octave compte les octets) ;
+    `format long` et les autres formats refusés ; arrêt au 254ᵉ appel imbriqué comme Octave
+    (`max_recursion_depth exceeded`) ; le code produit est plus long que le source (fonctions `_m_*`).
+
 ### 5.6 🖥️ Fonctionnalités et plateformes
 
 25. **Fenêtre de bureau** : `apps/desktop` (Tauri 2) n'est qu'un squelette, ni construit ni testé ; il faut
@@ -765,12 +876,13 @@ un couple l'exige.
 1. ✅ **Java → Kotlin** (0.14.0) fait, commité (`2b62871`) et poussé ; préversion 0.14.0 publiée et essayée.
 2. ✅ **PHP → Python** (0.15.0) fait, commité (`cc81a41`, puis correctif des affectations enchaînées) et poussé.
 3. ✅ **R → Python** (0.16.0) fait, validé localement, commité (`af9e4b1`) et poussé.
-4. 📦 **Préversion 0.16.0** (point 1 bis) si l'utilisateur veut essayer PHP → Python et R → Python depuis le paquet
-   installé.
-5. 📥 **MATLAB → Python** (Octave), après accord pour installer `octave` ; puis C# → Java (.NET), un à la fois, en
-   demandant l'accord avant chaque téléchargement.
-6. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant une release.
-7. 🔧 **Extensions des sous-ensembles** (points 16 à 17 quinquies et 19) quand un projet réel en a besoin.
+4. ✅ **MATLAB → Python** (0.17.0) fait, validé localement, commité et poussé.
+5. 📦 **Préversion 0.17.0** (point 1 bis, avec quatorze sens) si l'utilisateur veut essayer PHP → Python, R → Python
+   et MATLAB → Python depuis le paquet installé.
+6. 📥 **C# → Java** (.NET), après accord pour installer le SDK .NET (dépôt de Microsoft) ; ensuite proposer le couple
+   suivant, un à la fois, en demandant l'accord avant chaque téléchargement.
+7. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant une release.
+8. 🔧 **Extensions des sous-ensembles** (points 16 à 17 sexies et 19) quand un projet réel en a besoin.
 
 ---
 
@@ -782,5 +894,5 @@ un couple l'exige.
 - ✅ Validation : `npm run validate` (environ 4 min, 345 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
   Conformité seule : `python3 -m engine.conformance.suite` (`--write` pour enregistrer, environ 3 min 30).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
-  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl, `harness.php` pour PHP, `harness.R` pour R ; `Harness.java` sert aussi à Kotlin).
+  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl, `harness.php` pour PHP, `harness.R` pour R, `harness.m` pour MATLAB (Octave) ; `Harness.java` sert aussi à Kotlin).
 - 📚 Audits : `docs/audit/phase-4.1-*.md`. Feuille de route : `docs/roadmap.md`. Historique : `CHANGELOG.md`.

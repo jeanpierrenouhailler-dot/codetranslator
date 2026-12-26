@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import posixpath
 import re
 import shutil
 import tempfile
@@ -26,12 +27,12 @@ REPEAT = 2  # each side runs twice: a result that varies on its own cannot be co
 _HARNESS = Path(__file__).with_name("harness")
 _LOG_LIMIT = 20_000
 _SIDE = {"source": "source", "target": "cible"}
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb", "perl": ".pl", "kotlin": ".kt", "php": ".php", "r": ".R"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "java": ".java", "cpp": ".hpp", "c": ".c", "rust": ".rs", "ruby": ".rb", "perl": ".pl", "kotlin": ".kt", "php": ".php", "r": ".R", "matlab": ".m"}
 # Tools of each language, whose versions go into the report.
 _TOOLS = {
     "python": ("python",), "typescript": ("node", "tsc"), "javascript": ("node", "tsc"), "java": ("java",), "cpp": ("g++",),
     "c": ("gcc",), "rust": ("rustc",), "ruby": ("ruby",), "perl": ("perl",), "kotlin": ("kotlinc",),
-    "php": ("php",), "r": ("rscript",),
+    "php": ("php",), "r": ("rscript",), "matlab": ("octave",),
 }
 _GCC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:\s][^:]*\.(?:[ch]|cpp|cc|cxx|hpp|hh)):(?P<line>\d+):(?:\d+:)? (?:fatal )?error: (?P<message>.*)$")
 _JAVAC_LINE = re.compile(r"^(?:/work/|\./)?(?P<path>[^:]+\.java):(?P<line>\d+): error: (?P<message>.*)$")
@@ -118,6 +119,8 @@ def _harness_command(session: _Session, language: str, is_source: bool) -> tuple
         return "php", "/opt/ct/harness.php", (), {"harness.php": (_HARNESS / "harness.php").read_text(encoding="utf-8")}
     if language == "r":  # rscript: R's executable, started as Rscript --vanilla (sandbox/bubblewrap.py)
         return "rscript", "/opt/ct/harness.R", (), {"harness.R": (_HARNESS / "harness.R").read_text(encoding="utf-8")}
+    if language == "matlab":  # octave: octave-cli --norc (sandbox/bubblewrap.py)
+        return "octave", "/opt/ct/harness.m", (), {"harness.m": (_HARNESS / "harness.m").read_text(encoding="utf-8")}
     if language in ("java", "kotlin"):  # Kotlin: the same harness, with the Kotlin compiler on its class path
         return language, _JAVA_HARNESS, (), {"Harness.java": (_HARNESS / "Harness.java").read_text(encoding="utf-8")}
     if language == "cpp":  # cxx.py compiles /opt/ct/driver.cpp, written for each plan by _observe
@@ -189,7 +192,7 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
     syntax: list[dict[str, str]] = []
     build: list[dict[str, str]] = []
     label = f"Vérification {'de la source' if side == 'source' else 'de la cible'}"
-    if language in ("python", "ruby", "perl", "php", "r"):
+    if language in ("python", "ruby", "perl", "php", "r", "matlab"):
         tool, entry, _, support = _harness_command(session, language, side == "source")
         support["plan.json"] = json.dumps({"files": files, **_perl_inc(language, folder)})
         result = session.run(label, side, language, "check", folder, tool, entry, ("compile",), support)
@@ -213,6 +216,9 @@ def _check(session: _Session, side: str, language: str, folder: Path) -> tuple[d
         if language == "r":
             messages = ("Analyse par l'interpréteur (parse() de R)",
                         "R n'a pas d'étape de compilation : parse() seulement. R ne vérifie pas les types.")
+        if language == "matlab":
+            messages = ("Analyse par l'interpréteur (__parse_file__ de GNU Octave 9)",
+                        "MATLAB n'a pas d'étape de compilation : analyse seulement. MATLAB ne vérifie pas les types.")
     elif language == "java":
         from languages.java.validator import _SYNTAX
 
@@ -428,13 +434,14 @@ def _compare_functions(
         observed: dict[str, list[dict[str, dict[str, Any]]]] = {"source": [], "target": []}
         for side, language in (("source", model.source_language), ("target", model.target_language)):
             plan = {"cases": [
-                {"id": c["id"], "module": c["path"] if side == "source" else targets[c["path"]], "function": _target_name(model, side, c["function"]), "args": c["args"],
+                {"id": c["id"], "module": c["path"] if side == "source" else targets[c["path"]], "function": _target_name(model, side, c["function"], c["path"]), "args": c["args"],
+                 **(_matlab_call(model, c) if model.source_language == "matlab" else {}),
                  **({"params": c["params"], "returns": c["returns"]} if "params" in c else {}),
                  **({"context": contexts.get((c["path"], c["function"]), "scalar")} if model.source_language == "perl" else {}),
                  **({"class": model.linked[c["path"]].module.name} if model.source_language == "java" else {})}
                 for c in group
             ], **({"raw_names": True} if model.source_language == "java" else {}), **({"php": True} if model.source_language == "php" else {}),
-               **({"r": True} if model.source_language == "r" else {})}
+               **({"r": True} if model.source_language == "r" else {}), **({"matlab": True} if model.source_language == "matlab" else {})}
             for attempt in range(REPEAT):
                 events, status = _observe(session, side, language, folders[side], "calls", plan, f"Appels de {named} ({_SIDE[side]}, passage {attempt + 1})")
                 observed[side].append(_call_results(events, status, ids))
@@ -445,8 +452,22 @@ def _compare_functions(
     return results
 
 
-def _target_name(model: ProjectModel, side: str, name: str) -> str:
-    """The name of a function on one side: a Ruby method `valid?` is `is_valid` in Python."""
+def _matlab_call(model: ProjectModel, case: dict[str, Any]) -> dict[str, Any]:
+    """MATLAB: the arguments as expressions harness.m evaluates, and the outputs asked for (0 for a function without any,
+    which cannot be asked for one)."""
+    from .cases import matlab_literal
+
+    stem = posixpath.splitext(posixpath.basename(case["path"]))[0]
+    symbol = next((s for s in model.outlines[case["path"]].symbols if s.name == stem), None)
+    head = symbol.signature.split("(")[0] if symbol else ""
+    return {"m_args": [matlab_literal(a) for a in case["args"]], "nargout": 1 if "=" in head else 0}
+
+
+def _target_name(model: ProjectModel, side: str, name: str, path: str = "") -> str:
+    """The name of a function on one side: a Ruby method `valid?` is `is_valid` in Python. MATLAB: the IR names the
+    function as Python does; Octave calls the function of a file by the name of the file."""
+    if model.source_language == "matlab":
+        return posixpath.splitext(posixpath.basename(path))[0] if side == "source" else name
     if side == "target" and model.source_language == "ruby":
         from languages.ruby.names import python_function_name
 
@@ -471,6 +492,8 @@ def _strict(model: ProjectModel) -> bool | str:
     Perl: the same, except that 5 and 5.0 are one Perl number, and the exit status of an uncaught die ($!)."""
     if model.source_language == "perl":
         return "perl"
+    if model.source_language == "matlab":
+        return "matlab"  # classes and sizes compared, Octave's help text after « Invalid call to » left out (named)
     return model.source_language in ("ruby", "java", "php", "r")  # Java and Kotlin: the same JVM values; PHP: 5 and 5.0 differ too; R: typed vectors
 
 
@@ -505,7 +528,8 @@ def _run_tests(session: _Session, model: ProjectModel, folders: dict[str, Path],
         found: dict[str, dict[str, Any]] = {}
         if modules:
             plan = {"modules": modules, **({"raw_names": True} if model.source_language == "java" else {}),
-                    **({"php": True} if model.source_language == "php" else {}), **({"r": True} if model.source_language == "r" else {})}
+                    **({"php": True} if model.source_language == "php" else {}), **({"r": True} if model.source_language == "r" else {}),
+                    **({"matlab": True} if model.source_language == "matlab" else {})}
             events, status = _observe(session, side, language, folders[side], "tests", plan, f"Tests ({_SIDE[side]})")
             for event in events:
                 if event.get("id"):
@@ -558,7 +582,7 @@ def _entry_commands(
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         main = command.split()[-1] if command else None
         return (_JAVA_HARNESS, "program", main or ""), (_JAVA_HARNESS, "program", main) if main else None
-    if model.source_language in ("ruby", "perl", "php", "r"):  # ruby x.rb, perl x.pl or php x.php, then python run.py x (the launcher of the Python project)
+    if model.source_language in ("ruby", "perl", "php", "r", "matlab"):  # ruby x.rb, perl x.pl or php x.php, then python run.py x (the launcher of the Python project)
         for script in translation["launch_scripts"]:
             parts = (script["target_command"] or "").split(" ", 2)
             if script["name"] == path and len(parts) == 3:
@@ -580,7 +604,7 @@ def _compare_programs(
 ) -> list[dict[str, Any]]:
     results = []
     tool = {"python": "python", "typescript": "node", "javascript": "node", "java": "java", "cpp": "c++", "c": "native", "rust": "native", "ruby": "ruby", "perl": "perl",
-            "kotlin": "kotlin", "php": "php", "r": "rscript"}
+            "kotlin": "kotlin", "php": "php", "r": "rscript", "matlab": "octave"}
     for entry in model.graph.entry_points:
         path = entry["path"]
         if path not in targets:

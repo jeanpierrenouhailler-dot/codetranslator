@@ -30,6 +30,10 @@ RULES = {
         "Un die non attrapé termine Perl avec le code $! (le dernier errno, souvent 2 après le chargement d'un module) "
         "ou 255 ; la traduction termine avec 255. Le message d'erreur, identique des deux côtés, est comparé à la place."
     ),
+    "OCTAVE_USAGE_TEXT": (
+        "Octave ajoute à l'erreur « Invalid call to f » le texte d'aide de f (« Correct usage is: … »), tiré de sa "
+        "documentation ; la traduction s'arrête à cette première phrase, seule comparée."
+    ),
     "UNDEFINED_BEHAVIOUR": (
         "Le C a un comportement indéfini (arrêté par les sanitizers de gcc) là où Rust s'arrête par un panic : "
         "la nature de l'erreur (dépassement, division par zéro, indice hors limites) est comparée."
@@ -75,6 +79,15 @@ def same_value(a: dict[str, Any], b: dict[str, Any], rules: set[str]) -> bool | 
         if len(a["v"]) != len(b["v"]) or a.get("names") != b.get("names"):
             return False
         pairs = list(zip(a["v"], b["v"], strict=True))
+    elif a["t"] == "mval":  # MATLAB: class, size, fields, then the items (values themselves in a cell or a structure)
+        x, y = a["v"], b["v"]
+        if {k: v for k, v in x.items() if k != "items"} != {k: v for k, v in y.items() if k != "items"}:
+            return False
+        if x["class"] not in ("cell", "struct"):
+            return bool(x.get("items") == y.get("items"))
+        if len(x["items"]) != len(y["items"]):
+            return False
+        pairs = list(zip(x["items"], y["items"], strict=True))
     elif a["t"] == "object":
         if set(a["v"]) != set(b["v"]):
             return False
@@ -131,6 +144,8 @@ def _rules(strict: bool | str) -> _Rules:
     """strict: False, True, or "perl" (strict, except that 5 and 5.0 are the same Perl number)."""
     if strict == "perl":
         return _Rules(True, frozenset({"PERL_NUMBER", "DIE_EXIT_STATUS"}), {"INTEGRAL_FLOAT": "PERL_NUMBER"})
+    if strict == "matlab":
+        return _Rules(True, frozenset({"OCTAVE_USAGE_TEXT"}))
     return _Rules(bool(strict))
 
 
@@ -144,6 +159,8 @@ def compare_calls(source: dict[str, Any], target: dict[str, Any], strict: bool |
     elif "error" in source:
         if source["error"]["message"] != target["error"]["message"]:
             differences.append("exception_message")
+        elif source["error"].get("usage"):  # MATLAB: Octave's help text after « Invalid call to f », left out
+            rules.keep({"OCTAVE_USAGE_TEXT"}, differences, "exception_message")
         elif (source["error"]["name"], target["error"]["name"]) == ("UndefinedBehaviour", "Panic"):
             rules.keep({"UNDEFINED_BEHAVIOUR"}, differences, "exception_type")
         elif source["error"]["name"] != target["error"]["name"]:
@@ -163,7 +180,7 @@ def compare_calls(source: dict[str, Any], target: dict[str, Any], strict: bool |
     rules.keep(needed, differences, "stdout")
     for before, after in zip(source["args_after"], target["args_after"], strict=True):
         needed = set()
-        if before["t"] in ("array", "object", "map", "rlist", "rvec") and same_value(before, after, needed) is False and "arguments" not in differences:
+        if before["t"] in ("array", "object", "map", "rlist", "rvec", "mval") and same_value(before, after, needed) is False and "arguments" not in differences:
             differences.append("arguments")
         elif before["t"] == "ref" and "arguments" not in differences:  # C++: a variable passed by reference, after the call
             if after.get("t") != "ref" or same_value(before["v"], after["v"], needed) is False:

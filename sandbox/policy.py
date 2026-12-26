@@ -159,6 +159,13 @@ _POLICIES: dict[tuple[str, str], ExecutionPolicy] = {
     ("r", "check"): ExecutionPolicy(  # parse() of each file, by the harness: nothing executed
         name="r-check", timeout_seconds=30, max_cpu_seconds=30, max_memory_mb=512, max_processes=16, max_stdout_bytes=MB,
     ),
+    ("matlab", "check"): ExecutionPolicy(  # __parse_file__ of each file, by the harness: nothing executed
+        name="matlab-check", timeout_seconds=30, max_cpu_seconds=30, max_memory_mb=768, max_processes=16, max_stdout_bytes=MB,
+    ),
+    ("matlab", "run"): ExecutionPolicy(
+        name="matlab-run", timeout_seconds=30, max_cpu_seconds=20, max_memory_mb=768, max_processes=16,
+        allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,
+    ),
     ("r", "run"): ExecutionPolicy(
         name="r-run", timeout_seconds=20, max_cpu_seconds=15, max_memory_mb=512, max_processes=16,
         allow_filesystem_write=True, max_stdout_bytes=MB, max_stderr_bytes=256 * 1024,

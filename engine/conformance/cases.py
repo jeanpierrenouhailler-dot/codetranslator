@@ -39,8 +39,35 @@ _VALUES: dict[str, list[Any]] = {
     "php_array": [[3, 1, 2], [], ["a"], {"x": 1, "y": 2}, [1.5, "2", None]],
     # R: a parameter accepts any value: numbers (doubles), strings, booleans, NULL, vectors, a named list.
     "r_value": [1, "abc", None, 0, "", -2.5, [1, 2], True, [3, 1, 2], ["a", "b"], 7, {"a": 1, "b": "x"}],
+    # MATLAB: a parameter accepts any value: doubles (scalars, rows, a matrix), char rows, logicals, [], cells, a struct.
+    "matlab_value": [3, "abc", [1, 2, 3], True, 0, -2.5, [], [[1, 2], [3, 4]], "", {"a": 1, "b": "x"}, ["a", "bc"], 7,
+                     [True, False], [4, "x"]],
 }
 _PHP_KINDS = {"int": "int", "float": "float", "string": "string", "bool": "bool", "array": "php_array"}
+
+
+def matlab_literal(value: Any) -> str:
+    """A JSON value as the MATLAB expression harness.m evaluates: the value harness.py builds from the same JSON
+    (a number is a double, an array of numbers a row, of rows a matrix, of strings or of mixed values a cell row,
+    an object a scalar structure, null and [] the empty matrix)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return "%.17g" % value
+    if isinstance(value, str):
+        return "'" + value.replace("'", "''") + "'"
+    if value is None or value == []:
+        return "[]"
+    if isinstance(value, dict):
+        return "struct(" + ", ".join(f"{matlab_literal(k)}, {{{matlab_literal(v)}}}" for k, v in value.items()) + ")"
+    if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+        return "[" + " ".join(matlab_literal(v) for v in value) + "]"
+    if all(isinstance(v, bool) for v in value):
+        return "[" + " ".join(matlab_literal(v) for v in value) + "]"
+    if all(isinstance(r, list) and r and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in r) for r in value) \
+            and len({len(r) for r in value}) == 1:
+        return "[" + "; ".join(" ".join(matlab_literal(v) for v in r) for r in value) + "]"
+    return "{" + ", ".join(matlab_literal(v) for v in value) + "}"
 
 
 def _php_pool(declared: str) -> list[Any] | None:
@@ -123,6 +150,8 @@ def automatic_inputs(function: IRFunction) -> tuple[list[list[Any]], str]:
     pools = []
     slurpy: list[Any] | None = None
     for parameter in function.parameters:
+        if parameter.type_ref is not None and parameter.type_ref.name == "matlab_nargout":
+            continue  # MATLAB: the number of outputs asked for, given by the harness of each side
         if parameter.is_variadic and parameter.type_ref is not None and parameter.type_ref.name == "rest":
             continue  # Perl: the extra arguments a sub accepts, as Perl does, without using them
         if parameter.is_variadic and parameter.type_ref is not None and parameter.type_ref.name == "scalar" and slurpy is None:

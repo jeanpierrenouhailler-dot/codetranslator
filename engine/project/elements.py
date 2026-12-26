@@ -42,6 +42,7 @@ _TS_START = {"import", "export", "function", "class", "const", "let", "var", "in
 def split_elements(language: str, text: str, outline: ModuleOutline) -> list[Element]:
     spans = (_python_spans(text) if language == "python" else _ruby_spans(text) if language == "ruby" else
              _perl_spans(text) if language == "perl" else _php_spans(text) if language == "php" else _r_spans(text) if language == "r" else
+             _matlab_spans(text) if language == "matlab" else
              _typescript_spans(text))
     elements = []
     for start, end, is_import in spans:
@@ -166,6 +167,28 @@ def _r_spans(text: str) -> list[tuple[int, int, bool]]:
             continue
         first = lines[start - 1].lstrip()
         spans.append((start, end, first.startswith(("source(", "library(", "require(", "suppressPackageStartupMessages("))))
+    return spans
+
+
+def _matlab_spans(text: str) -> list[tuple[int, int, bool]]:
+    """The statements of a MATLAB script, or the functions of a function file, from its tree: each runs from its first
+    line to the line before the next one, blank lines and comments at its end left out. A file Octave cannot read is
+    cut by its layout, as PHP. MATLAB has no import: no span is one."""
+    from languages.matlab.lexer import LexError, tokenize
+    from languages.matlab.parser import ParseFailure, parse
+
+    try:
+        tree = parse(tokenize(text)[0])
+    except (LexError, ParseFailure):
+        return _php_spans(text)
+    lines = text.split("\n")
+    starts = sorted({node.line for node in (tree.script or [])} | {fn.line for fn in tree.functions})
+    spans: list[tuple[int, int, bool]] = []
+    for index, start in enumerate(starts):
+        end = starts[index + 1] - 1 if index + 1 < len(starts) else len(lines)
+        while end > start and (not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("%")):
+            end -= 1
+        spans.append((start, end, False))
     return spans
 
 

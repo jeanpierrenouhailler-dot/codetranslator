@@ -1,0 +1,884 @@
+# Catalogue de conformité MATLAB -> Python.
+# Chaque cas est traduit dans un projet, puis la source (GNU Octave 9, octave-cli --norc) et sa traduction (python3)
+# sont exécutées dans la sandbox avec les mêmes entrées. Un cas d'un seul fichier est un fichier de fonctions nommé
+# comme le cas (Octave appelle la fonction d'un fichier par le nom du fichier) ou un script. Sans appels déclarés, un
+# paramètre reçoit plusieurs sortes de valeurs (doubles, lignes, matrice, texte, logique, [], cellules, structure).
+# Valeurs rendues (classe, taille, éléments), sorties et erreurs (message d'Octave) sont comparées.
+# Format : #### id | construction | same/warned/blocked | CODES | [["fonction", [arguments]], ...]
+#### local_variables | variables | same | |
+function r = local_variables(a)
+  b = a * 3;
+  c = b + 7;
+  r = c - 1;
+end
+#### multiple_assignment | variables | same | | [["multiple_assignment", [[4, 9, 2]]], ["multiple_assignment", [[]]]]
+function r = multiple_assignment(v)
+  [m, i] = max(v);
+  [lignes, colonnes] = size(v);
+  r = {m, i, lignes, colonnes};
+end
+#### builtin_constants | variables | same | | [["builtin_constants", []]]
+function r = builtin_constants()
+  r = [pi, Inf, -Inf, eps, NaN, true, false];
+end
+#### script_display | variables | same | |
+--- script_display.m
+x = 3
+y = [1 2 3];
+z = y * 2
+nom = 'Ana'
+vide = []
+c = {1, 'deux'}
+s.a = 1;
+s.b = 'texte';
+s
+ok = true
+#### ans_variable | variables | same | |
+--- ans_variable.m
+3 + 4
+ans * 2
+max([4 7 1]);
+disp(ans)
+#### read_before_assignment | variables | same | | [["read_before_assignment", [1]], ["read_before_assignment", [-1]]]
+function r = read_before_assignment(x)
+  if x > 0
+    y = 1;
+  end
+  r = y;
+end
+#### global_refused | variables | blocked | GLOBAL_UNSUPPORTED |
+function r = global_refused()
+  global compteur
+  compteur = 1;
+  r = compteur;
+end
+#### double_arithmetic | primitifs | same | |
+function r = double_arithmetic(a)
+  r = {a + 1, a - 2.5, a * 3, a / 4, a .^ 2, -a};
+end
+#### integer_values_are_doubles | primitifs | same | | [["integer_values_are_doubles", []]]
+function r = integer_values_are_doubles()
+  r = {7 / 2, class(7), 2 ^ 53 + 1, 1e308 * 10, -1 / 0, 0 / 0, 5 == 5.0};
+end
+#### mod_and_rem | primitifs | same | | [["mod_and_rem", [7, 3]], ["mod_and_rem", [-7, 3]], ["mod_and_rem", [7, -3]], ["mod_and_rem", [5.5, 2]], ["mod_and_rem", [5, 0]], ["mod_and_rem", [[1, -2, 3], 2]]]
+function r = mod_and_rem(a, b)
+  r = {mod(a, b), rem(a, b), floor(a / b), fix(a / b)};
+end
+#### rounding | primitifs | same | | [["rounding", [[2.5, -2.5, 3.49, -0.5, 0.5]]], ["rounding", [7]]]
+function r = rounding(v)
+  r = {round(v), floor(v), ceil(v), fix(v), abs(v), sign(v)};
+end
+#### comparisons | primitifs | same | |
+function r = comparisons(a)
+  r = {a > 2, a == 3, a ~= 0, a <= 1};
+end
+#### logical_operators | primitifs | same | | [["logical_operators", [[1, 0, 2], [0, 0, 1]]], ["logical_operators", [true, false]]]
+function r = logical_operators(a, b)
+  r = {a & b, a | b, ~a, xor(a, b), any(a), all(b)};
+end
+#### short_circuit | primitifs | same | | [["short_circuit", [0]], ["short_circuit", [5]], ["short_circuit", [[]]]]
+function r = short_circuit(x)
+  r = isempty(x) || x(1) > 3;
+  if ~isempty(x) && x(1) == 0
+    r = -1;
+  end
+end
+#### matrix_operations | primitifs | same | | [["matrix_operations", [[[1, 2], [3, 4]]]], ["matrix_operations", [[[2, 0], [0, 2]]]]]
+function r = matrix_operations(m)
+  r = {m * m, m .* m, m', m + 10, m * [1; 1], sum(m), sum(m, 2), prod(m(:))};
+end
+#### nan_and_inf | primitifs | same | | [["nan_and_inf", []]]
+function r = nan_and_inf()
+  v = [1 NaN 3 Inf -Inf];
+  r = {isnan(v), isinf(v), max(v), min(v), sum(v), NaN == NaN, v(~isnan(v))};
+end
+#### elementwise_math | primitifs | same | | [["elementwise_math", [[1, 4, 9]]], ["elementwise_math", [0.5]]]
+function r = elementwise_math(v)
+  if ~isnumeric(v) || any(v(:) < 0)
+    r = 'nombres positifs attendus';
+    return
+  end
+  r = {sqrt(v), exp(v), log(v), power(v, 0.5), hypot(v, 1), sin(0) + cos(0)};
+end
+#### complex_refused | primitifs | blocked | COMPLEX_UNSUPPORTED |
+function r = complex_refused()
+  r = 3 + 2i;
+end
+#### integer_types_refused | primitifs | blocked | UNSUPPORTED_FUNCTION |
+function r = integer_types_refused(x)
+  r = int32(x) + int32(1);
+end
+#### char_arrays | chaines | same | | [["char_arrays", ["Bonjour"]], ["char_arrays", [""]]]
+function r = char_arrays(s)
+  if ~ischar(s)
+    error('texte attendu, recu %s', class(s));
+  end
+  r = {length(s), size(s), [s ' !'], upper(s), lower(s), fliplr(s), s(end:-1:1)};
+end
+#### string_functions | chaines | same | | [["string_functions", ["  un deux  trois "]]]
+function r = string_functions(s)
+  t = strtrim(s);
+  r = {t, strsplit(t, ' '), strrep(t, 'deux', '2'), strjoin({'a', 'b', 'c'}, '-'), strfind(t, 'e'), blanks(3)};
+end
+#### string_compare | chaines | same | | [["string_compare", ["abc", "ABC"]], ["string_compare", ["abc", "abd"]], ["string_compare", ["abc", 3]]]
+function r = string_compare(a, b)
+  r = {strcmp(a, b), strcmpi(a, b), strncmp(a, b, 2), isequal(a, b), ischar(a)};
+end
+#### sprintf_formats | chaines | same | | [["sprintf_formats", [3.14159]], ["sprintf_formats", [-2]], ["sprintf_formats", [[1, 2, 3]]]]
+function r = sprintf_formats(x)
+  r = {sprintf('%d', x), sprintf('%5.2f|', x), sprintf('%g', x), sprintf('%e', x), sprintf('%x', 255), sprintf('%-6s|', 'ab'), sprintf('%+d', 5), sprintf('%%')};
+end
+#### sprintf_recycling | chaines | same | | [["sprintf_recycling", []]]
+function r = sprintf_recycling()
+  r = {sprintf('%d,', [1 2 3]), sprintf('%d-%d\n', [1 2; 3 4]), sprintf('%s=%d;', 'a', 1), sprintf('[%s]', ''), sprintf('%d|%d', [], 5), sprintf('%s|', 65)};
+end
+#### char_matrix | chaines | same | | [["char_matrix", []]]
+function r = char_matrix()
+  m = ['abc'; 'def'];
+  r = {m, size(m), m(2, :), m(:, 1)', m'};
+end
+#### regexprep_simple | chaines | same | | [["regexprep_simple", ["abc123def45"]], ["regexprep_simple", [""]]]
+function r = regexprep_simple(s)
+  if ~ischar(s)
+    r = 'pas du texte';
+    return
+  end
+  r = {regexprep(s, '\d', '#'), regexprep(s, '[a-z]+', 'X'), regexp(s, '\d+', 'match')};
+end
+#### string_predicates | chaines | same | | [["string_predicates", ["Ab1 c"]]]
+function r = string_predicates(s)
+  r = {isletter(s), isspace(s), isdigit(s), isupper(s), islower(s), startsWith(s, 'Ab'), endsWith(s, 'c')};
+end
+#### string_object_refused | chaines | blocked | STRING_OBJECT |
+function r = string_object_refused()
+  r = "texte";
+end
+#### non_ascii_refused | chaines | blocked | NON_ASCII_TEXT |
+function r = non_ascii_refused()
+  r = length('été');
+end
+#### num2str_values | conversions | same | |
+function r = num2str_values(x)
+  r = num2str(x);
+end
+#### number_text_conversions | conversions | same | | [["number_text_conversions", []]]
+function r = number_text_conversions()
+  r = {str2double('3.75'), str2double('x'), int2str(2.7), mat2str([1 2; 3 4]), mat2str([0.1 1/3], 3), num2str(pi, 8), double('AZ'), char([72 105])};
+end
+#### logical_conversions | conversions | same | |
+function r = logical_conversions(x)
+  r = {logical(x), double(x == x), class(x > 0)};
+end
+#### display_formats | conversions | same | |
+--- display_formats.m
+a = 1/3
+b = [1 1000000]
+c = [1.5 NaN Inf]
+d = [1e-5 1]
+e1 = -0.25
+f = [1e10 1]
+g = 100000
+h = [true false]
+k = 'abc'
+m = 1:12
+#### disp_values | conversions | same | |
+--- disp_values.m
+disp(5)
+disp([1 2; 3 4])
+disp('texte')
+disp({1, 'a'})
+disp(pi)
+disp([])
+disp(true)
+disp(-0.5)
+#### class_and_size | conversions | same | |
+function r = class_and_size(x)
+  r = {class(x), size(x), numel(x), isempty(x), isnumeric(x), iscell(x), isstruct(x), islogical(x)};
+end
+#### functions_and_outputs | fonctions | same | | [["functions_and_outputs", [[3, 1, 2]]]]
+function r = functions_and_outputs(v)
+  [s, m] = stats(v);
+  r = {s, m, stats(v)};
+end
+function [s, m] = stats(v)
+  s = sum(v);
+  m = s / numel(v);
+end
+#### nargout_choice | fonctions | same | | [["nargout_choice", [4]]]
+function r = nargout_choice(x)
+  a = deux(x);
+  [b, c] = deux(x);
+  r = {a, b, c};
+end
+function [p, q] = deux(x)
+  p = x + 1;
+  if nargout > 1
+    q = x * 10;
+  end
+end
+#### recursion | fonctions | same | | [["recursion", [10]], ["recursion", [0]], ["recursion", [1]]]
+function r = recursion(n)
+  if ~isnumeric(n) || ~isscalar(n) || n < 0 || n ~= fix(n) || n > 20
+    error('entier de 0 a 20 attendu');
+  end
+  if n < 2
+    r = n;
+  else
+    r = recursion(n - 1) + recursion(n - 2);
+  end
+end
+#### early_return | fonctions | same | | [["early_return", [5]], ["early_return", [-5]], ["early_return", [0]]]
+function r = early_return(x)
+  r = 0;
+  if x < 0
+    r = -1;
+    return
+  end
+  r = x * 2;
+end
+#### ignored_output | fonctions | same | | [["ignored_output", [[5, 9, 1]]]]
+function r = ignored_output(v)
+  [~, i] = max(v);
+  [~, ordre] = sort(v);
+  r = {i, ordre};
+end
+#### varargout_outputs | fonctions | same | | [["varargout_outputs", [3]]]
+function r = varargout_outputs(n)
+  [a, b, c] = plusieurs(n);
+  r = {a, b, c};
+end
+function varargout = plusieurs(n)
+  for k = 1:nargout
+    varargout{k} = n * k;
+  end
+end
+#### varargin_inputs | fonctions | same | | [["varargin_inputs", []]]
+function r = varargin_inputs()
+  r = {compte(), compte(1), compte(1, 'a', {})};
+end
+function n = compte(varargin)
+  n = nargin;
+end
+#### output_not_set | fonctions | same | | [["output_not_set", [1]], ["output_not_set", [0]]]
+function r = output_not_set(x)
+  r = rien(x);
+end
+function y = rien(x)
+  if x > 0
+    y = x;
+  end
+end
+#### too_many_inputs | fonctions | same | | [["too_many_inputs", []]]
+function r = too_many_inputs()
+  try
+    un(1, 2);
+    r = 'non';
+  catch err
+    r = err.message;
+  end
+end
+function y = un(x)
+  y = x;
+end
+#### deep_recursion | fonctions | same | | [["deep_recursion", [50]], ["deep_recursion", [400]]]
+function r = deep_recursion(n)
+  if n == 0
+    r = 0;
+  else
+    r = 1 + deep_recursion(n - 1);
+  end
+end
+#### nested_function_refused | fonctions | blocked | NESTED_FUNCTION |
+function r = nested_function_refused(x)
+  function y = interne(z)
+    y = z + 1;
+  end
+  r = interne(x);
+end
+#### nargin_defaults | parametres_defaut | same | | [["nargin_defaults", [2]], ["nargin_defaults", [2, 5]], ["nargin_defaults", []]]
+function r = nargin_defaults(a, b)
+  if nargin < 2
+    b = 10;
+  end
+  if nargin < 1
+    a = 1;
+  end
+  r = a * b;
+end
+#### empty_as_default | parametres_defaut | same | | [["empty_as_default", [[], 3]], ["empty_as_default", [4, []]], ["empty_as_default", [4, 3]]]
+function r = empty_as_default(x, n)
+  if isempty(x)
+    x = 1;
+  end
+  if isempty(n)
+    n = 2;
+  end
+  r = x ^ n;
+end
+#### default_message | parametres_defaut | same | | [["default_message", ["Ana"]], ["default_message", ["Leo", "Salut"]]]
+function r = default_message(nom, salut)
+  if nargin < 2
+    salut = 'Bonjour';
+  end
+  r = sprintf('%s, %s !', salut, nom);
+end
+#### missing_argument | parametres_defaut | same | | [["missing_argument", [1]], ["missing_argument", []]]
+function r = missing_argument(a, b)
+  if nargin == 0
+    r = 0;
+  else
+    r = a + b;
+  end
+end
+#### anonymous_functions | fonctions_anonymes | same | | [["anonymous_functions", [3]]]
+function r = anonymous_functions(x)
+  carre = @(t) t .^ 2;
+  somme = @(a, b) a + b;
+  k = 10;
+  ajoute = @(t) t + k;
+  k = 20;
+  r = {carre(x), somme(x, 1), ajoute(x), func2str(carre), carre([1 2 3])};
+end
+#### function_handles | fonctions_anonymes | same | | [["function_handles", [[3, 1, 2]]]]
+function r = function_handles(v)
+  f = @max;
+  g = @triple;
+  r = {f(v), g(v), feval(@min, v), feval('numel', v), func2str(g)};
+end
+function y = triple(x)
+  y = 3 * x;
+end
+#### cellfun_arrayfun | fonctions_anonymes | same | | [["cellfun_arrayfun", []]]
+function r = cellfun_arrayfun()
+  c = {'un', 'deux', [], 'quatre'};
+  r = {cellfun(@numel, c), cellfun('isempty', c), cellfun(@(s) [s '!'], c, 'UniformOutput', false), arrayfun(@(x) x * 2, 1:4), arrayfun(@(x) {x}, 1:2, 'UniformOutput', false)};
+end
+#### handles_in_cells | fonctions_anonymes | same | | [["handles_in_cells", [2]]]
+function r = handles_in_cells(x)
+  ops = {@(a) a + 1, @(a) a * 2, @abs};
+  r = zeros(1, numel(ops));
+  for k = 1:numel(ops)
+    r(k) = ops{k}(x);
+  end
+end
+#### closure_counter | fonctions_anonymes | same | | [["closure_counter", [3]]]
+function r = closure_counter(n)
+  compose = @(f, g) @(x) f(g(x));
+  h = compose(@(x) x + 1, @(x) x * n);
+  r = {h(2), h(0)};
+end
+#### str2func_refused | fonctions_anonymes | blocked | UNSUPPORTED_FUNCTION |
+function r = str2func_refused(x)
+  f = str2func('@(t) t + 1');
+  r = f(x);
+end
+#### if_elseif | conditions | same | |
+function r = if_elseif(x)
+  if x > 10
+    r = 'grand';
+  elseif x > 0
+    r = 'positif';
+  elseif x == 0
+    r = 'zero';
+  else
+    r = 'negatif';
+  end
+end
+#### array_conditions | conditions | same | | [["array_conditions", [[1, 2, 3]]], ["array_conditions", [[1, 0, 3]]], ["array_conditions", [[]]]]
+function r = array_conditions(v)
+  if v
+    r = 'tous non nuls';
+  else
+    r = 'au moins un nul ou vide';
+  end
+end
+#### switch_cases | conditions | same | | [["switch_cases", ["rouge"]], ["switch_cases", ["vert"]], ["switch_cases", ["bleu"]], ["switch_cases", [3]], ["switch_cases", [7]]]
+function r = switch_cases(x)
+  switch x
+    case 'rouge'
+      r = 1;
+    case {'vert', 'jaune'}
+      r = 2;
+    case 3
+      r = 3;
+    case {4, 5}
+      r = 4;
+    otherwise
+      r = 0;
+  end
+end
+#### switch_numbers | conditions | same | | [["switch_numbers", [1]], ["switch_numbers", [2]], ["switch_numbers", [9]]]
+function r = switch_numbers(n)
+  switch mod(n, 3)
+    case 0
+      r = 'multiple de 3';
+    case 1
+      r = 'reste 1';
+    otherwise
+      r = 'reste 2';
+  end
+end
+#### isempty_conditions | conditions | same | |
+function r = isempty_conditions(x)
+  if isempty(x)
+    r = 'vide';
+  elseif ischar(x)
+    r = ['texte ' x];
+  elseif isnumeric(x) && isscalar(x)
+    r = x + 1;
+  else
+    r = numel(x);
+  end
+end
+#### for_loops | boucles | same | | [["for_loops", [5]], ["for_loops", [0]]]
+function r = for_loops(n)
+  if ~isnumeric(n) || ~isscalar(n) || n < 0 || n ~= fix(n) || n > 100
+    error('entier de 0 a 100 attendu');
+  end
+  total = 0;
+  for k = 1:n
+    total = total + k;
+  end
+  pairs = [];
+  for k = 2:2:n
+    pairs(end + 1) = k;
+  end
+  r = {total, pairs};
+end
+#### loop_over_matrix_and_cell | boucles | same | | [["loop_over_matrix_and_cell", []]]
+function r = loop_over_matrix_and_cell()
+  m = [1 2; 3 4];
+  colonnes = {};
+  for col = m
+    colonnes{end + 1} = col';
+  end
+  mots = '';
+  for c = {'a', 'b', 'c'}
+    mots = [mots c{1}];
+  end
+  r = {colonnes, mots};
+end
+#### while_break_continue | boucles | same | | [["while_break_continue", [20]], ["while_break_continue", [3]]]
+function r = while_break_continue(n)
+  if ~isnumeric(n) || ~isscalar(n) || n < 0 || n ~= fix(n) || n > 100
+    error('entier de 0 a 100 attendu');
+  end
+  k = 0;
+  vus = [];
+  while true
+    k = k + 1;
+    if k > n
+      break
+    end
+    if mod(k, 3) == 0
+      continue
+    end
+    vus(end + 1) = k;
+  end
+  r = vus;
+end
+#### nested_loops | boucles | same | | [["nested_loops", [3]]]
+function r = nested_loops(n)
+  if ~isnumeric(n) || ~isscalar(n) || n < 0 || n ~= fix(n) || n > 6
+    error('entier de 0 a 6 attendu');
+  end
+  m = zeros(n);
+  for i = 1:n
+    for j = 1:n
+      m(i, j) = i * 10 + j;
+    end
+  end
+  r = m;
+end
+#### empty_loop_variable | boucles | same | | [["empty_loop_variable", []]]
+function r = empty_loop_variable()
+  k = 5;
+  for k = []
+  end
+  r = {k, size(k)};
+end
+#### parfor_refused | boucles | blocked | UNSUPPORTED_CONSTRUCT |
+function r = parfor_refused(n)
+  r = zeros(1, n);
+  parfor k = 1:n
+    r(k) = k;
+  end
+end
+#### indexing | listes | same | | [["indexing", [[10, 20, 30, 40, 50]]], ["indexing", [[7]]]]
+function r = indexing(v)
+  r = {v(1), v(end), v(end:-1:1), v([1 end]), v(v > 15), v(:)', numel(v(2:end))};
+end
+#### matrix_indexing | listes | same | | [["matrix_indexing", []]]
+function r = matrix_indexing()
+  m = [1 2 3; 4 5 6; 7 8 9];
+  r = {m(2, 3), m(:, 2), m(end, :), m(2:3, [1 3]), m(5), m(m > 4)', m(:, end)};
+end
+#### index_errors | listes | same | | [["index_errors", [[1, 2, 3], 5]], ["index_errors", [[1, 2, 3], 0]], ["index_errors", [[1, 2, 3], 1.5]], ["index_errors", [[[1, 2], [3, 4]], 3]]]
+function r = index_errors(v, i)
+  try
+    r = v(i);
+  catch err
+    r = err.message;
+  end
+end
+#### growth_and_deletion | listes | same | | [["growth_and_deletion", []]]
+function r = growth_and_deletion()
+  v = [];
+  v(3) = 7;
+  m = 1;
+  m(2, 3) = 5;
+  w = 1:6;
+  w([2 4]) = [];
+  w(end + 1) = 99;
+  c = {};
+  c{2} = 'b';
+  r = {v, m, w, c};
+end
+#### array_builders | listes | same | | [["array_builders", [3]]]
+function r = array_builders(n)
+  if ~isnumeric(n) || ~isscalar(n) || n < 0 || n ~= fix(n) || n > 10
+    error('entier de 0 a 10 attendu');
+  end
+  r = {zeros(2, n), ones(1, n), eye(2) * 3, repmat([1 2], 2, 2), linspace(0, 1, 5), reshape(1:6, 2, 3), [1:n; n:-1:1], cat(1, [1 2], [3 4])};
+end
+#### sorting_and_searching | listes | same | | [["sorting_and_searching", [[3, 1, 2, 3, 5]]], ["sorting_and_searching", [[]]]]
+function r = sorting_and_searching(v)
+  [s, i] = sort(v);
+  r = {s, i, sort(v, 'descend'), find(v > 2), unique(v), ismember(3, v), any(v == 5), cumsum(v)};
+end
+#### reductions | listes | same | | [["reductions", [[[1, 2, 3], [4, 5, 6]]]], ["reductions", [[2, 8, 4]]]]
+function r = reductions(m)
+  r = {sum(m), sum(m(:)), mean(m), max(m, [], 2), min(m(:)), prod(m), median(m(:)), std(m(:)), numel(m), size(m, 1)};
+end
+#### set_operations | listes | same | | [["set_operations", [[1, 2, 3, 4], [3, 4, 5]]]]
+function r = set_operations(a, b)
+  r = {union(a, b), intersect(a, b), setdiff(a, b), ismember(a, b)};
+end
+#### concatenation_errors | listes | same | | [["concatenation_errors", []]]
+function r = concatenation_errors()
+  try
+    x = [1 2; 3];
+    r = x;
+  catch err
+    r = err.message;
+  end
+end
+#### struct_fields | dictionnaires | same | | [["struct_fields", ["Ana", 31]]]
+function r = struct_fields(nom, age)
+  p.nom = nom;
+  p.age = age;
+  p.adresse.ville = 'Lyon';
+  p.age = p.age + 1;
+  r = {p, fieldnames(p), isfield(p, 'age'), isfield(p, 'taille'), p.adresse.ville};
+end
+#### dynamic_fields | dictionnaires | same | | [["dynamic_fields", ["le chat et le chien et le chat"]]]
+function r = dynamic_fields(texte)
+  compte = struct();
+  mots = strsplit(texte, ' ');
+  for k = 1:numel(mots)
+    m = mots{k};
+    if isfield(compte, m)
+      compte.(m) = compte.(m) + 1;
+    else
+      compte.(m) = 1;
+    end
+  end
+  r = compte;
+end
+#### struct_functions | dictionnaires | same | | [["struct_functions", []]]
+function r = struct_functions()
+  s = struct('a', 1, 'b', 'deux');
+  t = rmfield(s, 'a');
+  u = setfield(s, 'c', 3);
+  r = {s, t, u, getfield(u, 'c'), struct2cell(s), numfields(u), orderfields(struct('z', 1, 'a', 2))};
+end
+#### missing_field | dictionnaires | same | | [["missing_field", []]]
+function r = missing_field()
+  s.a = 1;
+  try
+    r = s.b;
+  catch err
+    r = err.message;
+  end
+end
+#### cell_arrays | dictionnaires | same | | [["cell_arrays", []]]
+function r = cell_arrays()
+  c = {1, 'deux', [3 4]; {5}, true, []};
+  r = {size(c), c{1, 2}, c(2, :), class(c{2, 1}), iscellstr({'a', 'b'}), numel(c), c(end)};
+end
+#### containers_map_refused | dictionnaires | blocked | UNSUPPORTED_FUNCTION |
+function r = containers_map_refused()
+  m = containers.Map();
+  m('a') = 1;
+  r = m.Count;
+end
+#### classdef_refused | classes | blocked | CLASS_UNSUPPORTED |
+classdef classdef_refused
+  properties
+    x = 1;
+  end
+end
+#### struct_as_record | classes | same | | [["struct_as_record", [3, 4]], ["struct_as_record", [0, 0]]]
+function r = struct_as_record(x, y)
+  p = point(x, y);
+  p = deplace(p, 1);
+  r = {p, norme(p)};
+end
+function p = point(x, y)
+  p.x = x;
+  p.y = y;
+end
+function n = norme(p)
+  n = sqrt(p.x ^ 2 + p.y ^ 2);
+end
+function p = deplace(p, dx)
+  p.x = p.x + dx;
+end
+#### handle_class_refused | heritage | blocked | CLASS_UNSUPPORTED |
+classdef handle_class_refused < handle
+  methods
+    function obj = handle_class_refused()
+    end
+  end
+end
+#### dispatch_by_field | heritage | same | | [["dispatch_by_field", []]]
+function r = dispatch_by_field()
+  formes = {struct('type', 'carre', 'cote', 2), struct('type', 'cercle', 'rayon', 1)};
+  r = zeros(1, numel(formes));
+  for k = 1:numel(formes)
+    r(k) = aire(formes{k});
+  end
+end
+function a = aire(f)
+  switch f.type
+    case 'carre'
+      a = f.cote ^ 2;
+    case 'cercle'
+      a = pi * f.rayon ^ 2;
+    otherwise
+      error('forme:inconnue', 'Forme inconnue : %s', f.type);
+  end
+end
+#### error_and_catch | exceptions | same | | [["error_and_catch", [5]], ["error_and_catch", [-1]], ["error_and_catch", ["x"]]]
+function r = error_and_catch(x)
+  try
+    if ~isnumeric(x)
+      error('verif:type', 'Attendu un nombre, recu %s', class(x));
+    end
+    if x < 0
+      error('Valeur negative : %d', x);
+    end
+    r = sqrt(x);
+  catch err
+    r = {err.identifier, err.message};
+  end
+end
+#### rethrow_error | exceptions | same | | [["rethrow_error", [1]], ["rethrow_error", [0]]]
+function r = rethrow_error(x)
+  try
+    try
+      if x == 0
+        error('interne:zero', 'zero interdit');
+      end
+      r = 1 / x;
+    catch inner
+      rethrow(inner);
+    end
+  catch outer
+    r = [outer.identifier ' / ' outer.message];
+  end
+end
+#### octave_errors | exceptions | same | | [["octave_errors", []]]
+function r = octave_errors()
+  r = {};
+  try, [1 2] + [1 2 3]; catch e, r{end + 1} = e.message; end
+  try, {1} + 1; catch e, r{end + 1} = e.message; end
+  try, ones(2, 3) * ones(2, 3); catch e, r{end + 1} = e.message; end
+  try, x = 5; x{1}; catch e, r{end + 1} = e.message; end
+  try, s.a = 1; s(2); catch e, r{end + 1} = e.message; end
+end
+#### assert_conditions | exceptions | same | | [["assert_conditions", [3]], ["assert_conditions", [-1]], ["assert_conditions", [12]]]
+function r = assert_conditions(x)
+  r = {};
+  try
+    assert(x > 0);
+    r{end + 1} = 'positif';
+  catch e
+    r{end + 1} = e.message;
+  end
+  try
+    assert(isnumeric(x) && isscalar(x) && x < 10, 'borne:haute', 'trop grand : %d', x);
+    r{end + 1} = 'ok';
+  catch e
+    r{end + 1} = [e.identifier ' ' e.message];
+  end
+end
+#### uncaught_error | exceptions | same | |
+--- uncaught_error.m
+disp('avant');
+x = [1 2 3];
+y = x(4);
+disp('jamais');
+#### warning_message | exceptions | same | | [["warning_message", [3]]]
+function r = warning_message(x)
+  warning('attention : %d', x);
+  r = x;
+end
+#### error_struct | exceptions | same | | [["error_struct", []]]
+function r = error_struct()
+  try
+    error('a:b:c', 'trois %s', 'parties');
+  catch err
+    r = {class(err), err.identifier, err.message, isstruct(err), isfield(err, {'stack', 'x'})};
+  end
+end
+#### function_files | modules | same | |
+--- outils_carre.m
+function y = outils_carre(x)
+  y = x .^ 2;
+end
+--- outils_stats.m
+function [m, s] = outils_stats(v)
+  m = mean(v);
+  s = sum(outils_carre(v - m));
+end
+--- programme.m
+[m, s] = outils_stats([1 2 3 4])
+fprintf('%g\n', outils_carre(3));
+#### function_file_with_subfunctions | modules | same | |
+--- geo_aire.m
+function a = geo_aire(forme, d)
+  switch forme
+    case 'carre'
+      a = carre(d);
+    case 'disque'
+      a = disque(d);
+  end
+end
+function a = carre(c)
+  a = c ^ 2;
+end
+function a = disque(r)
+  a = pi * r ^ 2;
+end
+--- geo_main.m
+fprintf('%.4f\n', geo_aire('carre', 3), geo_aire('disque', 1));
+#### calls_between_files | modules | same | |
+--- chaine_a.m
+function r = chaine_a(x)
+  r = chaine_b(x) + 1;
+end
+--- chaine_b.m
+function r = chaine_b(x)
+  r = chaine_c(x) * 2;
+end
+--- chaine_c.m
+function r = chaine_c(x)
+  r = x - 3;
+end
+#### file_cycle_refused | modules | blocked | IMPORT_CYCLE |
+--- cycle_un.m
+function r = cycle_un(n)
+  if n <= 0
+    r = 0;
+  else
+    r = cycle_deux(n - 1);
+  end
+end
+--- cycle_deux.m
+function r = cycle_deux(n)
+  r = cycle_un(n) + 1;
+end
+#### unknown_function_refused | modules | blocked | UNKNOWN_NAME |
+function r = unknown_function_refused(x)
+  r = fonction_absente(x);
+end
+#### addpath_refused | modules | blocked | UNSUPPORTED_FUNCTION |
+function r = addpath_refused()
+  addpath('lib');
+  r = 1;
+end
+#### script_functions_refused | modules | blocked | SCRIPT_FUNCTIONS |
+--- avec_fonctions.m
+x = aide(2)
+function y = aide(x)
+  y = x + 1;
+end
+#### tic_toc_refused | async | blocked | UNSUPPORTED_FUNCTION |
+function r = tic_toc_refused()
+  t = tic;
+  pause(0.1);
+  r = toc(t);
+end
+#### spmd_refused | async | blocked | UNSUPPORTED_CONSTRUCT |
+function r = spmd_refused()
+  spmd
+    r = 1;
+  end
+end
+#### state_iterator | generateurs | same | | [["state_iterator", [5]], ["state_iterator", [0]]]
+function r = state_iterator(n)
+  etat = struct('i', 0, 'n', n);
+  valeurs = [];
+  while true
+    [v, etat] = suivant(etat);
+    if isempty(v)
+      break
+    end
+    valeurs(end + 1) = v;
+  end
+  r = valeurs;
+end
+function [v, etat] = suivant(etat)
+  if etat.i < etat.n
+    etat.i = etat.i + 1;
+    v = etat.i ^ 2;
+  else
+    v = [];
+  end
+end
+#### numel_iteration | generateurs | same | | [["numel_iteration", [["a", "bc", "def"]]], ["numel_iteration", [[]]]]
+function r = numel_iteration(c)
+  if ~iscell(c)
+    c = num2cell(c);
+  end
+  r = cell(1, numel(c));
+  for k = 1:numel(c)
+    r{k} = sprintf('%d:%s', k, c{k});
+  end
+end
+#### vectorized_comprehension | comprehensions | same | | [["vectorized_comprehension", [[1, 2, 3, 4, 5, 6]]], ["vectorized_comprehension", [[]]]]
+function r = vectorized_comprehension(v)
+  r = {v .^ 2, v(mod(v, 2) == 0), arrayfun(@(x) x * 10, v(v > 3)), cellfun(@(x) x > 2, num2cell(v))};
+end
+#### function_wrapper | decorateurs | same | | [["function_wrapper", [4]]]
+function r = function_wrapper(x)
+  trace = @(f) @(y) affiche_et_appelle(f, y);
+  carre = trace(@(y) y ^ 2);
+  r = carre(x);
+end
+function r = affiche_et_appelle(f, y)
+  fprintf('appel avec %d\n', y);
+  r = f(y);
+end
+#### eval_refused | decorateurs | blocked | UNSUPPORTED_FUNCTION |
+function r = eval_refused(x)
+  eval('r = x + 1;');
+end
+#### nested_containers | types_complexes | same | | [["nested_containers", []]]
+function r = nested_containers()
+  stock = {struct('nom', 'vis', 'prix', 0.1, 'quantite', 100), struct('nom', 'ecrou', 'prix', 0.05, 'quantite', 250)};
+  total = 0;
+  for k = 1:numel(stock)
+    total = total + stock{k}.prix * stock{k}.quantite;
+  end
+  r = {total, cellfun(@(s) s.nom, stock, 'UniformOutput', false)};
+end
+#### type_checks | types_complexes | same | |
+function r = type_checks(x)
+  r = {isa(x, 'double'), isa(x, 'numeric'), isfloat(x), isreal(x), isscalar(x), isvector(x), isrow(x), iscolumn(x), ismatrix(x)};
+end
+#### three_dimensions_refused | types_complexes | blocked | UNSUPPORTED_FUNCTION |
+function r = three_dimensions_refused()
+  r = zeros(2, 2, 2);
+end

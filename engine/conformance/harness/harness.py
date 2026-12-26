@@ -133,7 +133,87 @@ def r_encode(value, depth=0):
     return {"t": "opaque", "v": type(value).__name__}
 
 
+# MATLAB mode (a program translated from MATLAB): the values are those of mrt.py (sys.modules["_m_values"]): a 1x1
+# double is a float, a 1x1 logical a bool, a char row a str, any other array an MArray, a cell an MCell, a structure an
+# MStruct, a handle an MFunc. The arguments are built from the JSON values as harness.m builds them (cases.matlab_literal).
+M = False
+
+
+def m_shared():
+    return sys.modules.get("_m_values")
+
+
+def m_value(value):
+    shared = m_shared()
+    if isinstance(value, bool) or isinstance(value, str):
+        return value
+    if isinstance(value, (int, float)):
+        return float(value)
+    if value is None or value == []:
+        return shared.MArray("double", 0, 0, [])
+    if isinstance(value, dict):
+        return shared.MStruct({k: m_value(v) for k, v in value.items()})
+    if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+        return float(value[0]) if len(value) == 1 else shared.MArray("double", 1, len(value), [float(v) for v in value])
+    if all(isinstance(v, bool) for v in value):
+        return value[0] if len(value) == 1 else shared.MArray("logical", 1, len(value), list(value))
+    rows = value
+    if all(isinstance(r, list) and r and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in r) for r in rows) \
+            and len({len(r) for r in rows}) == 1:
+        r, c = len(rows), len(rows[0])
+        if r * c == 1:
+            return float(rows[0][0])
+        return shared.MArray("double", r, c, [float(rows[i][j]) for j in range(c) for i in range(r)])
+    return shared.MCell(1, len(value), [m_value(v) for v in value])
+
+
+def m_double(value):
+    if value != value:
+        return "nan"
+    if value in (math.inf, -math.inf):
+        return "inf" if value > 0 else "-inf"
+    if value == 0 and math.copysign(1, value) < 0:
+        return "-0"
+    return "%.17g" % value
+
+
+def m_encode(value, depth=0):
+    shared = m_shared()
+    if type(value) is float:
+        value = shared.MArray("double", 1, 1, [value])
+    elif type(value) is bool:
+        value = shared.MArray("logical", 1, 1, [value])
+    elif type(value) is str:
+        value = shared.MArray("char", 1, len(value), list(value)) if value else shared.MArray("char", 0, 0, [])
+    if shared is None:
+        return {"t": "opaque", "v": type(value).__name__}
+    kind = type(value)
+    size = [getattr(value, "r", 1), getattr(value, "c", 1)]
+    count = len(value.d) if kind in (shared.MArray, shared.MCell) else 1
+    if count > LIMIT or depth >= 20:
+        return {"t": "opaque", "v": "array"}
+    if kind is shared.MArray:
+        if value.cls == "char":
+            codes = [ord(ch) for ch in value.d]
+            if all(32 <= c <= 126 for c in codes):
+                return {"t": "mval", "v": {"class": "char", "size": size, "text": "".join(value.d)}}
+            return {"t": "mval", "v": {"class": "char", "size": size, "items": [str(c) for c in codes]}}
+        if value.cls == "logical":
+            return {"t": "mval", "v": {"class": "logical", "size": size, "items": [bool(v) for v in value.d]}}
+        return {"t": "mval", "v": {"class": "double", "size": size, "items": [m_double(float(v)) for v in value.d]}}
+    if kind is shared.MCell:
+        return {"t": "mval", "v": {"class": "cell", "size": size, "items": [m_encode(v, depth + 1) for v in value.d]}}
+    if kind is shared.MStruct:
+        return {"t": "mval", "v": {"class": "struct", "size": [1, 1], "fields": list(value.f),
+                                   "items": [m_encode(v, depth + 1) for v in value.f.values()]}}
+    if kind is shared.MFunc:
+        return {"t": "mval", "v": {"class": "function_handle", "text": value.text}}
+    return {"t": "opaque", "v": kind.__name__}
+
+
 def encode(value, depth=0):
+    if M:
+        return m_encode(value, depth)
     if R:
         return r_encode(value, depth)
     if PHP and type(value).__name__ == "_PhpArray" and type(value) is php_array_class():
@@ -167,6 +247,9 @@ def load(path):
 
 
 def error(exc):
+    if M:  # an error of MATLAB: only its message is compared (harness.m names every error "error")
+        message = "max_recursion_depth exceeded" if isinstance(exc, RecursionError) else getattr(exc, "message", str(exc))
+        return {"name": "error", "message": message[:LIMIT]}
     shared = r_shared() if R else None
     if shared is not None and type(exc) in (shared.RError, shared.RWarning):  # the classes of R's conditions
         return {"name": "simpleError" if type(exc) is shared.RError else "simpleWarning", "message": exc.message[:LIMIT]}
@@ -195,15 +278,21 @@ def calls(plan):
         emit(id=case["id"], state="start")
         printed = io.StringIO()
         result = {}
-        with contextlib.redirect_stdout(printed):
+        # MATLAB: Octave's evalc keeps the warnings (written on the error stream) with the output, in their order.
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(printed if M else sys.stderr):
             try:
                 function = getattr(load(case["module"]), case["function"])
             except BaseException as exc:
                 emit(id=case["id"], state="unavailable", error=error(exc))
                 continue
-            args = [php_value(a) for a in case["args"]] if PHP else [r_value(a) for a in case["args"]] if R else case["args"]
+            args = ([php_value(a) for a in case["args"]] if PHP else [r_value(a) for a in case["args"]] if R else
+                    [m_value(a) for a in case["args"]] if M else case["args"])
             try:
-                result["value"] = encode(function(*args))
+                if M:  # nargout: 0 for a function without outputs, as harness.m calls it
+                    value = function(*args, nargout=case["nargout"])
+                    result["value"] = {"t": "null"} if case["nargout"] == 0 else encode(value)
+                else:
+                    result["value"] = encode(function(*args))
             except BaseException as exc:
                 result["error"] = error(exc)
         emit(id=case["id"], state="done", stdout=printed.getvalue()[:LIMIT], args_after=[encode(a) for a in args], **result)
@@ -230,15 +319,17 @@ def tests(plan):
                     state = "skipped" if outcome.skipped else "failed" if problems else "passed"
                     emit(id=test_id, state=state, message=problems[0][1].strip().splitlines()[-1][:LIMIT] if problems else "")
             elif name.lower().startswith("test") and callable(value) and not isinstance(value, type):
+                if M and name != module.__name__.rsplit(".", 1)[-1]:
+                    continue  # MATLAB: a test file runs its own function; its subfunctions are not tests
                 test_id = f"{key}::{name}"
                 if value.__code__.co_argcount:
                     emit(id=test_id, state="unsupported", message="Test avec paramètres (fixtures) non pris en charge.")
                     continue
                 emit(id=test_id, state="start")
                 try:
-                    value()
+                    value(nargout=0) if M else value()
                 except BaseException as exc:
-                    emit(id=test_id, state="failed", message=f"{type(exc).__name__}: {exc}"[:LIMIT])
+                    emit(id=test_id, state="failed", message=(f"error: {error(exc)['message']}" if M else f"{type(exc).__name__}: {exc}")[:LIMIT])
                 else:
                     emit(id=test_id, state="passed", message="")
 
@@ -249,5 +340,6 @@ if __name__ == "__main__":
     sys.path[0] = os.getcwd()
     PHP = bool(PLAN.get("php"))
     R = bool(PLAN.get("r"))
+    M = bool(PLAN.get("matlab"))
     {"compile": compile_all, "calls": calls, "tests": tests}[sys.argv[1]](PLAN)
     emit(id="", state="end")

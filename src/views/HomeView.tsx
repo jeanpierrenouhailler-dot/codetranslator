@@ -37,10 +37,10 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     <div className="mx-auto max-w-5xl space-y-10">
       <section className="space-y-5 pt-2">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Phase 5 · Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python (sous-ensembles déterministes) · Licence MIT
+          Phase 5 · Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python (sous-ensembles déterministes) · Licence MIT
         </p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
-          CodeTranslator traduit un sous-ensemble réel entre Python et TypeScript, de Python vers JavaScript, Java et C++, de JavaScript vers TypeScript, de C ou C++ vers Rust, de Ruby, de Perl, de PHP ou de R vers Python et de Java vers Kotlin.
+          CodeTranslator traduit un sous-ensemble réel entre Python et TypeScript, de Python vers JavaScript, Java et C++, de JavaScript vers TypeScript, de C ou C++ vers Rust, de Ruby, de Perl, de PHP, de R ou de MATLAB vers Python et de Java vers Kotlin.
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
           Les deux directions passent par une source de vérité Python unique (analyse AST, IR
@@ -179,6 +179,13 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
                   Vecteurs, NA, listes nommées, fonctions et fermetures, apply, tryCatch, switch et source() gardent la sémantique de R 4.5 (recyclage, types, conversions, affichage de print et cat, messages) grâce à des fonctions _r_ ; matrices, data frames, facteurs, objets et environnements sont refusés.
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">MATLAB → Python</td>
+                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Matrices, intervalles, cellules, structures, fonctions à plusieurs sorties, poignées, try/catch et switch gardent la sémantique de GNU Octave 9 (indices, croissance, affichage de x = et disp, messages d’erreur) grâce à des fonctions _m_ ; nombres complexes, entiers, classes, tableaux à plus de deux dimensions et graphiques sont refusés.
                 </td>
               </tr>
               <tr>

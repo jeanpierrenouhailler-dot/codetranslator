@@ -44,6 +44,11 @@ class ModuleResolver:
 
             path = resolve_source(self.paths, specifier)
             return Resolution("internal", path) if path else Resolution("unresolved")
+        if self.language == "matlab":  # a name called: name.m in the root folder of the project, or a function of MATLAB
+            from languages.matlab.frontend import resolve_function
+
+            status, path = resolve_function(self.paths, specifier)
+            return Resolution(status, path)
         if self.language == "java":
             from languages.java.source.frontend import resolve_java
 
@@ -220,7 +225,7 @@ def strongly_connected(nodes: list[str], edges: dict[str, set[str]]) -> list[lis
     return components
 
 
-_TEST_FILE = re.compile(r"(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*\.(test|spec)\.ts)$|(^|/)(tests?|__tests__)/")
+_TEST_FILE = re.compile(r"(^|/)(test_[^/]*\.(py|m)|[^/]*_test\.(py|m)|[^/]*\.(test|spec)\.ts)$|(^|/)(tests?|__tests__)/")
 
 
 def is_test_file(path: str) -> bool:
@@ -293,6 +298,8 @@ def _import_targets(resolver: ModuleResolver, importer: str, imp: RawImport) -> 
     if res.status in ("stdlib", "external"):
         return [(res.status, package_name(resolver.language, imp.specifier), names)]
     if res.status == "header":  # its prototypes are defined elsewhere: the IR imports name the files
+        return []
+    if res.status == "builtin":  # a function of the language itself (MATLAB): no edge, no dependency
         return []
     if res.status == "unresolved" or res.path is None:
         return [("unresolved", imp.display, names)]

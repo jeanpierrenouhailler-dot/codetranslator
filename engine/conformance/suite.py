@@ -48,8 +48,9 @@ DIRECTIONS = {
     "java->kotlin": ("java", "kotlin", "java_to_kotlin.txt"),
     "php->python": ("php", "python", "php_to_python.txt"),
     "r->python": ("r", "python", "r_to_python.txt"),
+    "matlab->python": ("matlab", "python", "matlab_to_python.txt"),
 }
-_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c", "cpp": ".cpp", "ruby": ".rb", "perl": ".pl", "java": ".java", "php": ".php", "r": ".R"}
+_EXTENSION = {"python": ".py", "typescript": ".ts", "javascript": ".js", "c": ".c", "cpp": ".cpp", "ruby": ".rb", "perl": ".pl", "java": ".java", "php": ".php", "r": ".R", "matlab": ".m"}
 CONSTRUCTS = {
     "variables": "Variables et constantes",
     "primitifs": "Types primitifs et opérateurs",
@@ -75,7 +76,7 @@ CONSTRUCTS = {
 # Everything whose change can change a result. Line endings are normalized.
 _FINGERPRINTED = (
     "languages/base.py", "languages/registry.py", "languages/python", "languages/typescript", "languages/javascript",
-    "languages/java", "languages/cpp", "languages/c", "languages/rust", "languages/ruby", "languages/perl", "languages/kotlin", "languages/php", "languages/r", "engine/families.py", "engine/ir", "engine/validation",
+    "languages/java", "languages/cpp", "languages/c", "languages/rust", "languages/ruby", "languages/perl", "languages/kotlin", "languages/php", "languages/r", "languages/matlab", "engine/families.py", "engine/ir", "engine/validation",
     "engine/core", "engine/project", "engine/analysis", "engine/translation", "engine/conformance/catalog",
     "engine/conformance/harness", "engine/conformance/cases.py", "engine/conformance/compare.py",
     "engine/conformance/validator.py", "engine/conformance/suite.py", "engine/conformance/native_driver.py",
@@ -172,6 +173,8 @@ def _run_project(cases: list[Case], target: str, service: Any, folder: Path) -> 
     for case in cases:
         files = [translation[p] for p in case.files]
         behaviour = [f for f in report["behaviour"]["functions"] if f["path"] in case.files]
+        # A program of the case (a script, a main) is compared too: its output and its exit status.
+        behaviour += [{**p, "function": "(programme)", "args": []} for p in report["behaviour"].get("programs", []) if p["path"] in case.files]
         diagnostics = [d for f in files for d in f["diagnostics"]]
         outcomes = Counter(f["outcome"] for f in behaviour)
         observed[case.id] = {

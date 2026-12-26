@@ -131,6 +131,10 @@ class PythonAdapter(LanguageAdapter):
             from .from_r import RPythonGenerator
 
             return RPythonGenerator().generate(module)
+        if module.provenance.source_language == "matlab":  # Octave 9's semantics, reproduced by the helpers of mrt.py
+            from .from_matlab import MatlabPythonGenerator
+
+            return MatlabPythonGenerator().generate(module)
         return PythonGenerator().generate(module)
 
     def validate(self, file_path: str, content: str) -> ValidationReport:

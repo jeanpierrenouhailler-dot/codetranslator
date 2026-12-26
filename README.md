@@ -1,9 +1,9 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.16.0-blue)
+![Version](https://img.shields.io/badge/version-0.17.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.14.0-lightgrey)
-![Conformité](https://img.shields.io/badge/conformit%C3%A9-1500%2F1500%20cas-brightgreen)
-![Sens](https://img.shields.io/badge/sens%20de%20traduction-13-blueviolet)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-1610%2F1610%20cas-brightgreen)
+![Sens](https://img.shields.io/badge/sens%20de%20traduction-14-blueviolet)
 ![Validation locale](https://img.shields.io/badge/npm%20run%20validate-VALID%C3%89-success)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
@@ -15,23 +15,23 @@ déterministe, sans IA obligatoire et sans service distant.
 
 > [!IMPORTANT]
 > **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
-> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1500 cas** exécutés en sandbox, dans **treize sens**. Aucun langage n'est
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1610 cas** exécutés en sandbox, dans **quatorze sens**. Aucun langage n'est
 > pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
 > jamais deviné.
 >
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.16.0** (non publiée). Dernière préversion publiée : **0.14.0** (2026-12-24), avec un paquet Debian.
+📍 **Version 0.17.0** (non publiée). Dernière préversion publiée : **0.14.0** (2026-12-24), avec un paquet Debian.
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
 
 | | |
 | --- | --- |
-| 🔀 **Sens de traduction** | 13, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin ; PHP → Python ; R → Python |
-| 🧪 **Conformité** | 1500/1500 cas conformes à l'attendu, exécutés en sandbox (environ 215 s, dont l'essentiel pour `kotlinc`) |
-| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 345 tests, aucun ignoré (environ 4 min) |
+| 🔀 **Sens de traduction** | 14, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin ; PHP → Python ; R → Python ; MATLAB → Python |
+| 🧪 **Conformité** | 1610/1610 cas conformes à l'attendu, exécutés en sandbox (environ 205 s, dont l'essentiel pour `kotlinc`) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 371 tests, aucun ignoré (environ 4 min) |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
 
@@ -45,6 +45,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 - [🔍 Exemple : C++ → Rust](#-exemple--c--rust)
 - [🐘 Exemple : PHP → Python](#-exemple--php--python)
 - [📈 Exemple : R → Python](#-exemple--r--python)
+- [🧮 Exemple : MATLAB → Python](#-exemple--matlab--python)
 - [🧩 Ce qui est traduit, ce qui est bloqué](#-ce-qui-est-traduit-ce-qui-est-bloqué)
 - [🛡️ Sandbox et validation](#️-sandbox-et-validation)
 - [🤖 Assistance IA facultative](#-assistance-ia-facultative)
@@ -84,10 +85,10 @@ flowchart LR
 ```
 
 1. 🔎 **Analyse** : chaque langage source a son analyseur (module `ast` pour Python, analyseurs écrits à la main pour
-   TypeScript, JavaScript, C, C++, Ruby, Perl, Java, PHP et R). Une construction hors du sous-ensemble est **bloquée**
+   TypeScript, JavaScript, C, C++, Ruby, Perl, Java, PHP, R et MATLAB). Une construction hors du sous-ensemble est **bloquée**
    avec un diagnostic.
 2. 📐 **IR** : une représentation intermédiaire unique, où les règles implicites du langage source deviennent
-   explicites (conversions du C et de Java, références du C++, véracité de Python, copies des tableaux de PHP, recyclage des vecteurs de R…).
+   explicites (conversions du C et de Java, références du C++, véracité de Python, copies des tableaux de PHP, recyclage des vecteurs de R, tableaux en ordre de colonnes de MATLAB…).
 3. 🏗️ **Génération** : un générateur déterministe par langage cible ; le même code donne toujours la même sortie.
 4. 🧰 **Compilation** : le code produit est vérifié par le compilateur du langage cible, dans la sandbox (pour un
    module Python : `ast.parse` et `compile`, qui ne vérifient pas les types).
@@ -108,12 +109,13 @@ flowchart LR
 | ☕ **Java** | ⛔ | ⛔ | ⛔ | — | ⛔ | ⛔ | ✅ |
 | 🐘 **PHP** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 📈 **R** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
+| 🧮 **MATLAB** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 
 ✅ disponible (expérimental, sous-ensemble) · ⛔ pas encore. Rust et Kotlin ne sont pas encore des langages source.
 
 ## 🔀 Sens de traduction
 
-Treize sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Quatorze sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -132,6 +134,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | ☕ Java → 🟣 Kotlin | Kotlin pour la JVM 21 : `object`, `class` + `companion object`, conversions explicites | `kotlinc` | 117 | 76 / 0 / 41 |
 | 🐘 PHP → 🐍 Python | Modules Python qui gardent la sémantique de PHP 8.4 (fonctions `_php_*`) | `ast.parse`, `compile` | 131 | 94 / 0 / 37 |
 | 📈 R → 🐍 Python | Modules Python qui gardent la sémantique de R 4.5 (fonctions `_r_*`) | `ast.parse`, `compile` | 135 | 105 / 0 / 30 |
+| 🧮 MATLAB → 🐍 Python | Modules Python qui gardent la sémantique de MATLAB, comme GNU Octave 9 (fonctions `_m_*`) | `ast.parse`, `compile` | 110 | 91 / 0 / 19 |
 
 - **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
   utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
@@ -220,8 +223,28 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   argument à effet (`stop`, `cat`…) que la fonction pourrait ne pas lire ; une erreur levée par un opérateur dans un
   argument jamais lu n'est pas détectée. Les chaînes sont triées par point de code (`LC_COLLATE=C`, la sandbox lance
   R ainsi), et les messages de R sont en anglais (`LANGUAGE=en`).
+- **MATLAB → Python** : le sous-ensemble de MATLAB que GNU Octave 9 exécute, avec la sémantique d'Octave, qui sert de
+  référence (`octave-cli --norc`). En MATLAB, tout nombre est un double et toute valeur un tableau : `3` est une
+  matrice 1x1, `'abc'` une ligne de caractères, `[1 2; 3 4]` est rangé par colonnes, `x(5)` lit le 5ᵉ élément dans
+  cet ordre, un tableau s'agrandit quand on écrit au-delà de sa fin, et une instruction sans point-virgule affiche sa
+  valeur. La traduction garde ces règles avec des fonctions `_m_*` (tableaux `_MArray` de classe double, logical ou
+  char, cellules `_MCell`, structures `_MStruct`, poignées `_MFunc`, erreurs `_MError` partagés par tous les
+  modules) ; un scalaire reste un `float` ou un `bool` de Python, une ligne de caractères une `str`. L'affichage
+  d'Octave est reproduit (`x = 3`, matrices et largeur des colonnes, `Columns 1 through 8`, intervalles, cellules,
+  structures, `Diagonal Matrix`), ainsi que `disp`, `fprintf`/`sprintf` (recyclage du format), `num2str`, `mat2str`
+  et les messages d'erreur exacts d'Octave (indices hors bornes, dimensions, types : `mod: wrong type argument
+  'sq_string'`…). Fonctions à plusieurs sorties, `nargin`/`nargout`, `varargin`/`varargout`, `~` pour une sortie
+  ignorée, fonctions anonymes (variables capturées à leur création), poignées, `cellfun`/`arrayfun`,
+  `try`/`catch`, `error` avec identifiant, `rethrow`, `assert`, `switch` (nombres, textes, cellules de cas) et
+  fichiers de fonctions d'un projet (un appel `stats(v)` désigne `stats.m`) sont traduits. Les tests comparent les
+  sorties d'`octave-cli` et du Python produit (exemple, erreur non rattrapée, règles de types : caractères joints à
+  des nombres, `[]` qui reste double, logiques, `union`, concaténation de vides, `A ^ 5`, `assert`). `classdef`,
+  fonctions imbriquées, `global`, nombres complexes, entiers typés (`int32`…), tableaux à 3 dimensions et plus, objets
+  `string` (`"…"`), `containers.Map`, `eval`, `parfor`/`spmd`, `inv`, `det`, `eig`, fichiers, hasard et boîtes à
+  outils sont bloqués ; `A \ b` et `b / A` par une matrice (résolution d'un système) sont signalés à l'exécution ; un caractère de code 128 à 255 obtenu d'un nombre est refusé à l'exécution
+  (Octave l'écrit comme un octet seul et l'ordonne comme un octet signé).
 - Rust et Kotlin ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
-  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby, Perl, PHP et R vers Python, Java vers Kotlin
+  le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby, Perl, PHP, R et MATLAB vers Python, Java vers Kotlin
   (Java l'est aussi comme cible depuis Python).
 
 ## 🔍 Exemple : C++ → Rust
@@ -440,6 +463,114 @@ Ana Leo Zoe
 [1] "aucune note"
 ```
 
+## 🧮 Exemple : MATLAB → Python
+
+Un fichier de fonctions MATLAB et le Python que le moteur en tire (sans les fonctions `_m_*` copiées en tête du
+module ; lignes coupées ici pour la lecture). Les deux programmes écrivent exactement la même chose : affichage des
+valeurs d'Octave quand une ligne n'a pas de point-virgule, cellules dans une structure, `max` à deux sorties dont la
+première est ignorée (`~`), puissance d'une matrice et message d'erreur d'Octave pour un indice hors bornes.
+
+<table>
+<tr><th>🧮 MATLAB (comme Octave 9)</th><th>🐍 Python généré</th></tr>
+<tr><td>
+
+```matlab
+function notes()
+  classe = struct('nom', {{'Ana', 'Leo', 'Zoe'}}, ...
+                  'notes', [12 17 8.5; 18 11 16; 9 7 10]);
+  moyennes = mean(classe.notes, 2)'
+  for k = 1:numel(classe.nom)
+    fprintf('%-4s %5.2f %s\n', classe.nom{k}, ...
+            moyennes(k), mention(moyennes(k)));
+  end
+  [~, qui] = max(moyennes);
+  meilleure = classe.nom{qui}
+  A = [2 1; 1 3];
+  A ^ 2
+  try
+    classe.notes(4, 1)
+  catch err
+    disp(err.message)
+  end
+end
+
+function m = mention(x)
+  if x >= 14
+    m = 'bien';
+  elseif x >= 10
+    m = 'passable';
+  else
+    m = 'insuffisant';
+  end
+end
+```
+
+</td><td>
+
+```python
+def notes(*, nargout=1):
+    classe = _m_struct("nom", _m_cellarray([[_m_cellarray(
+        [["Ana", "Leo", "Zoe"]])]]), "notes", _m_cat([[12.0, 17.0, 8.5],
+        [18.0, 11.0, 16.0], [9.0, 7.0, 10.0]]))
+    moyennes = _m_transpose(_m_mean(_m_field(classe, "notes"), 2.0), op="'")
+    _m_show("moyennes", moyennes)
+    for k in _m_iter(_m_range(1.0, None, _m_numel_b(_m_field(classe, "nom")))):
+        _m_fprintf("%-4s %5.2f %s\\n", *_m_csl(_m_field(classe, "nom"), "classe", k),
+                   _m_paren(moyennes, "moyennes", k),
+                   mention(_m_paren(moyennes, "moyennes", k)))
+    sorties1 = _m_max(moyennes, nargout=2)
+    qui = _m_nth(sorties1, 1, 2)
+    meilleure = _m_brace(_m_field(classe, "nom"), "classe", qui)
+    _m_show("meilleure", meilleure)
+    A = _m_cat([[2.0, 1.0], [1.0, 3.0]])
+    _m_show("ans", _m_mpower(A, 2.0))
+    try:
+        _m_show("ans", _m_paren(_m_field(classe, "notes"), "classe", 4.0, 1.0,
+                                nargout=0))
+    except (_MError, RecursionError) as erreur2:
+        err = _m_caught(erreur2)
+        _m_disp(_m_field(err, "message"))
+    return _m_outs("notes", nargout)
+
+
+def mention(x, *, nargout=1):
+    m = _M_UNDEF
+    if _m_true(_m_ge(x, 14.0)):
+        m = "bien"
+    elif _m_true(_m_ge(x, 10.0)):
+        m = "passable"
+    else:
+        m = "insuffisant"
+    return _m_outs("mention", nargout, m)
+
+
+if __name__ == "__main__":
+    _m_main()
+    notes(nargout=0)
+```
+
+</td></tr>
+</table>
+
+Sortie des deux programmes :
+
+```text
+moyennes =
+
+   12.5000   15.0000    8.6667
+
+Ana  12.50 passable
+Leo  15.00 bien
+Zoe   8.67 insuffisant
+meilleure = Leo
+ans =
+
+    5    5
+    5   10
+
+classe(4,_): out of bound 3 (dimensions are 3x3)
+```
+
 ## 🧩 Ce qui est traduit, ce qui est bloqué
 
 Le détail par construction est dans l'onglet **État du moteur**, calculé à partir des résultats enregistrés de la suite.
@@ -569,6 +700,32 @@ entrée standard, expressions régulières hors du sous-ensemble sûr (`|` sans 
 POSIX de casse…), paquets hors de la base, appel d'une fonction par un nom calculé, argument à effet que la fonction
 pourrait ne pas lire (évaluation paresseuse), variable locale qui porte le nom d'une fonction du programme.
 
+### 🧮 Depuis MATLAB, comme GNU Octave 9 (vers Python)
+
+✅ **Traduit** : doubles, logiques et caractères en tableaux à deux dimensions (`[…]`, `;`, `:`, `end`, indices
+linéaires, par lignes et colonnes, logiques, `x(:)`, agrandissement par affectation, suppression `x(i) = []`), cellules
+(`{…}`, `c{i}`, listes séparées par des virgules), structures (`s.a`, `s.(nom)`, `struct`, `fieldnames`, `isfield`,
+`rmfield`…), scripts et fichiers de fonctions (fonctions locales, sorties multiples, `[~, i] = …`, `nargin`,
+`nargout`, `varargin`, `varargout`, `return`), fonctions anonymes et poignées (`@f`, `@(x) …`, `feval`, `func2str`),
+`if`/`elseif`/`else`, `for` (sur un intervalle, les colonnes d'une matrice, une cellule), `while`, `break`, `continue`,
+`switch`, `try`/`catch err`, `error` (avec identifiant), `warning`, `rethrow`, `assert(cond)` et `assert(cond, msg, …)`,
+l'affichage d'Octave (sans point-virgule, `disp`), `fprintf`, `sprintf`, `num2str`, `mat2str`, `int2str`,
+185 fonctions (opérations élément par élément et matricielles, `A ^ n` pour une matrice carrée, `sum`, `prod`,
+`cumsum`, `mean`, `median`, `mode`, `std`, `var`, `max`/`min` à deux sorties, `sort`, `unique`, `find`, `any`, `all`,
+`union`, `intersect`, `setdiff`, `ismember`, `zeros`, `ones`, `eye`, `repmat`, `reshape`, `linspace`, `cat`,
+`round`/`fix`/`floor`/`ceil` (avec `-0`), `mod`, `rem`, `strsplit`, `strjoin`, `strrep`, `strtrim`, `strcmp`,
+`regexp`/`regexprep` sur un sous-ensemble sûr de motifs, `upper`, `isletter`, `cellfun`, `arrayfun`, `num2cell`,
+`isa`, `class`, `size`, `numel`…), avec les règles de types et les messages d'erreur d'Octave.
+
+⛔ **Bloqué, avec un diagnostic** : `classdef` et classes `handle`, fonctions imbriquées, `global` et `persistent`,
+nombres complexes (`2i`, `sqrt(-1)` à l'exécution), entiers typés (`int32`, `uint8`…) et littéraux `0x…`, tableaux à 3
+dimensions et plus, chaînes `"…"` (objets `string`), texte non ASCII dans le code, `containers.Map`, `eval`,
+`str2func`, `parfor`, `spmd`, `inv`, `det`, `eig`, `format`, `display`, syntaxe de commande (`hold on`), `addpath`,
+`tic`/`toc`, hasard, fichiers, entrée standard, graphiques, boîtes à outils ; signalés à l'exécution : `feval` d'un
+nom calculé, `A \ b` et `b / A` par une matrice, `assert(observé, attendu)`, un caractère de code 128 à 255 obtenu
+d'un nombre ; une
+fonction de script dans un script (`SCRIPT_FUNCTIONS`), un cycle d'appels entre fichiers (`IMPORT_CYCLE`).
+
 ## 🛡️ Sandbox et validation
 
 - 🐧 **Linux x86-64 uniquement** : Bubblewrap, espaces de noms, filtre seccomp, limites cgroup relues dans le noyau,
@@ -610,9 +767,9 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - 💾 Données : `~/.local/share/codetranslator`. `sudo apt remove codetranslator` ne les supprime pas.
 - 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
-- 🧰 Le paquet 0.14.0 contient onze sens (PHP → Python et R → Python arriveront avec le prochain). Chacun demande les outils de ses
+- 🧰 Le paquet 0.14.0 contient onze sens (PHP → Python, R → Python et MATLAB → Python arriveront avec le prochain). Chacun demande les outils de ses
   deux langages, que le paquet ne fournit pas : JDK 21 (Java, Kotlin), `g++` et `gcc` (C, C++), `rustc` (Rust, par
-  rustup), `ruby`, `perl`, `php` (paquet `php-cli`), `Rscript` (paquet `r-base-core`) et `kotlinc`. Ils sont
+  rustup), `ruby`, `perl`, `php` (paquet `php-cli`), `Rscript` (paquet `r-base-core`), `octave-cli` (paquet `octave`) et `kotlinc`. Ils sont
   cherchés dans les dossiers du système, puis dans `~/.cargo/bin` et `~/.local/bin` ; `kotlinc` aussi dans
   `~/.local/opt/kotlinc`. Sans eux, la traduction reste possible mais n'est pas vérifiée, et le résultat le dit.
 
@@ -633,11 +790,12 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | perl | Sens Perl → Python (modules du cœur seulement : `JSON::PP`, `List::Util`, `POSIX`) | 5.40.1 |
 | php | Sens PHP → Python (paquet `php-cli`, lancé avec `-n` : extensions du cœur seulement, sans `php.ini`) | 8.4.29 |
 | Rscript | Sens R → Python (paquet `r-base-core` sans les recommandés ; paquets de base seulement, lancé avec `--vanilla`, `LANG=C.UTF-8`, `LC_COLLATE=C`, `LANGUAGE=en`) | 4.5.0 |
+| octave-cli | Sens MATLAB → Python (paquet `octave` sans les recommandés ; lancé avec `--norc --quiet --no-history`, dans la sandbox avec ses bibliothèques BLAS et LAPACK) | 9.4.0 |
 | kotlinc | Sens Java → Kotlin (compilateur lancé par le `java` du système ; cherché dans `PATH`, `~/.local/opt/kotlinc`, `/usr/local/lib/kotlinc`, `/opt/kotlinc` ou `CODETRANSLATOR_KOTLIN_HOME`) | 2.5.0 |
 | ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
 
 > [!NOTE]
-> Sans JDK, g++, gcc, rustc, ruby, perl, php, Rscript ou kotlinc, le sens concerné ne peut pas être vérifié : le résultat le
+> Sans JDK, g++, gcc, rustc, ruby, perl, php, Rscript, octave-cli ou kotlinc, le sens concerné ne peut pas être vérifié : le résultat le
 > dit, il n'est jamais présenté comme vérifié. `rustc` installé par rustup est trouvé dans `~/.rustup`.
 
 ### Commandes
@@ -669,7 +827,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité : treize sens, 1500 cas, projets traduits en parallèle (environ 3 min 30, sandbox requise)
+# Suite de conformité : quatorze sens, 1610 cas, projets traduits en parallèle (environ 3 min 30, sandbox requise)
 # --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
 python3 -m engine.conformance.suite --write
@@ -682,7 +840,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 345 tests, aucun ignoré, conformité 1500/1500 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 371 tests, aucun ignoré, conformité 1610/1610 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -695,7 +853,7 @@ ou **ÉCHEC**. Dernier verdict : VALIDÉ, 345 tests, aucun ignoré, conformité 
 │   ├── project/         │   import, traduction, export de projets
 │   ├── validation/      │   règles d'équivalence sémantique
 │   └── conformance/     │   suite de conformité, catalogues, harnais (Python, Node, Java/Kotlin, C++, natif C/C++/Rust, Ruby, Perl, PHP, R)
-├── languages/           🔤 Connecteurs : python, typescript, javascript, java (cible et source), cpp (cible et source), c, rust, ruby, perl, php, r, kotlin, demo-exp
+├── languages/           🔤 Connecteurs : python, typescript, javascript, java (cible et source), cpp (cible et source), c, rust, ruby, perl, php, r, matlab, kotlin, demo-exp
 ├── sandbox/             🛡️  Bubblewrap, seccomp, cgroups, politiques par langage
 ├── ai/                  🤖 Assistance IA facultative : fournisseurs, protection des données, contrôles
 ├── backend/             🐍 Référence FastAPI + SQLite
@@ -767,8 +925,8 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | ☕ Java → 🟣 Kotlin | 0.14.0 | ✅ fait (`kotlinc` 2.5.0 installé dans `~/.local/opt`) |
 | 🐘 PHP → 🐍 Python | 0.15.0 | ✅ fait (`php-cli` 8.4 installé par apt) |
 | 📈 R → 🐍 Python | 0.16.0 | ✅ fait (`r-base-core` 4.5 installé par apt) |
-| 🧮 MATLAB → 🐍 Python | — | 🔜 proposé ensuite, 📥 demande Octave |
-| 🟪 C# → ☕ Java | — | 📥 demande .NET |
+| 🧮 MATLAB → 🐍 Python | 0.17.0 | ✅ fait (`octave` 9.4 installé par apt) |
+| 🟪 C# → ☕ Java | — | 🔜 proposé ensuite, 📥 demande .NET |
 
 📥 = installation à autoriser d'abord. Windows 11 et macOS sont disponibles si un couple l'exige.
 

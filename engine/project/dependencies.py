@@ -32,6 +32,7 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
     ("ruby", "python"): {},
     ("perl", "python"): {},
     ("php", "python"): {},
+    ("matlab", "python"): {},  # function files of the project only; the MATLAB front end refuses toolboxes and unknown names
     ("r", "python"): {},  # source() of a file of the project only; library() of a base package; the R front end refuses the others  # require_once of a file of the project only; the PHP front end refuses the other functions and extensions  # use of a library outside the subset (pragmas, List::Util, POSIX) is refused by the Perl front end  # require (standard library, gems) is refused by the Ruby front end: only require_relative
     ("python", "java"): {  # the helpers raise Python's exceptions where Math would return NaN
         "math": {"sqrt": "__pySqrt", "floor": "__pyFloor", "ceil": "__pyCeil"},

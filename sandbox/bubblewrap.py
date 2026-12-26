@@ -191,6 +191,26 @@ _R_LAUNCHER = (
 )
 
 
+def _system_octave() -> str | None:
+    """GNU Octave (paquet octave): octave-cli, its libraries under /usr/lib (already visible), its m-files under
+    /usr/share/octave."""
+    executable = Path("/usr/bin/octave-cli")
+    if executable.is_file() and Path("/usr/share/octave").is_dir() and Path("/usr/lib/x86_64-linux-gnu/octave").is_dir():
+        return str(executable.resolve())
+    return None
+
+
+# Starts octave-cli without any startup file (--norc: neither ~/.octaverc nor the site's octaverc), its history or
+# its init path changed, with the chosen BLAS and LAPACK (see the mounts) and its home under /usr.
+_OCTAVE_LAUNCHER = (
+    "import os, sys\n"
+    "env = dict(os.environ, OCTAVE_HOME='/usr', LD_LIBRARY_PATH='/opt/tools/octlib')\n"
+    "args = sys.argv[1:]\n"
+    "command = ['octave-cli', '--version'] if args[:1] == ['--version'] else ['octave-cli', '--norc', '--quiet', '--no-history', *args]\n"
+    "os.execve('/opt/tools/octave-cli', command, env)\n"
+)
+
+
 def _system_ruby() -> str | None:
     """The Ruby interpreter of the system: under /usr, with its library (libruby) and standard library."""
     for candidate in ("/usr/bin/ruby", "/usr/local/bin/ruby"):
@@ -287,6 +307,16 @@ class BubblewrapRunner(SandboxRunner):
                         mounts[str(chosen.resolve())] = f"/opt/tools/rlib/{library}"
                         break
             found["rscript"] = (["/opt/tools/python3", "-E", "-s", "-B", "-c", _R_LAUNCHER], mounts)
+        octave = _system_octave()
+        if octave and python:
+            mounts = {python[0]: "/opt/tools/python3", octave: "/opt/tools/octave-cli", "/usr/share/octave": "/usr/share/octave"}
+            for library in ("libblas.so.3", "liblapack.so.3"):  # chosen by Debian's alternatives, as for R
+                for folder in ("/usr/lib/x86_64-linux-gnu", "/lib/x86_64-linux-gnu"):
+                    chosen = Path(folder, library)
+                    if chosen.exists():
+                        mounts[str(chosen.resolve())] = f"/opt/tools/octlib/{library}"
+                        break
+            found["octave"] = (["/opt/tools/python3", "-E", "-s", "-B", "-c", _OCTAVE_LAUNCHER], mounts)
         compilers = sorted((_REPO / "node_modules" / "@typescript").glob("typescript-linux-x64/lib/tsc"))
         if compilers:
             found["tsc"] = (["/opt/tsc/tsc"], {str(compilers[0].resolve().parent): "/opt/tsc"})
@@ -296,7 +326,7 @@ class BubblewrapRunner(SandboxRunner):
         versions = {}
         tools = (("python", "-VV"), ("node", "--version"), ("tsc", "--version"), ("java", "--version"), ("g++", "--version"),
                  ("gcc", "--version"), ("rustc", "--version"), ("ruby", "--version"), ("kotlinc", "-version"),
-                 ("perl", "--version"), ("php", "--version"), ("rscript", "--version"))
+                 ("perl", "--version"), ("php", "--version"), ("rscript", "--version"), ("octave", "--version"))
         wanted = set(only) if only is not None else None
         for tool, flag in tools:
             if tool in self.tools and (wanted is None or tool in wanted):

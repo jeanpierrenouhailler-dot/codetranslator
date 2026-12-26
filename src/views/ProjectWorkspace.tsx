@@ -46,7 +46,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'export', label: 'Export' },
 ];
 const LANGUAGE: Record<string, string> = {
-  python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript', java: 'Java', cpp: 'C++', c: 'C', rust: 'Rust', ruby: 'Ruby', perl: 'Perl', kotlin: 'Kotlin', php: 'PHP', r: 'R',
+  python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript', java: 'Java', cpp: 'C++', c: 'C', rust: 'Rust', ruby: 'Ruby', perl: 'Perl', kotlin: 'Kotlin', php: 'PHP', r: 'R', matlab: 'MATLAB',
 };
 const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'muted' }> = {
   translatable: { label: 'Traduisible', tone: 'ok' },

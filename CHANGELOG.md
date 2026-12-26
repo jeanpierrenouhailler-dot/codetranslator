@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.17.0 — Non publiée (Phase 5 : MATLAB → Python)
+
+### Ajouté
+- MATLAB → Python, pour un fichier ou un projet. Nouveau connecteur source `languages/matlab/` (`lexer.py`, `parser.py`, `names.py`, `builtins.py`, `lower.py`, `frontend.py`, `adapter.py`, `octave_functions.txt`) : sous-ensemble de MATLAB tel que GNU Octave 9 l'exécute, analyseur `codetranslator-matlab`. Générateur `languages/python/from_matlab.py` et fonctions de sémantique `languages/python/mrt.py`.
+- Demande `octave-cli` (GNU Octave 9.4.0, installé par `sudo apt install --no-install-recommends octave`), qui sert de référence : MATLAB lui-même n'est pas utilisé. La sandbox lance `octave-cli --norc --quiet --no-history` avec `/usr/share/octave` et les `libblas`/`liblapack` choisis par Debian.
+- Traduits : doubles, logiques et caractères en tableaux à deux dimensions rangés par colonnes (`[…]`, `:`, `end`, indices linéaires, par lignes et colonnes, logiques, agrandissement par affectation, suppression `x(i) = []`), cellules et listes séparées par des virgules, structures (`s.a`, `s.(nom)`), scripts et fichiers de fonctions (sous-fonctions, sorties multiples, `~`, `nargin`, `nargout`, `varargin`, `varargout`), fonctions anonymes et poignées, `if`, `for`, `while`, `break`, `continue`, `switch`, `try`/`catch err`, `error` avec identifiant, `warning`, `rethrow`, `assert(cond)` et `assert(cond, msg, …)`, 185 fonctions de la base ; affichage d'Octave (`x = …` sans point-virgule, `disp`, `format short`, colonnes coupées, `Diagonal Matrix`), `fprintf`/`sprintf`, `num2str`, `mat2str`, et les messages d'erreur d'Octave selon le type des arguments.
+- Règles d'Octave gardées par les fonctions `_m_*` : un double 1x1 reste un `float`, un logique 1x1 un `bool`, une ligne de caractères une `str` ; `_MArray`, `_MCell`, `_MStruct`, `_MFunc`, `_MError` partagés par tous les modules ; tailles de concaténation de `dim_vector::hvcat`, classes des affectations indexées, nombres joints à des caractères (modulo 256), `char()` et son avertissement, `A ^ n` par carrés successifs, `-0` de `ceil`/`floor`, `union`/`intersect`/`setdiff`/`unique` portés depuis les m-files d'Octave, `gcd` (fonction interne) et `lcm` (`lcm.m`) avec leurs contrôles, erreur rattrapée vue comme une `struct`, arrêt au 254ᵉ appel imbriqué ; erreur non rattrapée → `error: message` sur la sortie d'erreur et code 1.
+- Signalé à l'exécution, sans jamais rendre une valeur fausse : nombre complexe produit, `A \ b` et `b / A` par une matrice, `feval` d'un nom calculé, `assert(observé, attendu)`, caractère de code 128 à 255 obtenu d'un nombre. Ces refus sont des `_MUnsupported`, qu'aucun `catch` du programme ne rattrape : le programme s'arrête avec le code 2.
+- Bloqués, avec un diagnostic : `classdef`, fonctions imbriquées, `global`/`persistent`, nombres complexes, entiers typés, `single`, tableaux à 3 dimensions et plus, chaînes `"…"`, syntaxe propre à Octave, texte non ASCII, `containers.Map`, `eval`, `str2func`, `parfor`, `spmd`, `inv`/`det`/`eig`, `format`, `display`, syntaxe de commande, `addpath`, `tic`/`toc`, hasard, fichiers, entrée standard, graphiques, fonction définie dans un script, cycle d'appels entre fichiers.
+- Projets MATLAB (`.m`) : un appel `stats(v)` désigne le fichier de fonctions `stats.m` du dossier racine (import du module `stats.py`) ; les fonctions de MATLAB ont le statut d'import `builtin` (ni arête ni dépendance externe) ; lanceur `octave-cli main.m` → `python run.py main`.
+- Sandbox : outil `octave`, politiques `matlab-check` (30 s, 768 Mo) et `matlab-run` (20 s de CPU, 768 Mo). Harnais `harness.m` (JSON en Octave, `__parse_file__`, appels, tests) ; type de valeur `mval` (classe, taille, éléments) ; comparaison stricte avec la règle `OCTAVE_USAGE_TEXT` (texte d'aide d'Octave après « Invalid call to »).
+- Suite de conformité : sens `matlab->python` (110 cas, catalogue `matlab_to_python.txt` : 91 identiques attendus, 19 bloqués ; 705 exécutions comparées, toutes identiques). 1610 cas en tout, conformes à l'attendu.
+- Validation locale : `npm run validate` VALIDÉ, 371 tests, aucun ignoré, ruff et mypy sans signalement.
+- Interface : source « MATLAB (sous-ensemble, comme Octave 9) » (cible Python, éditeur en texte simple : Monaco n'a pas de mode MATLAB), exemple MATLAB → Python, ligne MATLAB → Python sur l'accueil ; MATLAB dans les projets ; le serveur accepte `matlab`.
+- Tests `tests/test_phase5_matlab_to_python.py` (26) : sorties d'`octave-cli` et du Python produit comparées (exemple, erreur non rattrapée, règles de types, `assert`), refus, noms, valeurs et messages du runtime, refus non rattrapable par `catch`, harnais, projet, sandbox, catalogue.
+- README : exemple MATLAB → Python (code, Python produit, sortie commune), section « Depuis MATLAB », badges et chiffres à jour (quatorze sens), `octave-cli` dans les outils.
+
+### Modifié
+- La suite de conformité compte aussi les programmes (scripts, `main`) d'un cas parmi les exécutions comparées.
+- Paquet Debian : `octave` suggéré, exemple MATLAB ajouté aux vérifications de `npm run build:deb` (pas encore construit en 0.17.0), description à quatorze sens.
+- Moteur `0.17.0-phase5`.
+
 ## 0.16.0 — Non publiée (Phase 5 : R → Python)
 
 ### Ajouté

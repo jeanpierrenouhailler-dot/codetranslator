@@ -188,6 +188,35 @@ print(paste0("n", 1:3, collapse = "+"))
 print(5 %/% 2); print(-5 %% 3); print(1:3 + 0.5)
 `;
 
+const MATLAB_SAMPLE = `% Exemple : MATLAB -> Python ; matrices, cellules, structures et affichage gardent la sémantique d'Octave 9
+noms = {'Ana', 'Leo', 'Zoe'};
+notes = [12 17 8.5; 18 11 16; 9 7 10];
+moyennes = mean(notes, 2)'
+for k = 1:numel(noms)
+  m = moyennes(k);
+  if m >= 14
+    texte = 'bien';
+  elseif m >= 10
+    texte = 'passable';
+  else
+    texte = 'insuffisant';
+  end
+  fprintf('%-4s %5.2f %s\\n', noms{k}, m, texte);
+end
+[meilleure, qui] = max(moyennes);
+fprintf('Meilleure moyenne : %s (%.2f)\\n', noms{qui}, meilleure);
+resultat = struct('nom', noms{qui}, 'notes', notes(qui, :))
+carres = arrayfun(@(x) x^2, 1:5)
+au_dessus = notes(notes > 10)'
+A = [2 1; 1 3];
+B = A * A'
+try
+  notes(4, 1)
+catch err
+  disp(err.message)
+end
+`;
+
 const PHP_SAMPLE = `<?php
 // Exemple : PHP -> Python ; tableaux, chaînes d'octets, conversions et exceptions gardent la sémantique de PHP 8.4
 declare(strict_types=1);
@@ -391,7 +420,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
   }, []);
 
   // Only Python and TypeScript translate into each other: other directions have no way back.
-  const canSwap = !['javascript', 'c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang);
+  const canSwap = !['javascript', 'c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r', 'matlab'].includes(sourceLang) && !['javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang);
 
   const handleSwapDirection = () => {
     if (!canSwap) return;
@@ -417,9 +446,9 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     if (val === 'java') setTargetLang('kotlin');
     if (val === 'javascript') setTargetLang('typescript');
     if (val === 'c' || val === 'cpp') setTargetLang('rust');
-    if (val === 'ruby' || val === 'perl' || val === 'php' || val === 'r') setTargetLang('python');
+    if (val === 'ruby' || val === 'perl' || val === 'php' || val === 'r' || val === 'matlab') setTargetLang('python');
     setFilePath(
-      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c', cpp: 'examples/account.cpp', ruby: 'examples/notes.rb', perl: 'examples/notes.pl', java: 'examples/Notes.java', php: 'examples/notes.php', r: 'examples/notes.R' }[val] ??
+      { python: 'examples/math_utils.py', typescript: 'examples/math_utils.ts', javascript: 'examples/stats.js', c: 'examples/stats.c', cpp: 'examples/account.cpp', ruby: 'examples/notes.rb', perl: 'examples/notes.pl', java: 'examples/Notes.java', php: 'examples/notes.php', r: 'examples/notes.R', matlab: 'examples/notes.m' }[val] ??
         'examples/sample.ctdemo',
     );
     setOutcome(null);
@@ -502,7 +531,8 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
     }
   };
 
-  const monacoSourceLang = ['typescript', 'javascript', 'c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r'].includes(sourceLang) ? sourceLang : 'python';
+  // Monaco has no MATLAB mode: plain text rather than a wrong colouring.
+  const monacoSourceLang = sourceLang === 'matlab' ? 'plaintext' : ['typescript', 'javascript', 'c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r'].includes(sourceLang) ? sourceLang : 'python';
   const monacoTargetLang = ['typescript', 'javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang) ? targetLang : 'python';
 
   return (
@@ -513,7 +543,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python et R → Python (sans IA), avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python et MATLAB → Python (sans IA), avec validation cible réelle.
           </p>
         </div>
         <div
@@ -570,6 +600,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 <option value="java">Java 21 (sous-ensemble)</option>
                 <option value="php">PHP 8 (sous-ensemble)</option>
                 <option value="r">R 4.5 (sous-ensemble)</option>
+                <option value="matlab">MATLAB (sous-ensemble, comme Octave 9)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
             </label>
@@ -595,12 +626,12 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 }}
                 className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="typescript" disabled={['c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r'].includes(sourceLang)}>TypeScript (sous-ensemble)</option>
+                <option value="typescript" disabled={['c', 'cpp', 'ruby', 'perl', 'java', 'php', 'r', 'matlab'].includes(sourceLang)}>TypeScript (sous-ensemble)</option>
                 <option value="javascript" disabled={sourceLang !== 'python'}>JavaScript (depuis Python)</option>
                 <option value="java" disabled={sourceLang !== 'python'}>Java (depuis Python)</option>
                 <option value="cpp" disabled={sourceLang !== 'python'}>C++ (depuis Python)</option>
                 <option value="rust" disabled={!['c', 'cpp'].includes(sourceLang)}>Rust (depuis C ou C++)</option>
-                <option value="python" disabled={['javascript', 'c', 'cpp', 'java'].includes(sourceLang)}>Python (depuis TypeScript, Ruby, Perl, PHP ou R)</option>
+                <option value="python" disabled={['javascript', 'c', 'cpp', 'java'].includes(sourceLang)}>Python (depuis TypeScript, Ruby, Perl, PHP, R ou MATLAB)</option>
                 <option value="kotlin" disabled={sourceLang !== 'java'}>Kotlin (depuis Java)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
@@ -806,6 +837,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
               className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
             >
               R → Python
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('matlab');
+                setTargetLang('python');
+                setFilePath('examples/notes.m');
+                setSourceCode(MATLAB_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              MATLAB → Python
             </button>
             <span aria-hidden="true">·</span>
             <button

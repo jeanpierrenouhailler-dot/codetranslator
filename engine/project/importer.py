@@ -36,7 +36,7 @@ _LANGUAGES = {
     ".py": "python", ".ts": "typescript", ".tsx": "tsx", ".js": "javascript", ".mjs": "javascript",
     ".cjs": "javascript", ".jsx": "jsx", ".mts": "typescript-mts", ".cts": "typescript-cts", ".pyi": "python-stub",
     ".java": "java", ".go": "go", ".rs": "rust", ".c": "c", ".h": "c", ".cpp": "cpp", ".cc": "cpp", ".cxx": "cpp", ".hpp": "cpp", ".hh": "cpp", ".cs": "csharp",
-    ".rb": "ruby", ".pl": "perl", ".pm": "perl", ".php": "php", ".r": "r", ".kt": "kotlin", ".swift": "swift", ".sql": "sql", ".ipynb": "jupyter",
+    ".rb": "ruby", ".pl": "perl", ".pm": "perl", ".php": "php", ".r": "r", ".m": "matlab", ".kt": "kotlin", ".swift": "swift", ".sql": "sql", ".ipynb": "jupyter",
     ".vue": "vue", ".svelte": "svelte",
 }
 _CONFIG_NAMES = {
