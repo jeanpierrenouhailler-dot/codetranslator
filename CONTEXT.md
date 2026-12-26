@@ -8,7 +8,7 @@ Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.19.0**, non publiée : Python → Rust validé localement, pas encore commité. 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.19.0**, non publiée : Python → Rust commité (`6d92844`) et poussé. 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.14.0**, le 2026-12-24 (`v0.14.0` sur GitHub), avec `codetranslator_0.14.0_amd64.deb` et `SHA256SUMS` : les onze sens, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté en sandbox). Précédente : 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
@@ -118,7 +118,7 @@ un couple l'exige.
 | 0.16.0 | R → Python | `af9e4b1` | 135 | `test_phase5_r_to_python.py` |
 | 0.17.0 | MATLAB → Python | `20edb63` | 110 | `test_phase5_matlab_to_python.py` |
 | 0.18.0 | C# → Java | `b9a68c1` | 90 | `test_phase5_csharp_to_java.py` |
-| 0.19.0 | Python → Rust | (à commiter) | 164 | `test_phase5_python_to_rust.py` |
+| 0.19.0 | Python → Rust | `6d92844` | 164 | `test_phase5_python_to_rust.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -557,7 +557,7 @@ un couple l'exige.
     `List<T>` ou de `StringBuilder`) faisait échouer le générateur. Corrigé, vérifié contre .NET et ajouté au
     catalogue (`list_compound_assignment`).
 
-- **Python → Rust (0.19.0)** — deuxième cible Rust, sans installation (rustc 1.100.1 était là pour C → Rust).
+- **Python → Rust (0.19.0, commit `6d92844`)** — deuxième cible Rust, sans installation (rustc 1.100.1 était là pour C → Rust).
   - Générateur `languages/rust/from_python.py` (`PythonRustGenerator`), choisi par `RustGenerator.generate` quand
     l'IR vient de Python (`standalone=True` pour un fichier seul : il emporte les blocs de `pyrt` qu'il utilise ;
     `standalone=False` dans un projet : `use crate::pyrt;`). Il réutilise `EXCEPTIONS`, `_always_returns`,
@@ -865,7 +865,7 @@ un couple l'exige.
     flux), `out`/`ref` (cellule ou valeur rendue), paramètres optionnels (surcharges générées), `decimal` →
     `BigDecimal` avec les règles d'arrondi de .NET, `Math.Cbrt`/`Log2`, comparaison de chaînes ordinale explicite
     (`StringComparison.Ordinal`), motifs relationnels, `goto case`.
-17 octies. **Python → Rust : fait (0.19.0)**, voir §2. Pistes pour l'étendre : entiers sans limite (type `pyrt::Int`
+17 octies. **Python → Rust : fait (0.19.0, `6d92844`)**, voir §2. Pistes pour l'étendre : entiers sans limite (type `pyrt::Int`
     à deux représentations, `i64` puis grand entier, au lieu de l'arrêt au débordement), dictionnaires
     (`IndexMap`-like en `pyrt`, ordre d'insertion), classes (struct + `impl`, objets partagés en `Rc<RefCell<…>>`),
     plusieurs blocs `except` (l'IR devra les représenter), `raise` seul, f-strings, méthodes de texte, tranches,
@@ -1033,7 +1033,7 @@ un couple l'exige.
 3. ✅ **R → Python** (0.16.0) fait, validé localement, commité (`af9e4b1`) et poussé.
 4. ✅ **MATLAB → Python** (0.17.0) fait, validé localement, commité (`20edb63`) et poussé.
 5. ✅ **C# → Java** (0.18.0) fait, validé localement, commité (`b9a68c1`) et poussé.
-6. ✅ **Python → Rust** (0.19.0) fait et validé localement ; à commiter et pousser à la demande.
+6. ✅ **Python → Rust** (0.19.0) fait, validé localement, commité (`6d92844`) et poussé.
 7. 📦 **Préversion 0.19.0** (point 1 bis, avec seize sens) si l'utilisateur veut essayer PHP → Python, R → Python,
    MATLAB → Python, C# → Java et Python → Rust depuis le paquet installé.
 8. ☕ **Java → Python** proposé ensuite (aucune installation) ; puis les autres couples entre langages présents
