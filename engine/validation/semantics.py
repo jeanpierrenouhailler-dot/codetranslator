@@ -1063,11 +1063,49 @@ class _CppChecker(_JavaChecker):
         return _Checker._binary(self, expr, env)
 
 
+class _RustChecker(_CppChecker):
+    """Python -> Rust. The pyrt module of Rust reproduces what the pyrt of C++ does (exceptions and their
+    hierarchy, ==, division, conversions, text of values). What differs: an integer that exceeds i64
+    stops the program (a panic) where C++ wraps around, and a Rust keyword is written r#name.
+    """
+
+    def bind(self, name: str | None, node: Any) -> None:
+        from languages.rust.from_python import reserved_reason
+
+        reason = reserved_reason(name or "")
+        if reason:
+            self.error("RESERVED_NAME", f"'{name}' est {reason} : le code Rust généré ne serait pas valide.", node,
+                       hint="Renommez ce symbole dans la source.")
+
+    def _literal_range(self, expr: IRExpression) -> None:
+        if re.fullmatch(r"\d+", expr.raw or "") and int(expr.raw) > 2**63 - 1:
+            self.error("LITERAL_PRECISION", f"Le nombre {expr.raw} dépasse 2^63 - 1 : un i64 Rust ne peut pas le contenir.", expr)
+
+    def _bind_loop(self, name: str, node: Any, own: set[str], in_function: bool) -> None:
+        if in_function and name in own and name not in self.module_env:
+            # The generated loop assigns the variable that exists, which keeps its last value after the loop, as in Python.
+            self.bind(name, node)
+            self.bound.add(name)
+            return
+        super()._bind_loop(name, node, own, in_function)
+
+    def warn(self, code: str, message: str, node: Any = None, hint: str | None = None) -> None:
+        if code == "INTEGER_PRECISION":
+            message = ("Les entiers Python n'ont pas de limite ; un i64 Rust s'arrête au-delà de 2^63 - 1 : le programme "
+                       "s'interrompt (panic) là où Python donne le résultat exact.")
+        super().warn(code, message.replace("C++", "Rust"), node, hint)
+
+
 def check_module_semantics(module: IRModule, target_language: str, provided: frozenset[str] = frozenset()) -> list[Diagnostic]:
     """Run the equivalence rules between Python and TypeScript, JavaScript (same runtime) or Java.
 
     `provided` names exist in the target module without being in the IR.
     """
+    if target_language == "rust":
+        if module.provenance.source_language != "python":
+            return []
+        return [replace(d, message=d.message.replace("TypeScript", "Rust").replace("C++", "Rust"))
+                for d in _RustChecker(module, "rust", provided).run()]
     if target_language == "cpp":
         if module.provenance.source_language != "python":
             return []

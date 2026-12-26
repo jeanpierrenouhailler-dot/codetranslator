@@ -37,6 +37,40 @@ def sum_even(limit: int) -> int:
     return total
 `;
 
+const PYTHON_RUST_SAMPLE = `# Exemple : Python -> Rust ; une exception devient un pyrt::Result, une liste une référence partagée
+def moyenne(notes: list[float]) -> float:
+    if len(notes) == 0:
+        raise ValueError("aucune note")
+    total = 0.0
+    for n in notes:
+        total += n
+    return total / len(notes)
+
+
+def mention(m: float) -> str:
+    if m >= 16:
+        return "très bien"
+    elif m >= 12:
+        return "bien"
+    return "passable"
+
+
+def bilan(notes: list[float]) -> str:
+    try:
+        m = moyenne(notes)
+        return str(m) + " (" + mention(m) + ")"
+    except ValueError as err:
+        return "erreur : " + str(err)
+
+
+if __name__ == "__main__":
+    classe = [12.5, 15.0, 17.5]
+    classe.append(9.0)
+    print("moyenne", bilan(classe))
+    print(bilan([]), len("élève"), 7 // -2, -7 % 3)
+    print(moyenne([]))
+`;
+
 const TS_SAMPLE = `// Exemple : calcul déterministe TypeScript -> IR -> Python
 export function sumEven(limit: number): number {
   let total: number = 0;
@@ -517,7 +551,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
 
   const handleSourceLangChange = (val: string) => {
     setSourceLang(val);
-    if (val === 'python' && ['python', 'rust', 'kotlin'].includes(targetLang)) setTargetLang('typescript');
+    if (val === 'python' && ['python', 'kotlin'].includes(targetLang)) setTargetLang('typescript');
     if (val === 'typescript' && ['typescript', 'javascript', 'java', 'cpp', 'rust', 'kotlin'].includes(targetLang)) setTargetLang('python');
     if (val === 'java') setTargetLang('kotlin');
     if (val === 'csharp') setTargetLang('java');
@@ -620,7 +654,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python et C# → Java (sans IA), avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python et C# → Java (sans IA), avec validation cible réelle.
           </p>
         </div>
         <div
@@ -708,7 +742,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 <option value="javascript" disabled={sourceLang !== 'python'}>JavaScript (depuis Python)</option>
                 <option value="java" disabled={!['python', 'csharp'].includes(sourceLang)}>Java (depuis Python ou C#)</option>
                 <option value="cpp" disabled={sourceLang !== 'python'}>C++ (depuis Python)</option>
-                <option value="rust" disabled={!['c', 'cpp'].includes(sourceLang)}>Rust (depuis C ou C++)</option>
+                <option value="rust" disabled={!['c', 'cpp', 'python'].includes(sourceLang)}>Rust (depuis C, C++ ou Python)</option>
                 <option value="python" disabled={['javascript', 'c', 'cpp', 'java', 'csharp'].includes(sourceLang)}>Python (depuis TypeScript, Ruby, Perl, PHP, R ou MATLAB)</option>
                 <option value="kotlin" disabled={sourceLang !== 'java'}>Kotlin (depuis Java)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
@@ -817,6 +851,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
               className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
             >
               Python → C++
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('python');
+                setTargetLang('rust');
+                setFilePath('examples/notes.py');
+                setSourceCode(PYTHON_RUST_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              Python → Rust
             </button>
             <span aria-hidden="true">·</span>
             <button

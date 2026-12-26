@@ -1,4 +1,4 @@
-"""Rust LanguageAdapter: a translation target only, from C."""
+"""Rust LanguageAdapter: a translation target only, from C, C++ and Python."""
 
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ from languages.base import AdapterCapabilities, AdapterStatus, LanguageAdapter
 from .generator import RustGenerator
 from .validator import validate_rust_code
 
-_NOT_A_SOURCE = "Rust n'est pas encore un langage source : seules les traductions de C et de C++ vers Rust existent."
+_NOT_A_SOURCE = "Rust n'est pas encore un langage source : seules les traductions de C, de C++ et de Python vers Rust existent."
 
 
 class RustAdapter(LanguageAdapter):
-    """Generates one Rust module per C or C++ file, in a Cargo library; rustc checks it."""
+    """Generates one Rust module per C, C++ or Python file, in a Cargo library; rustc checks it."""
 
     @property
     def language_id(self) -> str:
@@ -43,19 +43,25 @@ class RustAdapter(LanguageAdapter):
 
     @property
     def external_dependencies(self) -> tuple[str, ...]:
-        return ("rustc 1.73 ou plus récent, édition 2021 (validation et exécution)",)
+        return ("rustc 1.73 ou plus récent (1.77 depuis Python), édition 2021 (validation et exécution)",)
 
     @property
     def limitations(self) -> tuple[str, ...]:
         return (
-            "Langage cible seulement, depuis le C et le C++ : la traduction depuis Rust n'existe pas encore.",
-            "Un fichier C ou C++ devient un module d'une bibliothèque Cargo ; chaque main() devient un programme de src/bin/.",
+            "Langage cible seulement, depuis le C, le C++ et Python : la traduction depuis Rust n'existe pas encore.",
+            "Un fichier C, C++ ou Python devient un module d'une bibliothèque Cargo ; chaque main() (depuis Python : chaque bloc "
+            "__main__) devient un programme de src/bin/.",
             "Les entiers gardent leur taille (int -> i32, long -> i64, unsigned -> u32 avec arithmétique modulaire).",
             "Un dépassement d'entier signé, une division par zéro ou un indice hors limites arrête le programme (panic), "
             "là où le C a un comportement indéfini.",
             "Une variable globale modifiée devient un Cell local au thread ; un tableau en paramètre devient une tranche (&[T] ou &mut [T]).",
             "Depuis C++ : une référence T& devient &mut T, const T& d'un vecteur ou d'une structure &T ; std::vector<T> devient Vec<T> ; "
             "une structure devient une struct avec un impl (constructeur new, méthodes &self ou &mut self) ; une copie devient .clone().",
+            "Depuis Python : le module pyrt reproduit la sémantique de Python ; une exception devient une valeur pyrt::Result "
+            "propagée par ?, un bloc try une fermeture appelée sur place ; une liste devient pyrt::List<T> (partagée comme en Python) ; "
+            "un int devient un i64 dont le dépassement arrête le programme (avertissement INTEGER_PRECISION).",
+            "Depuis Python : aucune instruction ne s'exécute au chargement d'un module ; seule une variable de module littérale "
+            "devient une constante ; une valeur par défaut est donnée par l'appel (un appel entre modules doit les donner toutes).",
         )
 
     def detect(self, file_path: str, content: str) -> float:

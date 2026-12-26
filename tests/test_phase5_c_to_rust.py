@@ -168,7 +168,7 @@ class SingleFileTests(unittest.TestCase):
         self.assertNotEqual(matrix[("c", "rust")], "unavailable")
         self.assertEqual(matrix[("c", "python")], "unavailable")
         self.assertEqual(matrix[("rust", "c")], "unavailable")
-        self.assertEqual(matrix[("python", "rust")], "unavailable")
+        self.assertEqual(matrix[("typescript", "rust")], "unavailable")  # Python -> Rust exists since 0.19.0
 
 
 class ProjectTests(unittest.TestCase):

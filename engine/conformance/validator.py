@@ -370,6 +370,14 @@ def _observe(session: _Session, side: str, language: str, folder: Path, mode: st
         support["driver.cpp"] = driver(mode, plan, folder)
         result = session.run(label, side, language, "run", folder, tool, mode, (), support)
         return _events(result), result.status
+    if language == "rust" and plan.get("pyrt"):  # from Python: a driver written from the translated modules, pyrt's values
+        from .pyrt_driver import driver as pyrt_driver
+
+        support = _native_support()
+        support["driver.rs"], plan = pyrt_driver(mode, {**plan, "crate": _crate(folder)}, folder)
+        support["plan.json"] = json.dumps(plan)
+        result = session.run(label, side, language, "run", folder, "native", "calls", (language,), support)
+        return _events(result), result.status
     if language in ("c", "rust"):  # native.py compiles a driver written for this plan, then runs each case in its own process
         from .native_driver import c_driver, rust_driver
 
@@ -438,6 +446,14 @@ def _compare_functions(
                 unverified.append({"path": path, "element": function.name, "reason": "Fonction non exportée : vérifiée seulement à travers ses appelants."})
     for number, case in enumerate(cases):
         case["id"] = str(number)
+    pyrt = model.source_language == "python" and model.target_language == "rust"
+    if pyrt:  # Rust has no default values: the driver gives those Python would use
+        from languages.rust.from_python import PythonRustGenerator
+
+        for case in cases:
+            function = next(f for f in functions[case["path"]] if f.name == case["function"])
+            if len(case["args"]) < len(function.parameters):
+                case["defaults"] = PythonRustGenerator(standalone=False).default_values(model.linked[case["path"]].module, function.name)
     if model.source_language in ("c", "cpp") and model.target_language == "rust":  # a compiled driver needs the types of each call
         from .native_driver import describe
 
@@ -464,10 +480,12 @@ def _compare_functions(
                 {"id": c["id"], "module": c["path"] if side == "source" else targets[c["path"]], "function": _target_name(model, side, c["function"], c["path"]), "args": c["args"],
                  **(_matlab_call(model, c) if model.source_language == "matlab" else {}),
                  **({"params": c["params"], "returns": c["returns"]} if "params" in c else {}),
+                 **({"defaults": c["defaults"]} if "defaults" in c and side == "target" else {}),
                  **({"context": contexts.get((c["path"], c["function"]), "scalar")} if model.source_language == "perl" else {}),
                  **({"class": model.linked[c["path"]].module.name} if model.source_language in ("java", "csharp") else {})}
                 for c in group
-            ], **({"raw_names": True} if model.source_language == "java" else {}), **({"csharp": True} if model.source_language == "csharp" else {}), **({"php": True} if model.source_language == "php" else {}),
+            ], **({"raw_names": True} if model.source_language == "java" else {}), **({"csharp": True} if model.source_language == "csharp" else {}),
+               **({"pyrt": True} if pyrt and side == "target" else {}), **({"php": True} if model.source_language == "php" else {}),
                **({"r": True} if model.source_language == "r" else {}), **({"matlab": True} if model.source_language == "matlab" else {})}
             for attempt in range(REPEAT):
                 events, status = _observe(session, side, language, folders[side], "calls", plan, f"Appels de {named} ({_SIDE[side]}, passage {attempt + 1})")
@@ -559,6 +577,7 @@ def _run_tests(session: _Session, model: ProjectModel, folders: dict[str, Path],
         found: dict[str, dict[str, Any]] = {}
         if modules:
             plan = {"modules": modules, **({"raw_names": True} if model.source_language == "java" else {}),
+                    **({"pyrt": True} if side == "target" and (model.source_language, model.target_language) == ("python", "rust") else {}),
                     **({"csharp": True} if model.source_language == "csharp" else {}),
                     **({"php": True} if model.source_language == "php" else {}), **({"r": True} if model.source_language == "r" else {}),
                     **({"matlab": True} if model.source_language == "matlab" else {})}
@@ -604,6 +623,8 @@ def _entry_commands(
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         if command and model.target_language == "java":  # java -cp out Class: the harness compiles, then runs Class.main
             return source, (_JAVA_HARNESS, "program", command.split()[-1])
+        if command and model.target_language == "rust":  # cargo run --release --bin x: native.py compiles, then runs src/bin/x.rs
+            return source, ("program", "rust", f"src/bin/{command.split()[-1]}.rs")
         if command and model.target_language == "cpp":  # g++ ... launch/x.cpp && ./build/x: cxx.py compiles, then runs
             launcher = next((part for part in command.split() if part.startswith("launch/") and part.endswith(".cpp")), None)
             return source, ("program", launcher) if launcher else None

@@ -26,7 +26,7 @@ from .naming import TargetLayout, plan_layout
 
 # Targets of each source language, the default first.
 TARGETS = {
-    "python": ("typescript", "javascript", "java", "cpp"), "typescript": ("python",), "javascript": ("typescript",),
+    "python": ("typescript", "javascript", "java", "cpp", "rust"), "typescript": ("python",), "javascript": ("typescript",),
     "c": ("rust",), "cpp": ("rust",), "ruby": ("python",), "perl": ("python",), "java": ("kotlin",),
     "php": ("python",), "r": ("python",), "matlab": ("python",), "csharp": ("java",),
 }
@@ -78,6 +78,14 @@ class ProjectModel:
             return {}
         return {p: t for p, t in self.texts.items() if p.endswith(headers)}
 
+    def rust_generator(self) -> Any:
+        """Python -> Rust in a project: every module of the crate, by its path (crate::pkg::m), for the signatures."""
+        from languages.rust.from_python import PythonRustGenerator
+        from languages.rust.generator import module_path
+
+        peers = {"crate::" + module_path(self.layout.paths[p]): linked.module for p, linked in self.linked.items() if p in self.layout.paths}
+        return PythonRustGenerator(standalone=False, peers=peers)
+
     def report(self, path: str, code: str, message: str, severity: DiagnosticSeverity, hint: str | None = None) -> None:
         self.diagnostics.setdefault(path, []).append(Diagnostic(code, message, severity, "project", hint=hint))
 
@@ -101,6 +109,14 @@ class ProjectModel:
             from languages.cpp.generator import CppGenerator
 
             code = CppGenerator(program=False).generate(module)[0]
+        if code is not None and self.target_language == "rust" and self.source_language == "python":
+            # In a project, the modules share src/pyrt.rs instead of each carrying its own, and a call to a function
+            # of another module gives the default values it omits: the generator reads that module's signatures.
+            code, found = self.rust_generator().generate(module)
+            known = {(d.code, d.message) for d in more}
+            more = [*more, *(d for d in found if (d.code, d.message) not in known)]
+            if any(is_blocking(d) for d in more):
+                return None, diagnostics + more
         supplement = self.supplements.get(path)
         if code is not None and supplement is not None and supplement.code:
             code = insert_supplement(self.target_language, code, supplement)

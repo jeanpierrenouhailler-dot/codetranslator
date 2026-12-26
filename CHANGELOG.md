@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.19.0 — Non publiée (Phase 5 : Python → Rust)
+
+### Ajouté
+- Python → Rust, pour un fichier ou un projet, sans installation (rustc était déjà là pour C → Rust). Générateur `languages/rust/from_python.py` (`PythonRustGenerator`), choisi par le connecteur Rust quand l'IR vient de Python ; il réutilise le front Python et les règles du générateur C++ (exceptions, analyse des chemins de retour), sans les copier.
+- Module Rust `pyrt` (`languages/rust/pyrt.py`), qui reproduit les règles de Python avec les messages de CPython 3.13, comme le `pyrt` de C++ dont il reprend les tables Unicode : exceptions (`pyrt::Exception`, nom, message et hiérarchie de Python), `pyrt::Result<T>`, listes partagées (`pyrt::List<T>` = `Rc<RefCell<Vec<T>>>`, index négatifs, `IndexError`), division, `//` et `%` arrondis vers le bas (entiers et flottants), puissance, `range`, longueur et index en points de code, véracité, égalité, `str`/`repr`/`print` (flottants au plus court, comme Python), `int()`/`float()` (chiffres Unicode, espaces, `_`), `round()` au pair, `sqrt`/`floor`/`ceil` avec leurs exceptions, `min`/`max`. Un fichier traduit seul emporte les blocs qu'il utilise (`pub mod pyrt { … }`) ; un projet les partage dans `src/pyrt.rs`.
+- Exceptions comme valeurs : chaque fonction rend un `pyrt::Result`, propagé par `?` ; un bloc `try` est une fermeture appelée sur place, `except` un `match` sur le type (avec la hiérarchie : `except LookupError` intercepte `KeyError`), `finally` s'exécute après ; `return`, `break` et `continue` sortent du bloc par `pyrt::Flow` (un `return` dans `finally` compris, comme en Python). Exception non rattrapée → `Traceback (most recent call last):` puis `Type: message` sur la sortie d'erreur et code 1 (`pyrt::run_program`).
+- Types : `int` → `i64` (débordement = arrêt du programme, aussi en release : `overflow-checks = true` ; avertissement `INTEGER_PRECISION`), `float` → `f64`, `str` → `String`, `bool`, `list[T]` → `pyrt::List<T>`, `None` implicite → `Option<T>`. Mots-clés de Rust écrits `r#nom` ; `self`, `Self`, `super`, `crate`, `_` et les noms du code généré (`pyrt`, `run_main`, `Ok`, `Err`, `Some`, `None`) refusés (`RESERVED_NAME`).
+- Variables de module littérales → constantes Rust (`pub const`, `&str` pour un texte) ; une variable locale qui porterait le nom d'une constante est refusée (`NAME_COLLISION` : Rust la lirait comme un motif). Valeurs par défaut données par l'appel, dans le module et depuis un autre module du projet (le générateur lit les signatures des autres modules) ; une valeur par défaut non littérale omise dans un appel vers un autre module est refusée. Une liste littérale, `[]` compris, passée à une fonction du projet prend le type de son paramètre.
+- Bloqués, en plus de ce que Python bloque déjà : code exécuté au chargement d'un module (Rust n'exécute rien à l'import), variable de module non littérale.
+- Projets : bibliothèque Cargo (`src/lib.rs`, un module par fichier Python, `src/pyrt.rs`) et un programme `src/bin/<nom>.rs` par module qui a un bloc `__main__` (`python -m paquet` compris) ; lanceur `python3 main.py` → `cargo run --release --bin main` ; `main.py` devient `src/main_c.rs`, un module `pyrt.py` est renommé ; `BUILD-rust.md`. Table de dépendances démontrées (`math.sqrt`/`floor`/`ceil` → `pyrt::…`, `typing.List`).
+- Sandbox : harnais `engine/conformance/pyrt_driver.py` (un `driver.rs` par plan : arguments convertis vers les types des paramètres, valeurs par défaut omises données par le module, valeurs encodées comme `harness.py`, fonctions `test_*` des fichiers de test) lancé par `native.py`, qui sait maintenant rapporter les tests et les appels impossibles d'un pilote Rust.
+- Suite de conformité : sens `python->rust`, sur le catalogue Python, les cas de `python_to_cpp.txt` (même sémantique de `pyrt`) et la couche `python_to_rust.txt` (3 attentes redéfinies pour Rust et 22 cas : `try` avec `break`/`continue`/`return` dans `finally`, `try` imbriqués, constantes, valeurs par défaut entre modules, ordre d'évaluation des affectations d'éléments, programme avec exception non rattrapée…) : 164 cas (93 identiques attendus, 5 avertis, 66 bloqués ; 776 exécutions comparées : 761 identiques, 10 après normalisation, 5 différentes dans les cas avertis — débordements d'`i64` et récursion profonde). 1864 cas en tout, conformes à l'attendu.
+- Validation locale : `npm run validate` VALIDÉ, 400 tests, aucun ignoré, ruff et mypy sans signalement.
+- Interface : cible « Rust (depuis C, C++ ou Python) » pour une source Python, exemple Python → Rust, ligne Python → Rust sur l'accueil ; projets Python vers Rust.
+- Tests `tests/test_phase5_python_to_rust.py` (15) : exemple compilé par `rustc` et exécuté à côté de Python (sortie et code), exception non rattrapée, débordement, refus, erreurs de `rustc`, blocs de `pyrt`, `pyrt` comparé à Python sur l'affichage et l'analyse des nombres, noms, pilote, projet Cargo, sandbox, catalogue.
+- README : exemple Python → Rust (code, Rust produit, sortie commune), matrice, badges et chiffres à jour (seize sens).
+
+### Modifié
+- `validate_rust_code` vérifie aussi le programme d'un fichier traduit depuis Python (`run_main`).
+- Échafaudage Cargo : commentaires, `BUILD-rust.md` et racine de bibliothèque selon la source (C, C++ ou Python) ; `rustc` 1.77 au moins depuis Python (`f64::round_ties_even`).
+- Paquet Debian : exemple Python → Rust ajouté aux vérifications de `npm run build:deb` (pas encore construit en 0.19.0), description à seize sens.
+- Moteur `0.19.0-phase5`.
+
+### Corrigé (avant publication)
+- Essai dans l'application : `bilan([])` (liste vide passée à une fonction) était refusé faute de type d'élément ; le type vient maintenant du paramètre. Ajouté au catalogue (`rust_empty_list_argument`).
+- Le projet de démonstration appelait une fonction d'un autre module sans sa valeur par défaut : `rustc` le refusait. Le générateur lit maintenant les signatures des autres modules du projet.
+
 ## 0.18.0 — Non publiée (Phase 5 : C# → Java)
 
 ### Ajouté

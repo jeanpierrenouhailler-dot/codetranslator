@@ -1,9 +1,10 @@
-"""Paths of the Rust modules of a translated C or C++ project: src/<folders>/<file>.rs, inside one library crate.
+"""Paths of the Rust modules of a translated C, C++ or Python project: src/<folders>/<file>.rs, inside one library crate.
 
 A segment must be a Rust identifier. Names that would mean something else in the crate are renamed with
 a `_c` suffix: a keyword, `lib` (the root of the crate), `main` (src/main.rs is a program for Cargo), `std`, `core` and `alloc` (crates of the
 standard library), a top-level folder `bin` (the folder of the programs), and a file whose name is
-also the name of a folder (both would be the same module).
+also the name of a folder (both would be the same module). From Python, a top-level file `pyrt` is
+renamed too: src/pyrt.rs is the module that reproduces Python's semantics.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ def _segment(name: str) -> str:
     return segment
 
 
-def rust_paths(paths: list[str]) -> tuple[dict[str, str], dict[str, str]]:
+def rust_paths(paths: list[str], python: bool = False) -> tuple[dict[str, str], dict[str, str]]:
     """Source path -> target path, and source path -> reason of a renaming."""
     directories = {posixpath.dirname(p) for p in paths}
     directories |= {d for p in directories for d in _parents(p)}
@@ -37,6 +38,8 @@ def rust_paths(paths: list[str]) -> tuple[dict[str, str], dict[str, str]]:
         segments = [_segment(s) for s in original]
         if len(segments) > 1 and segments[0] == "bin":
             segments[0] = "bin_c"
+        if python and segments[0] == "pyrt":
+            segments[0] = "pyrt_c"
         if stem in directories:
             segments[-1] += "_c"
         if segments != original:

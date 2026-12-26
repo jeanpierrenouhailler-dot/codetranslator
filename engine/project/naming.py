@@ -52,7 +52,7 @@ def plan_layout(
         for path in sorted(paths):  # same folders; the namespace comes from the path
             _claim(layout, taken, path, path.removesuffix(".py") + ".hpp")
         return layout
-    if source == "python":
+    if source == "python" and target_language != "rust":
         extension = ".js" if target_language == "javascript" else ".ts"
         for path in sorted(paths):
             stem = path.removesuffix(".py")
@@ -60,10 +60,10 @@ def plan_layout(
             _claim(layout, taken, path, target)
         return layout
 
-    if source in ("c", "cpp") and target_language == "rust":
+    if source in ("c", "cpp", "python") and target_language == "rust":
         from languages.rust.naming import rust_paths
 
-        targets, layout.renamed = rust_paths(paths)
+        targets, layout.renamed = rust_paths(paths, python=source == "python")
         for path, target in targets.items():
             _claim(layout, taken, path, target)
         return layout

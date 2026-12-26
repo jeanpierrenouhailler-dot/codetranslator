@@ -48,7 +48,7 @@ export function ProjectsView({ onSettings }: { onSettings: () => void }) {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Projets</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Analysez un projet complet, traduisez-le entre Python et TypeScript, de Python vers JavaScript, Java ou C++, de JavaScript vers TypeScript, de C ou C++ vers Rust, de Ruby, de Perl, de PHP, de R ou de MATLAB vers Python, de Java vers Kotlin, de C# vers Java, puis exportez le résultat dans un nouveau dossier.
+          Analysez un projet complet, traduisez-le entre Python et TypeScript, de Python vers JavaScript, Java, C++ ou Rust, de JavaScript vers TypeScript, de C ou C++ vers Rust, de Ruby, de Perl, de PHP, de R ou de MATLAB vers Python, de Java vers Kotlin, de C# vers Java, puis exportez le résultat dans un nouveau dossier.
         </p>
       </div>
 

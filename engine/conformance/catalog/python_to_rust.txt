@@ -1,0 +1,181 @@
+# Python -> Rust : complète le catalogue python_to_typescript.txt et les cas de python_to_cpp.txt, exécutés en entier vers Rust.
+# Un en-tête sans code redéfinit l'attendu d'un cas de ces catalogues ; un en-tête suivi de code ajoute un cas.
+#
+# Le module pyrt de Rust reproduit ce que fait le pyrt de C++ (mêmes règles, mêmes messages de CPython 3.13) :
+# les attendus de python_to_cpp.txt valent aussi vers Rust, sauf ceux qui sont redéfinis ici :
+# - new, delete, this, var et EOF ne sont réservés qu'en TypeScript ou en C++ ; un mot-clé de Rust s'écrit r#nom
+#   (fn, loop, typeof). Seuls self, Self, super, crate, _ et les noms du code généré (pyrt, run_main, Ok, Err,
+#   Some, None) sont refusés.
+# - Une variable de boucle qui existe déjà dans la fonction est affectée à chaque tour, comme en Python : elle garde
+#   la dernière valeur après la boucle (la règle commune SCOPE_MISMATCH ne s'applique pas).
+# Ce qui diffère du C++, et qui a ses cas ci-dessous :
+# - Une exception Python est une valeur (pyrt::Result) transmise par ? ; un bloc try est une fermeture appelée sur
+#   place, et return, break et continue en sortent par pyrt::Flow après le bloc finally (un return dans finally compris).
+# - Un entier qui dépasse i64 arrête le programme (panic), là où C++ boucle sans erreur : l'avertissement
+#   INTEGER_PRECISION reste obligatoire.
+# - Rust n'exécute rien au chargement d'un module : une instruction de module hors du bloc __main__ est bloquée,
+#   une variable de module n'est traduite que si sa valeur est littérale (une constante Rust).
+# - Rust n'a pas de valeur par défaut : l'appel la donne, dans le module, depuis un autre module du projet (si elle est
+#   littérale ; sinon l'appel est bloqué) et dans le harnais.
+
+#### reserved_target_names | variables | same | |
+#### cpp_keyword_name | variables | same | |
+#### cpp_macro_name | variables | same | |
+
+#### rust_keyword_name | variables | same | |
+def f(fn: int, loop: int) -> int:
+    impl = fn + loop
+    return impl
+#### rust_generated_name | variables | blocked | RESERVED_NAME |
+def f(a: int) -> int:
+    Ok = a + 1
+    return Ok
+#### rust_self_name | variables | blocked | RESERVED_NAME |
+def f(self: int) -> int:
+    return self + 1
+#### rust_integer_overflow | primitifs | warned | INTEGER_PRECISION | [["f", [3037000500]], ["f", [12]]]
+def f(n: int) -> int:
+    return n * n
+#### rust_text_constant | variables | same | | [["f", ["Ada"]]]
+GREETING = "Bonjour"
+LIMIT = -3
+def f(name: str) -> str:
+    return GREETING + ", " + name + " " + str(LIMIT)
+#### rust_module_statement | modules | blocked | UNSUPPORTED_CONSTRUCT |
+print("au chargement")
+def f(a: int) -> int:
+    return a
+#### rust_module_list | variables | blocked | UNSUPPORTED_CONSTRUCT |
+VALUES = [1, 2]
+def f(a: int) -> int:
+    return a + VALUES[0]
+#### rust_default_call | parametres_defaut | same | | [["f", [3]], ["g", [4]], ["g", [4, "y"]]]
+def g(a: int, b: str = "x") -> str:
+    return b + str(a)
+def f(a: int) -> str:
+    return g(a) + g(a, "z")
+#### rust_return_in_finally | exceptions | same | | [["f", [0]], ["f", [5]]]
+def f(a: int) -> int:
+    try:
+        return 10 // a
+    finally:
+        print("fin")
+        return -1
+#### rust_break_in_try | exceptions | same | | [["f", [[1, 0, 3, 4]]], ["f", [[2]]]]
+def f(values: list[int]) -> int:
+    total = 0
+    for v in values:
+        try:
+            if v == 3:
+                break
+            total += 12 // v
+        except ZeroDivisionError:
+            print("zéro")
+            continue
+        finally:
+            total += 1
+    return total
+#### rust_nested_try | exceptions | same | | [["f", [0]], ["f", [1]], ["f", [2]]]
+def f(a: int) -> str:
+    try:
+        try:
+            if a == 0:
+                raise KeyError("k")
+            if a == 1:
+                return "interne"
+        except IndexError:
+            return "index"
+        finally:
+            print("fin interne", a)
+    except LookupError as error:
+        return "lookup " + str(error)
+    return "fin"
+#### rust_assigned_in_try | exceptions | same | | [["f", ["12"]], ["f", ["douze"]]]
+def f(text: str) -> int:
+    n = 0
+    try:
+        n = int(text)
+    except ValueError:
+        n = -1
+    return n * 2
+#### rust_existing_loop_variable | boucles | same | | [["f", [3]], ["f", [0]]]
+def f(n: int) -> int:
+    i = 10
+    for i in range(n):
+        print(i)
+    return i
+#### rust_element_order | listes | same | | [["f", [[1, 2, 3]]]]
+def at(i: int) -> int:
+    print("indice", i)
+    return i
+def value(v: int) -> int:
+    print("valeur", v)
+    return v
+def f(a: list[int]) -> list[int]:
+    a[at(0)] = value(7)
+    a[at(1)] += value(5)
+    a[-1] *= 2
+    return a
+#### rust_constant_shadowed | variables | blocked | NAME_COLLISION |
+LIMIT = 3
+def f(a: int) -> int:
+    LIMIT = a + 1
+    return LIMIT
+#### rust_value_of_or | conditions | same | | [["f", ["", "b"]], ["f", ["a", "b"]], ["f", ["a", ""]]]
+def f(a: str, b: str) -> str:
+    return (a and b) + "|" + (a or b)
+#### rust_while_true | boucles | same | | [["f", [5]], ["f", [-1]]]
+def f(n: int) -> int:
+    steps = 0
+    while True:
+        if n <= 0:
+            return steps
+        n -= 2
+        steps += 1
+#### rust_program | modules | same | |
+def classify(n: int) -> str:
+    if n < 0:
+        return "négatif"
+    return "positif"
+
+
+def main() -> None:
+    values = [3, -1, 0]
+    for v in values:
+        print(v, classify(v), v / 2, v // 2, v % 2)
+    print(values, len("é😀"), str(1e16), round(2.5))
+    raise ValueError("fin du programme")
+
+
+if __name__ == "__main__":
+    main()
+#### rust_default_constant | parametres_defaut | same | | [["f", [3]], ["f", [3, 5]], ["g", [2]]]
+LIMIT = 4
+NAME = "n"
+def f(a: int, b: int = LIMIT) -> int:
+    return a * b
+def g(a: int, label: str = NAME) -> str:
+    return label + str(f(a))
+#### rust_default_across_modules | parametres_defaut | same | | [["f", [3]], ["f", [0]]]
+--- rust_lib.py
+def g(a: int, b: int = 10, c: str = "x") -> str:
+    return c + str(a + b)
+--- rust_main.py
+import rust_lib
+from rust_lib import g
+def f(a: int) -> str:
+    return g(a) + g(a, 1) + rust_lib.g(a, 2) + rust_lib.g(a, 2, "y")
+#### rust_default_constant_across_modules | parametres_defaut | blocked | UNSUPPORTED_CONSTRUCT |
+--- rust_limits.py
+LIMIT = 4
+def h(a: int, b: int = LIMIT) -> int:
+    return a * b
+--- rust_caller.py
+from rust_limits import h
+def f(a: int) -> int:
+    return h(a)
+#### rust_empty_list_argument | listes | same | | [["f", [2]]]
+def count(values: list[float]) -> int:
+    return len(values)
+def f(n: int) -> int:
+    return count([]) + count([1.5]) * n

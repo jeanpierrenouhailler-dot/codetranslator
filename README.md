@@ -1,9 +1,9 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.18.0-blue)
+![Version](https://img.shields.io/badge/version-0.19.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.14.0-lightgrey)
-![Conformité](https://img.shields.io/badge/conformit%C3%A9-1700%2F1700%20cas-brightgreen)
-![Sens](https://img.shields.io/badge/sens%20de%20traduction-15-blueviolet)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-1864%2F1864%20cas-brightgreen)
+![Sens](https://img.shields.io/badge/sens%20de%20traduction-16-blueviolet)
 ![Validation locale](https://img.shields.io/badge/npm%20run%20validate-VALID%C3%89-success)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
@@ -15,23 +15,23 @@ déterministe, sans IA obligatoire et sans service distant.
 
 > [!IMPORTANT]
 > **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
-> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1700 cas** exécutés en sandbox, dans **quinze sens**. Aucun langage n'est
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1864 cas** exécutés en sandbox, dans **seize sens**. Aucun langage n'est
 > pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
 > jamais deviné.
 >
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.18.0** (non publiée). Dernière préversion publiée : **0.14.0** (2026-12-24), avec un paquet Debian.
+📍 **Version 0.19.0** (non publiée). Dernière préversion publiée : **0.14.0** (2026-12-24), avec un paquet Debian.
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
 
 | | |
 | --- | --- |
-| 🔀 **Sens de traduction** | 15, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++ ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin ; PHP → Python ; R → Python ; MATLAB → Python ; C# → Java |
-| 🧪 **Conformité** | 1700/1700 cas conformes à l'attendu, exécutés en sandbox (environ 250 s, dont l'essentiel pour `kotlinc`) |
-| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 385 tests, aucun ignoré (environ 4 min 30) |
+| 🔀 **Sens de traduction** | 16, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++, Rust ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin ; PHP → Python ; R → Python ; MATLAB → Python ; C# → Java |
+| 🧪 **Conformité** | 1864/1864 cas conformes à l'attendu, exécutés en sandbox (environ 240 s, dont l'essentiel pour `kotlinc`) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 400 tests, aucun ignoré (environ 4 min 30) |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
 
@@ -43,6 +43,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 - [⚙️ Comment ça marche](#️-comment-ça-marche)
 - [🔀 Sens de traduction](#-sens-de-traduction)
 - [🔍 Exemple : C++ → Rust](#-exemple--c--rust)
+- [🦀 Exemple : Python → Rust](#-exemple--python--rust)
 - [🐘 Exemple : PHP → Python](#-exemple--php--python)
 - [📈 Exemple : R → Python](#-exemple--r--python)
 - [🧮 Exemple : MATLAB → Python](#-exemple--matlab--python)
@@ -100,7 +101,7 @@ flowchart LR
 
 | Source ↓ · Cible → | 🐍 Python | 🟦 TypeScript | 🟨 JavaScript | ☕ Java | ⚙️ C++ | 🦀 Rust | 🟣 Kotlin |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🐍 **Python** | — | ✅ | ✅ | ✅ | ✅ | ⛔ | ⛔ |
+| 🐍 **Python** | — | ✅ | ✅ | ✅ | ✅ | ✅ | ⛔ |
 | 🟦 **TypeScript** | ✅ | — | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 🟨 **JavaScript** | ⛔ | ✅ | — | ⛔ | ⛔ | ⛔ | ⛔ |
 | 🔧 **C** | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ | ⛔ |
@@ -117,7 +118,7 @@ flowchart LR
 
 ## 🔀 Sens de traduction
 
-Quinze sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Seize sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -128,6 +129,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | 🐍 Python → 🟨 JavaScript | Modules ES2022, types en commentaires JSDoc | `tsc --checkJs --strict` | 130 | 41 / 19 / 70 |
 | 🐍 Python → ☕ Java | Java 21, une classe de méthodes statiques par module | `javac` | 135 | 63 / 5 / 67 |
 | 🐍 Python → ⚙️ C++ | C++20, un en-tête par module dans son espace de noms | `g++ -std=c++20` | 142 | 75 / 4 / 63 |
+| 🐍 Python → 🦀 Rust | Rust 2021, une bibliothèque Cargo (un module par fichier Python, `src/pyrt.rs`) et ses programmes | `rustc` | 164 | 93 / 5 / 66 |
 | 🟨 JavaScript → 🟦 TypeScript | Le même code, avec des types déduits | `tsc --noEmit --strict` | 68 | 41 / 0 / 27 |
 | 🔧 C → 🦀 Rust | Rust 2021, une bibliothèque Cargo (un module par fichier C) et ses programmes | `rustc` | 67 | 42 / 1 / 24 |
 | ⚙️ C++ → 🦀 Rust | Rust 2021 : emprunts, `Vec`, `struct` + `impl`, un module par fichier C++ | `rustc` | 99 | 63 / 1 / 35 |
@@ -145,6 +147,15 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   des exceptions. C'est pourquoi ces deux sens ont moins d'avertissements que TypeScript.
 - **Python → C++** : l'ordre d'évaluation de Python est respecté là où il se verrait ; `finally` est reproduit ; une
   exception Python garde son nom et sa hiérarchie (`except ArithmeticError` intercepte `ZeroDivisionError`).
+- **Python → Rust** : les mêmes règles qu'en C++, reproduites par le module Rust `pyrt` (mêmes messages de CPython
+  3.13). Une exception est une valeur : chaque fonction rend un `pyrt::Result`, propagé par `?` ; un bloc `try` est
+  une fermeture appelée sur place, et `return`, `break` et `continue` en sortent après le `finally` (`pyrt::Flow`).
+  Une liste devient un `pyrt::List<T>` partagé comme en Python (deux noms, une liste) ; un `int` un `i64` dont le
+  dépassement arrête le programme (panic, avertissement `INTEGER_PRECISION`) au lieu de rendre un nombre faux. Rust
+  n'exécutant rien au chargement d'un module, une instruction de module hors du bloc `__main__` est bloquée et seule
+  une variable de module littérale devient une constante ; une valeur par défaut est donnée par l'appel, aussi depuis
+  un autre module du projet. Un projet devient une bibliothèque Cargo dont chaque module avec un bloc `__main__` est
+  un programme de `src/bin/`.
 - **JavaScript → TypeScript** : le code reste celui de JavaScript (`var`, `==`, `i++`, `throw "texte"` sont
   conservés) ; seuls des types sont ajoutés, effacés à l'exécution. Ils viennent de la JSDoc, des valeurs par défaut,
   des usages et des appels, y compris entre modules d'un projet. Un type qui ne peut pas être établi, ou une opération
@@ -335,6 +346,125 @@ pub fn normalize(values: &mut Vec<i32>, floor: i32) {
 
 </td></tr>
 </table>
+
+## 🦀 Exemple : Python → Rust
+
+Un module Python et le Rust que le moteur en tire (dans un projet, `pyrt` est le module `src/pyrt.rs` de la
+bibliothèque ; un fichier traduit seul l'emporte avec lui). Les deux programmes écrivent exactement la même chose :
+une liste partagée entre deux noms, une exception levée puis rattrapée, l'affichage des flottants de Python, la
+division entière et le modulo arrondis vers le bas, la longueur d'un texte en caractères, et pour finir une exception
+que rien ne rattrape (trace sur la sortie d'erreur, code 1).
+
+<table>
+<tr><th>🐍 Python</th><th>🦀 Rust 2021 généré</th></tr>
+<tr><td>
+
+```python
+def moyenne(notes: list[float]) -> float:
+    if len(notes) == 0:
+        raise ValueError("aucune note")
+    total = 0.0
+    for n in notes:
+        total += n
+    return total / len(notes)
+
+
+def mention(m: float) -> str:
+    if m >= 16:
+        return "très bien"
+    elif m >= 12:
+        return "bien"
+    return "passable"
+
+
+def bilan(notes: list[float]) -> str:
+    try:
+        m = moyenne(notes)
+        return str(m) + " (" + mention(m) + ")"
+    except ValueError as err:
+        return "erreur : " + str(err)
+
+
+if __name__ == "__main__":
+    classe = [12.5, 15.0, 17.5]
+    classe.append(9.0)
+    print("moyenne", bilan(classe))
+    print(bilan([]), len("élève"), 7 // -2, -7 % 3)
+    print(moyenne([]))
+```
+
+</td><td>
+
+```rust
+use crate::pyrt;
+
+pub fn moyenne(notes: pyrt::List<f64>) -> pyrt::Result<f64> {
+    if pyrt::len(&notes) == 0 {
+        return pyrt::raise("ValueError", "aucune note");
+    }
+    let mut total: f64 = 0.0;
+    for n in notes.iter() {
+        total += n;
+    }
+    Ok(pyrt::div(total, (pyrt::len(&notes) as f64))?)
+}
+
+pub fn mention(m: f64) -> pyrt::Result<String> {
+    if m >= 16.0 {
+        return Ok(String::from("très bien"));
+    } else if m >= 12.0 {
+        return Ok(String::from("bien"));
+    }
+    Ok(String::from("passable"))
+}
+
+pub fn bilan(notes: pyrt::List<f64>) -> pyrt::Result<String> {
+    let mut m: f64 = 0.0;
+    // try
+    let outcome_1_ = (|| -> pyrt::Result<pyrt::Flow<String>> {
+        m = moyenne(notes.clone())?;
+        return Ok(pyrt::Flow::Return(format!("{} ({})",
+            pyrt::str(&m), mention(m)?)));
+    })();
+    let outcome_1_ = match outcome_1_ {
+        Err(err) if err.is("ValueError") =>
+            (|| -> pyrt::Result<pyrt::Flow<String>> {
+            return Ok(pyrt::Flow::Return(
+                format!("erreur : {}", pyrt::str(&err))));
+        })(),
+        other => other,
+    };
+    match outcome_1_? {
+        pyrt::Flow::Return(value) => return Ok(value),
+        _ => {}
+    }
+    unreachable!("chaque chemin se termine par return ou raise")
+}
+
+/// Le bloc __main__ du module Python.
+pub fn run_main() -> pyrt::Result<()> {
+    let classe: pyrt::List<f64> = pyrt::list(vec![12.5, 15.0, 17.5]);
+    classe.append(9.0);
+    println!("moyenne {}", bilan(classe.clone())?);
+    println!("{} {} {} {}", bilan(pyrt::list::<f64>(Vec::new()))?,
+        pyrt::len("élève"), pyrt::floordiv(7, -2)?, pyrt::modulo(-7, 3)?);
+    println!("{}", pyrt::str(&moyenne(pyrt::list::<f64>(Vec::new()))?));
+    Ok(())
+}
+```
+
+</td></tr>
+</table>
+
+Sortie des deux programmes (`python3 notes.py` et `cargo run --release --bin notes`) :
+
+```text
+moyenne 13.5 (bien)
+erreur : aucune note 5 -4 2
+```
+
+et sur la sortie d'erreur, après `Traceback (most recent call last):`, la même dernière ligne `ValueError: aucune note`,
+avec le code de sortie 1.
 
 ## 🐘 Exemple : PHP → Python
 
@@ -793,7 +923,9 @@ JavaScript : types déduits de la JSDoc, des valeurs, des usages et des appels.
 ⛔ **Bloqué, avec un diagnostic** : classes et héritage, dictionnaires et ensembles, compréhensions, lambdas,
 générateurs, `async`, décorateurs, f-strings et méthodes de texte, tranches, plusieurs blocs `except`, `global`,
 affectations multiples, `match`, `with`, bibliothèques externes, noms réservés du langage cible, et toute construction
-dont le comportement changerait dans la cible.
+dont le comportement changerait dans la cible. Vers Rust en plus : code exécuté au chargement d'un module, variable de
+module dont la valeur n'est pas littérale, variable locale qui porte le nom d'une constante du module, valeur par
+défaut non littérale omise dans un appel vers un autre module.
 
 ### 🔧 Depuis C et C++ (vers Rust)
 
@@ -1022,6 +1154,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | Bubblewrap | Sandbox | 0.12.0 |
 | OpenJDK | Sens Python → Java, Java → Kotlin et C# → Java | 21.0.13 |
 | g++ | Sens Python → C++ | 14.2 |
+| rustc | Sens Python → Rust (1.77 ou plus récent) | 1.100.1 (rustup) |
 | gcc, rustc | Sens C → Rust (gcc avec `-fsanitize=address,undefined`) | 14.2, 1.100.1 (rustup) |
 | g++, rustc | Sens C++ → Rust (g++ avec les sanitizers et `-D_GLIBCXX_ASSERTIONS`) | 14.2, 1.100.1 |
 | ruby | Sens Ruby → Python (lancé avec `--disable-gems`) | 3.3.14 |
@@ -1066,7 +1199,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité : quinze sens, 1700 cas, projets traduits en parallèle (environ 3 min 30, sandbox requise)
+# Suite de conformité : seize sens, 1864 cas, projets traduits en parallèle (environ 4 min, sandbox requise)
 # --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
 python3 -m engine.conformance.suite --write
@@ -1079,7 +1212,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 385 tests, aucun ignoré, conformité 1700/1700 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 400 tests, aucun ignoré, conformité 1864/1864 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -1166,6 +1299,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 📈 R → 🐍 Python | 0.16.0 | ✅ fait (`r-base-core` 4.5 installé par apt) |
 | 🧮 MATLAB → 🐍 Python | 0.17.0 | ✅ fait (`octave` 9.4 installé par apt) |
 | 🟪 C# → ☕ Java | 0.18.0 | ✅ fait (SDK .NET 10 installé depuis le dépôt de Microsoft) |
+| 🐍 Python → 🦀 Rust | 0.19.0 | ✅ fait |
 
 📥 = installation à autoriser d'abord. Windows 11 et macOS sont disponibles si un couple l'exige.
 

@@ -2,6 +2,7 @@
 
 Usage: native.py check rust                    rustc --emit=metadata on the library and its programs
        native.py calls c|cpp|rust              compiles /opt/ct/driver.c, driver.cpp or driver.rs, then runs each case
+                                               (from Python: the case writes its value, its exception or its test result)
        native.py program c|cpp ENTRY FILE...   compiles a C or C++ program from ENTRY and the files without main
        native.py program rust BIN              compiles the library, then the program src/bin/BIN.rs
 The plan is /opt/ct/plan.json. Each case runs in its own process: an undefined behaviour stopped by
@@ -178,9 +179,19 @@ def calls(plan, language):
             with open("/tmp/ct-result", encoding="utf-8") as handle:
                 result = json.load(handle)
         if result is not None:
-            emit(id=case["id"], state="done", stdout=stdout, value=result["value"], args_after=result["args_after"])
+            if "unavailable" in result:  # Python -> Rust: an argument without a value of the parameter's type
+                emit(id=case["id"], state="unavailable", error=result["unavailable"])
+            elif "test" in result:  # Python -> Rust: a test function, passed or failed
+                emit(id=case["id"], state=result["test"], message=result.get("message", ""))
+            elif "error" in result:  # Python -> Rust: the Python exception the function raised
+                emit(id=case["id"], state="done", stdout=stdout, error=result["error"], args_after=result["args_after"])
+            else:
+                emit(id=case["id"], state="done", stdout=stdout, value=result["value"], args_after=result["args_after"])
             continue
         name, message = failure(language, process.returncode, process.stderr.decode("utf-8", errors="replace"))
+        if case.get("test"):
+            emit(id=case["id"], state="failed", message=f"{name}: {message}")
+            continue
         emit(id=case["id"], state="done", stdout=stdout, error={"name": name, "message": message},
              args_after=[{"t": "opaque", "v": "après erreur"} for _ in case.get("args", [])])
 

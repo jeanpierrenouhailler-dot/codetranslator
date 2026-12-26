@@ -39,9 +39,9 @@ Suggests: openjdk-21-jdk-headless, g++, gcc, ruby, perl, php-cli, r-base-core, o
 Section: devel
 Priority: optional
 Description: traduction de code entre langages, en local
- CodeTranslator traduit un sous-ensemble vérifié de quinze sens : Python
- vers et depuis TypeScript, Python vers JavaScript, Java et C++, JavaScript
- vers TypeScript, C et C++ vers Rust, Ruby, Perl, PHP, R et MATLAB vers
+ CodeTranslator traduit un sous-ensemble vérifié de seize sens : Python
+ vers et depuis TypeScript, Python vers JavaScript, Java, C++ et Rust,
+ JavaScript vers TypeScript, C et C++ vers Rust, Ruby, Perl, PHP, R et MATLAB vers
  Python, Java vers Kotlin, C# vers Java.
  Il migre des projets et compare le comportement des deux versions dans une
  sandbox. L'interface s'ouvre dans le navigateur ; le serveur n'écoute que
@@ -145,6 +145,7 @@ SNIPPETS: dict[tuple[str, str], str] = {
     ("javascript", "typescript"): "/**\n * @param {number} n\n * @returns {number}\n */\nexport function twice(n) {\n  return n * 2;\n}\n",
     ("c", "rust"): "int twice(int n) {\n    return n * 2;\n}\n",
     ("cpp", "rust"): "int twice(int n) {\n    return n * 2;\n}\n",
+    ("python", "rust"): "def twice(n: int) -> int:\n    return n * 2\n",
     ("ruby", "python"): "def twice(n)\n  n * 2\nend\n",
     ("perl", "python"): "use strict;\nuse warnings;\n\nsub twice {\n    my ($n) = @_;\n    return $n * 2;\n}\n\n1;\n",
     ("java", "kotlin"): "public class Main {\n    static int twice(int n) {\n        return n * 2;\n    }\n}\n",

@@ -143,12 +143,14 @@ def validate_rust_project(files: dict[str, str]) -> ProjectCheck:
 
 
 def validate_rust_code(file_path: str, content: str) -> ValidationReport:
-    """Validate one generated file: it is the only module of a library, with a program when it has main()."""
+    """Validate one generated file: it is the only module of a library, with a program when it has main() (from Python: run_main())."""
     stem = re.sub(r"\W", "_", Path(file_path or "module.rs").stem) or "module"
     stem = stem if stem not in ("lib", "main") and not stem[0].isdigit() else f"m_{stem}"
     files = {"src/lib.rs": lib_root([f"src/{stem}.rs"]), f"src/{stem}.rs": content}
     if re.search(r"^pub fn main\(\)", content, re.M):
         files["src/bin/main.rs"] = bin_wrapper(CRATE, f"src/{stem}.rs")
+    elif re.search(r"^pub fn run_main\(\) -> pyrt::Result<\(\)>", content, re.M):  # from Python: the __main__ block, pyrt inside the file
+        files["src/bin/main.rs"] = f"fn main() {{\n    {CRATE}::{stem}::pyrt::run_program({CRATE}::{stem}::run_main);\n}}\n"
     check = validate_rust_project(files)
     metadata: dict[str, Any] = {"validator": "none" if check.isolation is None else "rustc", "isolation": check.isolation}
     if check.status == "passed":

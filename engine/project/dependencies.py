@@ -81,6 +81,11 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
         "typing": {"List": "pyrt::list<T>"},  # annotations only: nothing runs
         "__future__": {"annotations": "(sans effet à l'exécution)"},
     },
+    ("python", "rust"): {  # pyrt raises Python's exceptions where f64::sqrt would return NaN
+        "math": {"sqrt": "pyrt::sqrt", "floor": "pyrt::floor", "ceil": "pyrt::ceil"},
+        "typing": {"List": "pyrt::List<T>"},  # annotations only: nothing runs
+        "__future__": {"annotations": "(sans effet à l'exécution)"},
+    },
 }
 CANDIDATES: dict[tuple[str, str], dict[str, str]] = {
     ("python", "typescript"): {

@@ -8,14 +8,14 @@ Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.18.0**, non publiée : C# → Java commité (`b9a68c1`) et poussé. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.19.0**, non publiée : Python → Rust validé localement, pas encore commité. 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. Dernière préversion : 0.14.0 (`v0.14.0`). `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.14.0**, le 2026-12-24 (`v0.14.0` sur GitHub), avec `codetranslator_0.14.0_amd64.deb` et `SHA256SUMS` : les onze sens, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté en sandbox). Précédente : 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
-| **Moteur** | `0.18.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
-| **Sens disponibles** | 15, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java. |
-| **Conformité** | 1700/1700 cas conformes à l'attendu, 250,9 s, enregistrés le 2026-12-26 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 385 tests en 271 s (2026-12-26, 0.18.0), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
+| **Moteur** | `0.19.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
+| **Sens disponibles** | 16, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java. |
+| **Conformité** | 1864/1864 cas conformes à l'attendu, 236,4 s, enregistrés le 2026-12-26 (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 400 tests en 261 s (2026-12-26, 0.19.0), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` 0.14.0 (installé le 2026-12-24 par `sudo apt install`, mise à jour depuis 0.5.1 ; service sur le port 3210). |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -27,6 +27,7 @@ Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À
 | Python → JavaScript | 130 | 41 | 19 | 70 | 395 | même catalogue que Python → TypeScript |
 | Python → Java | 135 | 63 | 5 | 67 | 447 | `python_to_typescript.txt` + `python_to_java.txt` |
 | Python → C++ | 142 | 75 | 4 | 63 | 571 | `python_to_typescript.txt` + `python_to_cpp.txt` |
+| Python → Rust | 164 | 93 | 5 | 66 | 776 | `python_to_typescript.txt` + `python_to_cpp.txt` + `python_to_rust.txt` (761 identiques, 10 après normalisation, 5 différentes dans les cas avertis : débordements et récursion) |
 | JavaScript → TypeScript | 68 | 41 | 0 | 27 | 296 | `javascript_to_typescript.txt` |
 | C → Rust | 67 | 42 | 1 | 24 | 353 | `c_to_rust.txt` (un projet par cas) |
 | C++ → Rust | 99 | 63 | 1 | 35 | 549 | `cpp_to_rust.txt` (un projet par cas) |
@@ -41,12 +42,13 @@ Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À
 Depuis 0.17.0, la suite compte aussi les **programmes** d'un cas (scripts et `main`) parmi les exécutions comparées :
 d'où quelques exécutions de plus qu'en 0.16.0 pour JavaScript → TypeScript, C, C++, Ruby, Perl, Java → Kotlin et PHP.
 
-Un catalogue de couche (`python_to_java.txt`, `python_to_cpp.txt`) garde le **même code** que le catalogue Python et ne
-change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la cible.
+Un catalogue de couche (`python_to_java.txt`, `python_to_cpp.txt`, `python_to_rust.txt`) garde le **même code** que le
+catalogue Python et ne change que l'attente d'un cas (en-tête seul) ou ajoute des cas propres à la cible. Python → Rust
+empile trois couches : le catalogue Python, celle de C++ (même sémantique de `pyrt`), puis celle de Rust.
 
 ### Connecteurs enregistrés
 
-`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 (cible depuis Python, source vers Kotlin) · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C et C++) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `kotlin` 0.1.0 (cible depuis Java) · `php` 0.1.0 (source vers Python) · `r` 0.1.0 (source vers Python) · `matlab` 0.1.0 (source vers Python, analyseur `codetranslator-matlab`) · `csharp` 0.1.0 (source vers Java, analyseur `codetranslator-csharp-subset`, sous-classe de l'analyseur Java) · `demo-exp` 0.1.0-exp.
+`python` 0.3.0 · `typescript` 0.3.0 · `javascript` 0.2.0 (source vers TypeScript, cible depuis Python) · `java` 0.1.0 (cible depuis Python, source vers Kotlin) · `cpp` 0.1.0 (cible depuis Python, source vers Rust : analyseur `codetranslator-cpp-subset` 0.1.0) · `c` 0.1.0 (source vers Rust) · `rust` 0.1.0 (cible depuis C, C++ et Python) · `ruby` 0.1.0 (source vers Python) · `perl` 0.1.0 (source vers Python) · `kotlin` 0.1.0 (cible depuis Java) · `php` 0.1.0 (source vers Python) · `r` 0.1.0 (source vers Python) · `matlab` 0.1.0 (source vers Python, analyseur `codetranslator-matlab`) · `csharp` 0.1.0 (source vers Java, analyseur `codetranslator-csharp-subset`, sous-classe de l'analyseur Java) · `demo-exp` 0.1.0-exp.
 
 ---
 
@@ -116,6 +118,7 @@ un couple l'exige.
 | 0.16.0 | R → Python | `af9e4b1` | 135 | `test_phase5_r_to_python.py` |
 | 0.17.0 | MATLAB → Python | `20edb63` | 110 | `test_phase5_matlab_to_python.py` |
 | 0.18.0 | C# → Java | `b9a68c1` | 90 | `test_phase5_csharp_to_java.py` |
+| 0.19.0 | Python → Rust | (à commiter) | 164 | `test_phase5_python_to_rust.py` |
 
 - **Python → JavaScript (0.6.0, commit `7dab09d`)** : modules ES2022, types en JSDoc, vérification par
   `tsc --checkJs --strict` ; générateur TypeScript sans la syntaxe des types, mêmes règles ; projets `.js` avec
@@ -554,9 +557,53 @@ un couple l'exige.
     `List<T>` ou de `StringBuilder`) faisait échouer le générateur. Corrigé, vérifié contre .NET et ajouté au
     catalogue (`list_compound_assignment`).
 
+- **Python → Rust (0.19.0)** — deuxième cible Rust, sans installation (rustc 1.100.1 était là pour C → Rust).
+  - Générateur `languages/rust/from_python.py` (`PythonRustGenerator`), choisi par `RustGenerator.generate` quand
+    l'IR vient de Python (`standalone=True` pour un fichier seul : il emporte les blocs de `pyrt` qu'il utilise ;
+    `standalone=False` dans un projet : `use crate::pyrt;`). Il réutilise `EXCEPTIONS`, `_always_returns`,
+    `_assigned_names`, `_walk_statements` du générateur C++ et `nonzero_literal` des règles sémantiques.
+  - Module `pyrt` (`languages/rust/pyrt.py`, blocs `core`, `list`, `text`, `arith`, `unicode`, `value`, `convert`
+    avec leurs dépendances ; tables Unicode reprises de `languages/cpp/runtime.py`) : `Exception` (nom, message,
+    `is()` avec la hiérarchie de Python), `Result<T>`, `raise`, `run_program` (trace et code 1), `List<T>`
+    (`Rc<RefCell<Vec<T>>>` : un clone partage, `get`/`set` avec les `IndexError` de Python, parcours vivant par
+    index), `len`/`char_at`/`chars` en points de code, `div`/`div_int`/`floordiv`/`modulo` (et versions flottantes),
+    `ipow` (débordement = panic), `fpow`, `range`, `Value`/`PyValue` pour `str`/`repr`/`eq`/`truthy`, `float_repr`
+    (chiffres les plus courts), `int_of_str`/`float_of_str` (Unicode, `_`, espaces), `int_of_float`, `round` au pair,
+    `sqrt`/`floor`/`ceil`, `min`/`max`. Comparé à Python (affichage des flottants, analyses de textes Unicode, `//`,
+    `%`, `repr`, `round`, `range`, `len`) : aucune différence ; une version réduite est dans les tests unitaires.
+  - Exceptions comme valeurs : toute fonction rend `pyrt::Result<R>` ; `try` = fermeture appelée sur place qui rend
+    `pyrt::Result<pyrt::Flow<R>>` (`Next`, `Return`, `Break`, `Continue`), `except` = `match` gardé par `e.is("…")`
+    (une fermeture par clause), `finally` émis après, puis `match outcome? { Flow::Return(v) => return Ok(v), … }` ;
+    les cadres (`_Frame`) savent si l'on est dans une fermeture ou une boucle. Variables affectées dans un bloc
+    imbriqué déclarées en tête de fonction avec une valeur par défaut ; mutabilité calculée ; `while True` → `loop`.
+  - Types : `int` → `i64`, `float` → `f64`, `str` → `String`, `list[T]` → `pyrt::List<T>`, `None` rendu → `()`,
+    `None` implicite → `Option<T>`. Constantes de module littérales seulement (`pub const`, `&str`) ; instructions de
+    module refusées ; bloc `__main__` → `pub fn run_main() -> pyrt::Result<()>`. Valeurs par défaut écrites à l'appel ;
+    depuis un autre module, le générateur reçoit les modules du projet (`ProjectModel.rust_generator()`, `peers`)
+    et lit leurs signatures (`_Signature`) ; une valeur par défaut non littérale omise vers un autre module est
+    refusée. Règles propres dans `_RustChecker(_CppChecker)` (`engine/validation/semantics.py`) : `RESERVED_NAME`,
+    `LITERAL_PRECISION` (> 2^63 - 1), `INTEGER_PRECISION` (panic au lieu d'un entier exact) ; une variable de boucle
+    déjà déclarée dans la fonction est acceptée (Rust l'affecte à chaque tour, elle garde la dernière valeur).
+  - Projets : `TARGETS` de Python complété, `rust_paths(..., python=True)` (`main.py` → `src/main_c.rs`, `pyrt.py`
+    renommé), Cargo avec `src/pyrt.rs`, `src/bin/<nom>.rs` qui appelle `pyrt::run_program(<module>::run_main)`,
+    lanceur `cargo run --release --bin <nom>`, dépendances `("python", "rust")` démontrées.
+  - Sandbox : pilote `engine/conformance/pyrt_driver.py` (modes `calls` et `tests`, type `J` des valeurs du plan,
+    trait `Arg` vers `i64`/`f64`/`bool`/`String`/`List<T>`/`Option<T>`, valeurs encodées comme `harness.py`, valeurs par
+    défaut omises données par `default_values` du générateur dans un bloc qui importe le module) ; `native.py` rapporte
+    `test`, `unavailable` et `error` d'un pilote Rust ; le validateur choisit ce pilote quand le plan porte `pyrt`.
+  - Suite : `python->rust` = `python_to_typescript.txt` + `python_to_cpp.txt` + `python_to_rust.txt` (3 attentes
+    redéfinies : `reserved_target_names`, `cpp_keyword_name`, `cpp_macro_name` sont permis en Rust ; 22 cas propres).
+  - Essayé dans l'application (2026-12-26) : exemple Python → Rust (« compilation : ok », programme et 14 appels
+    identiques en sandbox) ; projet `calc.py` + `main.py` + `test_calc.py` détecté « Python vers Rust », traduit sans
+    blocage, accepté par rustc, 2 tests réussis des deux côtés, programme et 19 appels identiques (20 cas). L'essai a
+    montré un défaut corrigé aussitôt : une liste vide passée à une fonction (`bilan([])`) était refusée faute de type
+    d'élément (catalogue : `rust_empty_list_argument`). Le projet de démonstration `01-calcul` (appel d'une fonction
+    d'un autre module sans sa valeur par défaut, que rustc refusait) a conduit à la lecture des signatures entre
+    modules. Projet et dossier d'essai supprimés.
+
 ---
 
-## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python et C# → Java)
+## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java et Python → Rust)
 
 1. **Sandbox** : outil dans `BubblewrapRunner.tools` (`sandbox/bubblewrap.py`), version dans `tool_versions`,
    politiques `(langage, "check")` et `(langage, "run")` dans `sandbox/policy.py`.
@@ -725,7 +772,7 @@ un couple l'exige.
     workflow GitHub n'a jamais tourné. Un échec isolé de la suite sous la charge de `npm run validate` (Python →
     C++, « non comparé ») n'a pas été expliqué : si la raison enregistrée (`not_compared`) le montre de nouveau,
     regarder les durées et la mémoire des unités C++ pendant les compilations `kotlinc` simultanées.
-12. **Durée de la suite** : 250,9 s pour 1700 cas (les 90 cas C# → Java coûtent environ 55 s seuls : `csc` et une JVM par groupe) ; 201,6 s pour 1610 cas avant (les 110 cas MATLAB → Python coûtent environ 6,5 s seuls) ; 213,3 s pour 1500 cas avant (les 135 cas R → Python coûtent environ 12 s seuls) ; 194,9 s pour 1365 cas avant (les 131 cas PHP → Python coûtent environ 5 s seuls) ; 211,2 s pour 1234 cas avant, dont environ 140 s pour les 117 cas Java → Kotlin (chaque cas
+12. **Durée de la suite** : 236,4 s pour 1864 cas (les 164 cas Python → Rust ne coûtent que quelques secondes : un pilote rustc par projet de 12 cas) ; 250,9 s pour 1700 cas avant (les 90 cas C# → Java coûtent environ 55 s seuls : `csc` et une JVM par groupe) ; 201,6 s pour 1610 cas avant (les 110 cas MATLAB → Python coûtent environ 6,5 s seuls) ; 213,3 s pour 1500 cas avant (les 135 cas R → Python coûtent environ 12 s seuls) ; 194,9 s pour 1365 cas avant (les 131 cas PHP → Python coûtent environ 5 s seuls) ; 211,2 s pour 1234 cas avant, dont environ 140 s pour les 117 cas Java → Kotlin (chaque cas
     lance `kotlinc` dans une JVM neuve : environ 2,4 s et 365 Mo ; compiler tous les cas dans une seule JVM, ou garder
     un démon de compilation dans la sandbox, réduirait beaucoup ce temps). Avant : 71,0 s pour 1117 cas (61,6 s avant Perl → Python, dont les 118 cas coûtent environ 5 s seuls ; 59,9 s avant Ruby → Python, dont les 113 cas coûtent environ 4 s seuls ; 44,5 s avant C++ → Rust ; les 68 cas JavaScript → TypeScript coûtent
     environ 4 s, les 67 cas C → Rust environ 8 s seuls, les 99 cas C++ → Rust environ 15 s seuls, un projet par cas,
@@ -755,7 +802,7 @@ un couple l'exige.
     Aucun document de `docs/` ne mentionne encore Rust, Ruby, Perl, Kotlin, PHP, R ni MATLAB (politiques `matlab-*`,
     outil `octave`, harnais `harness.m`, valeurs `mval`, règle `OCTAVE_USAGE_TEXT`, statut d'import `builtin`).
 15. `docs/audit/phase-4.1-conformance.md` décrit la suite à 245 cas (état de l'audit, à garder) : ajouter une page
-    ou une section pour la suite actuelle (quinze sens, 1700 cas, catalogues de couche).
+    ou une section pour la suite actuelle (seize sens, 1864 cas, catalogues de couche).
 
 ### 5.4 🔤 Langages (Phase 5)
 
@@ -818,6 +865,13 @@ un couple l'exige.
     flux), `out`/`ref` (cellule ou valeur rendue), paramètres optionnels (surcharges générées), `decimal` →
     `BigDecimal` avec les règles d'arrondi de .NET, `Math.Cbrt`/`Log2`, comparaison de chaînes ordinale explicite
     (`StringComparison.Ordinal`), motifs relationnels, `goto case`.
+17 octies. **Python → Rust : fait (0.19.0)**, voir §2. Pistes pour l'étendre : entiers sans limite (type `pyrt::Int`
+    à deux représentations, `i64` puis grand entier, au lieu de l'arrêt au débordement), dictionnaires
+    (`IndexMap`-like en `pyrt`, ordre d'insertion), classes (struct + `impl`, objets partagés en `Rc<RefCell<…>>`),
+    plusieurs blocs `except` (l'IR devra les représenter), `raise` seul, f-strings, méthodes de texte, tranches,
+    valeurs par défaut non littérales entre modules (qualifier les constantes : `crate::m::NOM`), variables de module
+    calculées (`std::sync::LazyLock`), récursion profonde (`RecursionError` au lieu de l'arrêt par dépassement de
+    pile), `print(..., end=...)`.
 17 bis. **Ensuite, possibles sur cette machine** :
     - Étendre C++ → Rust : `std::string` → `String`, `std::map` → `BTreeMap`, plusieurs constructeurs, `enum class`
       → `enum`, références locales, exceptions → `Result`. Valeurs de test pour les structures et les vecteurs de
@@ -831,10 +885,11 @@ un couple l'exige.
       traduits ; ni Lua, Go ni Swift (Kotlin installé le 2026-12-24 pour Java → Kotlin, `php-cli` le même jour pour
       PHP → Python, `r-base-core` le 2026-12-25 pour R → Python, Octave le 2026-12-25 pour MATLAB → Python, le SDK
       .NET 10 le 2026-12-26 pour C# → Java). **Chaque langage installé a maintenant au moins un sens.**
-    - Nouveaux couples sans installation, entre langages déjà présents : **Python → Rust** (proposé ensuite : front
-      Python et générateur Rust existent ; il faut les règles de Python en Rust — entiers sans limite, division,
-      `print` — et les possessions), Java → Python, Kotlin → Java (Kotlin comme source), TypeScript → JavaScript
-      (retrait des types), Python → Kotlin, C# → Python.
+    - Nouveaux couples sans installation, entre langages déjà présents : Python → Rust **fait (0.19.0)** ;
+      **Java → Python** proposé ensuite (front Java existant, générateur Python existant : il faut les règles de Java
+      en Python — `int` 32 bits qui reboucle, division entière tronquée, `String.valueOf` des doubles, exceptions
+      Java), Kotlin → Java (Kotlin comme source), TypeScript → JavaScript (retrait des types), Python → Kotlin,
+      C# → Python.
 18. **Demandent une installation (avec accord)** : Go → Rust (`golang-go`), Lua → Python (`lua5.4`), Swift (toolchain
     de swift.org, hors dépôts Debian). MATLAB → Python (Octave, 2026-12-25) et C# → Java (SDK .NET, 2026-12-26) sont
     faits. Windows 11 et macOS sont disponibles si un couple l'exige.
@@ -959,6 +1014,12 @@ un couple l'exige.
     pas d'héritage hors exceptions, pas de `null`, de génériques, de LINQ, de lambdas ni de `Dictionary` (voir §2) ;
     une méthode d'instance n'est vérifiée qu'à travers ses appelants.
 
+24 duodecies. **Python → Rust** : `int` → `i64` (débordement = arrêt du programme, averti) ; récursion trop profonde =
+    arrêt par dépassement de pile au lieu de `RecursionError` (averti comme en C++) ; aucune instruction au chargement
+    d'un module, variables de module littérales seulement ; valeur par défaut non littérale omise vers un autre module
+    refusée ; `rustc` 1.77 au moins. Le harnais compile un pilote par plan : comme en C++, les appels de tous les
+    modules d'un projet partagent une compilation.
+
 ### 5.6 🖥️ Fonctionnalités et plateformes
 
 25. **Fenêtre de bureau** : `apps/desktop` (Tauri 2) n'est qu'un squelette, ni construit ni testé ; il faut
@@ -972,13 +1033,14 @@ un couple l'exige.
 3. ✅ **R → Python** (0.16.0) fait, validé localement, commité (`af9e4b1`) et poussé.
 4. ✅ **MATLAB → Python** (0.17.0) fait, validé localement, commité (`20edb63`) et poussé.
 5. ✅ **C# → Java** (0.18.0) fait, validé localement, commité (`b9a68c1`) et poussé.
-6. 📦 **Préversion 0.18.0** (point 1 bis, avec quinze sens) si l'utilisateur veut essayer PHP → Python, R → Python,
-   MATLAB → Python et C# → Java depuis le paquet installé.
-7. 🦀 **Python → Rust** proposé ensuite (aucune installation) ; puis les autres couples entre langages présents
+6. ✅ **Python → Rust** (0.19.0) fait et validé localement ; à commiter et pousser à la demande.
+7. 📦 **Préversion 0.19.0** (point 1 bis, avec seize sens) si l'utilisateur veut essayer PHP → Python, R → Python,
+   MATLAB → Python, C# → Java et Python → Rust depuis le paquet installé.
+8. ☕ **Java → Python** proposé ensuite (aucune installation) ; puis les autres couples entre langages présents
    (§5.4, point 17 bis), et ceux qui demandent une installation (point 18), un à la fois, avec accord avant chaque
    téléchargement.
-8. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant une release.
-9. 🔧 **Extensions des sous-ensembles** (points 16 à 17 septies et 19) quand un projet réel en a besoin.
+9. 📚 **Documentation d'architecture** à rattraper (points 13 à 15), idéalement avant une release.
+10. 🔧 **Extensions des sous-ensembles** (points 16 à 17 octies et 19) quand un projet réel en a besoin.
 
 ---
 
@@ -987,8 +1049,8 @@ un couple l'exige.
 - 🧪 Développement : `npm run dev` (port 3000, configuration `codetranslator-dev` de `.claude/launch.json`).
   Paquet installé : `codetranslator` (port 3210).
 - 📦 Paquet : `npm run build:deb` → `release/` (ignoré par git) ; le build déballe, lance et teste le paquet.
-- ✅ Validation : `npm run validate` (environ 4 min, 385 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
+- ✅ Validation : `npm run validate` (environ 4 min 30, 400 tests ; la conformité, dont Java → Kotlin, en prend l'essentiel).
   Conformité seule : `python3 -m engine.conformance.suite` (`--write` pour enregistrer, environ 3 min 30).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
-  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust, `harness.rb` pour Ruby, `harness.pl` pour Perl, `harness.php` pour PHP, `harness.R` pour R, `harness.m` pour MATLAB (Octave), `harness.cs` + `csharp.py` pour C# ; `Harness.java` sert aussi à Kotlin et au Java produit depuis C#).
+  harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust (pilotes `rust_driver` de `native_driver.py` depuis C et C++, `pyrt_driver.py` depuis Python), `harness.rb` pour Ruby, `harness.pl` pour Perl, `harness.php` pour PHP, `harness.R` pour R, `harness.m` pour MATLAB (Octave), `harness.cs` + `csharp.py` pour C# ; `Harness.java` sert aussi à Kotlin et au Java produit depuis C#).
 - 📚 Audits : `docs/audit/phase-4.1-*.md`. Feuille de route : `docs/roadmap.md`. Historique : `CHANGELOG.md`.

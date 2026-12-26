@@ -467,31 +467,46 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
 
 
 def _rust(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:
-    """A Cargo project: one library (src/lib.rs and a module per C or C++ file) and one program per main() in src/bin/."""
-    from languages.rust.generator import bin_wrapper, lib_root
+    """A Cargo project: one library (src/lib.rs and a module per C, C++ or Python file) and one program per main() in src/bin/
+    (from Python: per module with a __main__ block). From Python, src/pyrt.rs reproduces Python's semantics for every module."""
+    from languages.rust.generator import bin_wrapper, lib_root, module_path
     from languages.rust.naming import _segment
+    from languages.rust.pyrt import runtime
+
+    python = model.source_language == "python"
+    origin = "Python" if python else "C++" if model.source_language == "cpp" else "C"
 
     crate = _segment(_slug(name).replace("-", "_"))
     files: dict[str, str] = {}
     launches: list[dict[str, Any]] = []
     modules = [model.layout.paths[p] for p in model.modules if p in ready and p in model.layout.paths]
-    files["src/lib.rs"] = lib_root(modules)
+    if python:
+        files["src/pyrt.rs"] = runtime()
+        modules.append("src/pyrt.rs")
+    files["src/lib.rs"] = lib_root(modules, origin)
     programs: list[tuple[str, str]] = []
     used = {t.lower() for t in taken}
     for entry in model.graph.entry_points:
         path = entry["path"]
-        if model.source_language == "cpp":
+        if python:
+            command = f"python3 {path}"
+        elif model.source_language == "cpp":
             command = f"g++ -std=c++17 {' '.join(p for p in model.modules)} -o programme && ./programme"
         else:
             command = f"gcc -std=c17 {' '.join(p for p in model.modules)} -lm -o programme && ./programme"
         if path not in ready or path not in model.layout.paths:
             launches.append(_launch_record({"name": path, "origin": path, "command": command}, None, "Programme non traduit."))
             continue
-        stem = re.sub(r"\W", "_", posixpath.splitext(posixpath.basename(path))[0]) or "programme"  # a program keeps the name of its file
+        named = posixpath.dirname(path) if path.endswith("/__main__.py") else path  # python -m pkg: the program of the package
+        stem = re.sub(r"\W", "_", posixpath.splitext(posixpath.basename(named))[0]) or "programme"  # a program keeps the name of its file
         program, n = stem, 2
         while f"src/bin/{program}.rs" in used | set(files) or program in {p for p, _ in programs}:
             program, n = f"{stem}_{n}", n + 1
-        files[f"src/bin/{program}.rs"] = bin_wrapper(crate, model.layout.paths[path])
+        if python:  # the __main__ block of the module, with Python's report of an uncaught exception
+            target = module_path(model.layout.paths[path])
+            files[f"src/bin/{program}.rs"] = f"fn main() {{\n    {crate}::pyrt::run_program({crate}::{target}::run_main);\n}}\n"
+        else:
+            files[f"src/bin/{program}.rs"] = bin_wrapper(crate, model.layout.paths[path])
         programs.append((program, path))
         launches.append(_launch_record({"name": path, "origin": path, "command": command}, f"cargo run --release --bin {program}"))
     cargo = [
@@ -502,15 +517,17 @@ def _rust(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> t
         cargo += ["[[bin]]", f'name = "{program}"', f'path = "src/bin/{program}.rs"', ""]
     cargo += [
         "# Un dépassement de capacité d'un entier signé arrête le programme, aussi en mode release :",
-        f"# en {'C++' if model.source_language == 'cpp' else 'C'}, ce serait un comportement indéfini.",
+        "# Python agrandirait l'entier ; le programme s'arrête au lieu de donner un résultat faux." if python
+        else f"# en {origin}, ce serait un comportement indéfini.",
         "[profile.release]", "overflow-checks = true", "",
     ]
     files[model.layout.unique("Cargo.toml", taken | set(files))] = "\n".join(cargo)
     lines = [
         "# Projet Rust généré par CodeTranslator", "",
-        f"Rust 2021 (rustc 1.73 ou plus récent). Chaque fichier {'C++' if model.source_language == 'cpp' else 'C'} "
-        "est un module de la bibliothèque (src/) ; "
-        "chaque fichier qui définit main() est un programme de src/bin/.", "",
+        f"Rust 2021 (rustc {'1.77' if python else '1.73'} ou plus récent). Chaque fichier {origin} est un module de la bibliothèque (src/) ; "
+        + ("src/pyrt.rs reproduit la sémantique de Python (exceptions, listes partagées, division, texte des valeurs) ; "
+           "chaque module qui a un bloc if __name__ == \"__main__\" est un programme de src/bin/." if python
+           else "chaque fichier qui définit main() est un programme de src/bin/."), "",
         "```bash", "cargo build --release", *(f"cargo run --release --bin {p}" for p, _ in programs), "```", "",
     ]
     files[model.layout.unique("BUILD-rust.md", taken | set(files))] = "\n".join(lines)

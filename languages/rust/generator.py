@@ -1,4 +1,4 @@
-"""Structured IR (from C or C++) -> Rust 2021.
+"""Structured IR (from C or C++) -> Rust 2021. From Python, generate() hands the module to from_python.py.
 
 The C and C++ front ends have already made every implicit rule explicit (conversions, promotions,
 truth values, copies): this generator prints that IR with the Rust forms that keep its meaning.
@@ -114,7 +114,9 @@ class _Loop:
 
 
 class RustGenerator:
-    def __init__(self) -> None:
+    def __init__(self, standalone: bool = True) -> None:
+        # standalone (Python only): a file translated alone carries its own module pyrt; a project shares src/pyrt.rs
+        self.standalone = standalone
         self.diagnostics: list[Diagnostic] = []
         self.cells: set[str] = set()
         self.loops: list[_Loop] = []
@@ -134,8 +136,12 @@ class RustGenerator:
     # -- module ----------------------------------------------------------------------------
     def generate(self, module: IRModule) -> tuple[str, list[Diagnostic]]:
         self.diagnostics = []
+        if module.provenance.source_language == "python":  # Python semantics: another generator, with the pyrt runtime
+            from .from_python import PythonRustGenerator
+
+            return PythonRustGenerator(standalone=self.standalone).generate(module)
         if module.provenance.source_language not in ("c", "cpp"):
-            self.refuse("TARGET_UNSUPPORTED", "Rust n'est une cible que depuis le C et le C++.")
+            self.refuse("TARGET_UNSUPPORTED", "Rust n'est une cible que depuis le C, le C++ et Python.")
             return "", self.diagnostics
         self.needs_fmt_g = self.needs_put_byte = False
         self.cells = {v.name for v in module.variables if v.mutable}
@@ -958,7 +964,7 @@ def bin_wrapper(crate: str, target: str) -> str:
     return f"fn main() {{\n    {crate}::{path}::main();\n}}\n"
 
 
-def lib_root(targets: list[str]) -> str:
+def lib_root(targets: list[str], origin: str = "C ou C++") -> str:
     """src/lib.rs: one `pub mod` per translated module, nested by folder."""
     tree: dict = {}
     for target in sorted(targets):
@@ -980,7 +986,7 @@ def lib_root(targets: list[str]) -> str:
                 lines += [f"{pad}pub mod {rust_name(name)} {{", *emit(child, depth + 1), f"{pad}}}"]
         return lines
 
-    return "// Racine de la bibliothèque : un module par fichier C ou C++ traduit.\n\n" + "\n".join(emit(tree, 0)) + "\n"
+    return f"// Racine de la bibliothèque : un module par fichier {origin} traduit.\n\n" + "\n".join(emit(tree, 0)) + "\n"
 
 
 def posix(path: str) -> str:

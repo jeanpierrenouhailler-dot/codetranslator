@@ -40,6 +40,8 @@ DIRECTIONS = {
     "python->java": ("python", "java", "python_to_typescript.txt+python_to_java.txt"),
     # C++: the Python catalogue, with the expectations and cases of python_to_cpp.txt on top.
     "python->cpp": ("python", "cpp", "python_to_typescript.txt+python_to_cpp.txt"),
+    # Rust: the Python catalogue, the cases of python_to_cpp.txt (same pyrt semantics), then python_to_rust.txt on top.
+    "python->rust": ("python", "rust", "python_to_typescript.txt+python_to_cpp.txt+python_to_rust.txt"),
     "javascript->typescript": ("javascript", "typescript", "javascript_to_typescript.txt"),
     "c->rust": ("c", "rust", "c_to_rust.txt"),
     "cpp->rust": ("cpp", "rust", "cpp_to_rust.txt"),
