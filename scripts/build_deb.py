@@ -207,6 +207,10 @@ def check(package: Path, work: Path) -> None:
             "source_language": "python", "target_language": "typescript", "file_path": "a.py", "content": code,
         })
         assert "export function double" in json.dumps(reply), reply
+        mapping = ask(f"{url}/api/v1/translation/mapping", {
+            "source_language": "python", "target_language": "typescript", "file_path": "a.py", "content": code,
+        })
+        assert mapping.get("contract") == "translation-mapping" and mapping.get("status") == "available", mapping
         matrix = json.dumps(ask(f"{url}/api/v1/languages/compatibility"), ensure_ascii=False)
         assert "SUPPORTED" in matrix and "périmés" not in matrix, "matrice de conformité absente ou périmée"
         assert (home / ".local/share/codetranslator/codetranslator.sqlite").is_file(), "données hors du dossier de l'utilisateur"
