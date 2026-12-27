@@ -1607,7 +1607,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 🟪 C# → ☕ Java | 0.18.0 | ✅ fait (SDK .NET 10 installé depuis le dépôt de Microsoft) |
 | 🐍 Python → 🦀 Rust | 0.19.0 | ✅ fait, publié en préversion avec le paquet `.deb` |
 | ☕ Java → 🐍 Python | 0.20.0 | ✅ fait (aucune installation), commité, pas encore publié en préversion |
-| 🟪 C# → 🐍 Python | 0.21.0 | ✅ fait (aucune installation), validé localement, pas encore commité ni publié en préversion |
+| 🟪 C# → 🐍 Python | 0.21.0 | ✅ fait (aucune installation), commité, pas encore publié en préversion |
 
 ### 🔜 Prochains couples
 

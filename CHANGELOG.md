@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.21.0 — Non publiée (Phase 5 : C# → Python)
+## 0.21.0 — 2026-12-27, commitée (`70d0d6e`), non publiée (Phase 5 : C# → Python)
 
 ### Ajouté
 - C# → Python, pour un fichier ou un projet, sans installation : le front C# de C# → Java est réutilisé. Générateur `languages/python/from_csharp.py` (`CSharpPythonGenerator`, sous-classe de `JavaPythonGenerator`), choisi par le connecteur Python quand l'IR vient de C#. Les noms de C# sont gardés (`Total`, `Add`, `Main`) ; un nom que Python réserve prend un `_` final.

@@ -8,7 +8,7 @@ Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.21.0** (C# → Python), pas encore commité ni publié en préversion. 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`, poussés. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.21.0** (C# → Python), commité (`70d0d6e`) et poussé, pas encore publié en préversion. 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`, poussés. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.19.0**, le 2026-12-26 (`v0.19.0` sur GitHub), avec `codetranslator_0.19.0_amd64.deb` (9,7 Mo) et `SHA256SUMS` : les **seize sens**, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`). Précédentes : 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
@@ -641,7 +641,7 @@ un couple l'exige.
     `bank/SoldeInsuffisant.java`, `app/Main.java` traduit sans diagnostic. La première validation a montré un défaut
     (champ `ouverts` et méthode `ouverts()` dans la même classe), corrigé aussitôt ; ensuite programme et 9 appels
     identiques (10 cas, « Aucune différence observée »). Projet et dossier d'essai supprimés.
-- **C# → Python (0.21.0, pas encore commité)** — deuxième cible depuis C#, sans installation ; le front C#
+- **C# → Python (0.21.0, commit `70d0d6e`)** — deuxième cible depuis C#, sans installation ; le front C#
   (`languages/csharp/`) est réutilisé, avec un seul point d'extension ajouté (voir plus bas).
   - Générateur `languages/python/from_csharp.py` (`CSharpPythonGenerator`, sous-classe de `JavaPythonGenerator`),
     choisi par `PythonAdapter` quand `provenance.source_language == "csharp"`. Le front C# produit une IR de même forme
@@ -971,7 +971,7 @@ un couple l'exige.
     → `enum.Enum`, lambdas → `lambda` ou fonctions locales) ; enlever des enveloppes `_j_int` quand l'intervalle des
     valeurs est connu (compteurs de boucle bornés) ; `String.format` avec `%,.2f`, `%g`, `%h`, `%n` au milieu d'une
     largeur ; locale choisie (aujourd'hui C).
-17 decies. **C# → Python : fait (0.21.0)**, voir §2. Pistes pour l'étendre : tout ce que l'extension du front C#
+17 decies. **C# → Python : fait (0.21.0, `70d0d6e`)**, voir §2. Pistes pour l'étendre : tout ce que l'extension du front C#
     apportera aussi à Java (`null` → `None`, génériques, interfaces, héritage, `struct`, `record`, `enum`,
     `Dictionary` → `dict` (ordre d'insertion de .NET tant qu'on ne retire rien), lambdas, LINQ → compréhensions,
     tuples → tuples Python, paramètres optionnels et nommés → ceux de Python, plus simples qu'en Java), `decimal` →
@@ -1165,7 +1165,7 @@ un couple l'exige.
 7. ✅ **Préversion 0.19.0 publiée** (seize sens, §5.1 point 1) et installée par l'utilisateur ; reste à essayer les
    cinq sens nouveaux sur le service installé.
 8. ✅ **Java → Python** (0.20.0) fait, validé localement, commité (`c8b29e3`) et poussé.
-9. ✅ **C# → Python** (0.21.0) fait, validé localement (VALIDÉ, 440 tests, 2095/2095 cas), pas encore commité.
+9. ✅ **C# → Python** (0.21.0) fait, validé localement (VALIDÉ, 440 tests, 2095/2095 cas), commité (`70d0d6e`) et poussé.
 10. 🟣 **Kotlin → Java** proposé ensuite (aucune installation : `kotlinc` et `javac` présents ; premier analyseur
    Kotlin, sous-ensemble symétrique de celui de Java → Kotlin) ; puis les autres couples entre langages présents
    (§5.4, point 17 bis), et ceux qui demandent une installation (point 18), un à la fois, avec accord avant chaque
