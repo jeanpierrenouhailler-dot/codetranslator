@@ -107,7 +107,7 @@ export function SandboxPanel({ status }: { status: SandboxStatus }) {
         ])}
       />
       {active && (
-        <ul className="grid gap-x-6 gap-y-1 text-sm text-slate-700 dark:text-slate-300 sm:grid-cols-2">
+        <ul className="grid gap-x-6 gap-y-1 text-sm text-ink sm:grid-cols-2">
           {active.checks.map((c) => (
             <li key={c.name}><Tone tone={c.passed ? 'ok' : 'bad'}>{c.passed ? 'Vérifié' : 'Échec'}</Tone> {CHECK_NAME[c.name] ?? c.name}</li>
           ))}
@@ -167,23 +167,23 @@ function Behaviour({ report }: { report: ConformanceReport }) {
   const rules = [...new Set([...functions, ...programs].flatMap((i) => i.rules))];
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-700 dark:text-slate-300">
+      <p className="text-sm text-ink">
         {summary.identical} identique(s), {summary.normalized} identique(s) après normalisation, {summary.different} différent(s),{' '}
         {summary.not_comparable} non comparable(s).
       </p>
       {programs.map((p) => (
         <details key={p.path} open={p.outcome !== 'identical'} className={`px-4 py-3 ${CARD}`}>
-          <summary className="cursor-pointer text-sm text-slate-800 dark:text-slate-200">
+          <summary className="cursor-pointer text-sm text-ink">
             Programme <Mono>{p.path}</Mono> <Tone tone={OUTCOME[p.outcome].tone}>{OUTCOME[p.outcome].label}</Tone>
-            {p.outcome !== 'identical' && <span className="text-xs text-slate-500 dark:text-slate-400"> : {explanation(p)}</span>}
+            {p.outcome !== 'identical' && <span className="text-xs text-muted"> : {explanation(p)}</span>}
           </summary>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             {SIDES.map(([side, name]) => (
               <div key={side} className="min-w-0">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-muted">
                   {name} : code {p[side].exit_code ?? '—'}, {p[side].duration_ms} ms, {Object.keys(p[side].file_changes).length} fichier(s) modifié(s)
                 </p>
-                <pre tabIndex={0} aria-label={`Sortie ${name}`} className="mt-1 max-h-60 overflow-auto rounded bg-slate-50 p-2 font-mono text-xs dark:bg-slate-950">
+                <pre tabIndex={0} aria-label={`Sortie ${name}`} className="mt-1 max-h-60 overflow-auto rounded-lg bg-raised p-2 font-mono text-xs">
                   {p[side].stdout || '(aucune sortie)'}
                 </pre>
               </div>
@@ -193,7 +193,7 @@ function Behaviour({ report }: { report: ConformanceReport }) {
       ))}
       {functions.length > 0 && (
         <>
-          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+          <label className="flex items-center gap-2 text-sm text-ink">
             <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
             Afficher aussi les {functions.length} appels de fonctions, y compris identiques
           </label>
@@ -207,14 +207,14 @@ function Behaviour({ report }: { report: ConformanceReport }) {
               <Mono>{observation(f.target)}</Mono>,
               <div>
                 <Tone tone={OUTCOME[f.outcome].tone}>{OUTCOME[f.outcome].label}</Tone>
-                {f.outcome !== 'identical' && <div className="text-xs text-slate-500 dark:text-slate-400">{explanation(f)}</div>}
+                {f.outcome !== 'identical' && <div className="text-xs text-muted">{explanation(f)}</div>}
               </div>,
             ])}
           />
         </>
       )}
       {rules.length > 0 && (
-        <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
+        <ul className="space-y-1 text-xs text-muted">
           {rules.map((r) => <li key={r}><span className="font-mono">{r}</span> : {report.normalization_rules[r]}</li>)}
         </ul>
       )}
@@ -244,7 +244,7 @@ export function ValidationReport({ report, markdown }: { report: ConformanceRepo
         />
       </Section>
       <Section title="Environnement et politique appliquée">
-        <p className="text-sm text-slate-700 dark:text-slate-300">
+        <p className="text-sm text-ink">
           {backend.available ? `Sandbox ${backend.name}` : 'Aucune sandbox'} : {backend.reason} {Object.values(runtimes).map((v) => v.split(' (')[0]).join(', ')}
         </p>
         <DataTable
@@ -259,20 +259,20 @@ export function ValidationReport({ report, markdown }: { report: ConformanceRepo
             'Interdit',
           ])}
         />
-        <ul className="list-disc space-y-1 pl-5 text-xs text-slate-600 dark:text-slate-400">
+        <ul className="list-disc space-y-1 pl-5 text-xs text-muted">
           {report.restrictions.map((r) => <li key={r}>{r}</li>)}
         </ul>
       </Section>
       {report.logs.length > 0 && (
         <Section title={`Journaux (${report.logs.length} exécutions)`}>
-          <div className={`divide-y divide-slate-100 dark:divide-slate-800 ${CARD}`}>
+          <div className={`divide-y divide-line ${CARD}`}>
             {report.logs.map((log, i) => (
               <details key={i} className="px-4 py-2">
-                <summary className="cursor-pointer text-sm text-slate-800 dark:text-slate-200">
+                <summary className="cursor-pointer text-sm text-ink">
                   {log.label}{' '}
                   <Tone tone={log.status === 'completed' ? 'muted' : 'bad'}>{RUN_STATUS[log.status] ?? log.status}</Tone>
                 </summary>
-                <div className="space-y-2 py-2 text-xs text-slate-600 dark:text-slate-400">
+                <div className="space-y-2 py-2 text-xs text-muted">
                   <p><Mono>{log.command}</Mono></p>
                   <p>
                     Code {log.exit_code ?? '—'}, {log.duration_ms} ms, CPU {log.cpu_ms} ms, mémoire maximale{' '}
@@ -281,7 +281,7 @@ export function ValidationReport({ report, markdown }: { report: ConformanceRepo
                   </p>
                   {(['stdout', 'stderr'] as const).map(
                     (s) => log[s] && (
-                      <pre key={s} tabIndex={0} aria-label={s} className="max-h-60 overflow-auto rounded bg-slate-50 p-2 font-mono dark:bg-slate-950">{log[s]}</pre>
+                      <pre key={s} tabIndex={0} aria-label={s} className="max-h-60 overflow-auto rounded-lg bg-raised p-2 font-mono">{log[s]}</pre>
                     )
                   )}
                 </div>
@@ -294,7 +294,7 @@ export function ValidationReport({ report, markdown }: { report: ConformanceRepo
         <a
           href={`data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`}
           download="rapport-conformite.md"
-          className="inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-400"
+          className="inline-block text-sm font-medium text-indigo-700 hover:underline dark:text-indigo-400"
         >
           Télécharger le rapport
         </a>

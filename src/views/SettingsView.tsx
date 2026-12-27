@@ -59,10 +59,10 @@ export function SettingsView({ themeMode, onThemeChange }: SettingsViewProps) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
           Paramètres
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-1 text-sm text-muted">
           Préférences persistées dans SQLite. Aucun secret ou clé API n’est stocké dans le code
           source.
         </p>
@@ -70,10 +70,10 @@ export function SettingsView({ themeMode, onThemeChange }: SettingsViewProps) {
 
       <form
         onSubmit={(e) => void handleSave(e)}
-        className="space-y-6 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6"
+        className="space-y-6 rounded-xl border border-line bg-surface p-6"
       >
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Apparence</h2>
+          <h2 className="text-sm font-semibold text-ink">Apparence</h2>
           <div className="flex flex-wrap gap-2">
             {(['light', 'dark', 'system'] as ThemeMode[]).map((mode) => {
               const label =
@@ -89,8 +89,8 @@ export function SettingsView({ themeMode, onThemeChange }: SettingsViewProps) {
                   }}
                   className={`rounded-md border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'border-indigo-600 bg-indigo-600 text-white'
+                      : 'border-line bg-surface text-ink hover:bg-raised'
                   }`}
                 >
                   {label}
@@ -98,7 +98,7 @@ export function SettingsView({ themeMode, onThemeChange }: SettingsViewProps) {
               );
             })}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-muted">
             Thème actif : {themeMode === 'system' ? 'Système' : themeMode === 'dark' ? 'Sombre' : 'Clair'}.
           </p>
         </section>
@@ -112,11 +112,11 @@ export function SettingsView({ themeMode, onThemeChange }: SettingsViewProps) {
           </NoticeBanner>
         )}
 
-        <div className="flex justify-end border-t border-slate-200 dark:border-slate-800 pt-5">
+        <div className="flex justify-end border-t border-line pt-5">
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
           >
             <Save className="h-4 w-4" aria-hidden="true" />
             {saving ? 'Sauvegarde...' : 'Enregistrer'}

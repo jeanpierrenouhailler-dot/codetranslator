@@ -1,6 +1,6 @@
 # 📌 Contexte du projet et reste à faire
 
-Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À tenir à jour en fin de session.
+Point d'étape au **2026-12-27**, pour reprendre le travail sans rien perdre. À tenir à jour en fin de session.
 
 ---
 
@@ -11,11 +11,11 @@ Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À
 | **Version des sources** | **0.21.0** (C# → Python), commité (`70d0d6e`, doc `eca5b74`), poussé et **publié en préversion** (`v0.21.0`). 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`, poussés. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.21.0**, le 2026-12-27 (`v0.21.0` sur GitHub), avec `codetranslator_0.21.0_amd64.deb` (9,7 Mo) et `SHA256SUMS` : les **dix-huit sens**, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`). Précédentes : 0.19.0 (2026-12-26, seize sens), 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
-| **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
+| **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours** ; **Phase UI 1** (interface visuelle et pédagogique) faite, non commitée (§2). |
 | **Moteur** | `0.21.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 18, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java, C# → Python. |
 | **Conformité** | 2095/2095 cas conformes à l'attendu, 359,7 s, enregistrés le 2026-12-27 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 440 tests en 397 s (2026-12-27, 0.21.0), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 472 tests en 384 s (2026-12-27, Phase UI 1 sur 0.21.0 ; 440 + 32 tests de l'interface), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` **0.19.0** (installé le 2026-12-26 par l'utilisateur : `codetranslator stop`, `sudo apt install ./release/codetranslator_0.19.0_amd64.deb`, puis `codetranslator` ; service sur le port 3210, `/api/v1/health` : moteur `0.19.0-phase5`, sandbox disponible). Java → Python et C# → Python n'y sont pas : ils sont dans la préversion 0.21.0, à installer par l'utilisateur. |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -694,6 +694,23 @@ un couple l'exige.
     ci-dessus (d'où `CsPythonLowerer`), ensuite 2/2 traduits, sandbox sans différence sur 8 cas (programme identique,
     code 134 compris). Projet et dossier d'essai supprimés ; `01-calcul` intact.
 
+### Phase UI 1 — Atelier visuel et pédagogique (2026-12-27, non commitée)
+- Interface seulement (`src/`), moteur et API inchangés, aucune dépendance ajoutée : palette et couleurs de langages
+  centralisées (`src/index.css`, `src/lib/languages.ts`), logique pure dans `src/lib/` (sens tirés de la matrice,
+  étapes du pipeline, explications des diagnostics, filtres de l'historique, géométrie, parcours), graphiques SVG
+  dans `src/components/charts/`, page « Découvrir » (`src/views/LearnView.tsx`). Détail dans `CHANGELOG.md`.
+- Plus aucune liste de sens codée en dur dans l'interface : accueil, sélecteurs, import de projet et grille lisent
+  `/api/v1/languages/compatibility`. Un nouveau sens n'a besoin dans `src/` que d'une couleur
+  (`LANGUAGE_STYLES`, pour un nouveau langage), d'un exemple (`src/lib/samples.ts`) et d'une portée
+  (`src/lib/scope.ts`) : les tests de l'interface échouent s'il en manque un.
+- Tests : `tests/frontend/ui-logic.test.ts` (32, `npm run test:frontend`), dans `npm run validate` : VALIDÉ,
+  472 tests en 384 s, aucun ignoré.
+- Essayé dans le navigateur intégré (serveur de dev existant, port 3000) : tous les écrans, clair et sombre,
+  largeur du panneau (environ 650 px) et émulation 375 px (aucun débordement) ; traduction Python → TypeScript,
+  exemple refusé, comparaison en sandbox, import, graphe, traduction et export du projet de démonstration
+  `03-commerce` (supprimé ensuite ; `01-calcul` intact). Non essayé : vrais téléphones et tablettes, autres
+  résolutions, lecteurs d'écran ; contrastes estimés, pas mesurés.
+
 ---
 
 ## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java, Python → Rust, Java → Python et C# → Python)
@@ -1159,6 +1176,12 @@ un couple l'exige.
 25. **Fenêtre de bureau** : `apps/desktop` (Tauri 2) n'est qu'un squelette, ni construit ni testé ; il faut
     télécharger les crates Rust (à autoriser). L'application s'ouvre aujourd'hui dans le navigateur.
 26. **Sandbox** : uniquement Linux x86-64 (Bubblewrap). Backend Podman sans privilège, puis macOS et Windows.
+27. **Interface (suites de la Phase UI 1)** : les polices viennent de Google Fonts (`index.html`), un appel réseau
+    externe pour une application locale : les servir depuis le paquet ou passer aux polices du système (à décider).
+    La barre de progression d'une traduction de projet part d'un minimum de 3 % affiché (antérieur à la phase).
+    `/projects` ne donne pas l'état de traduction d'un projet, l'historique ni durée ni nombre de diagnostics : les
+    cartes et la frise ne les montrent donc pas (il faudrait un ajout d'API). À essayer sur de vrais appareils et
+    avec un lecteur d'écran.
 
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 
@@ -1189,7 +1212,7 @@ un couple l'exige.
 - 📦 Paquet : `npm run build:deb` → `release/` (ignoré par git) ; le build déballe, lance et teste le paquet.
   Publication : tag `vX.Y.Z` poussé, `gh release create vX.Y.Z --prerelease` avec le `.deb` et un `SHA256SUMS`
   du seul paquet publié ; corps de la release : installation, outils par sens, nouveautés, vérifications, limites.
-- ✅ Validation : `npm run validate` (environ 6 min 40, 440 tests ; la conformité, dont Java → Kotlin et C#, en prend l'essentiel).
+- ✅ Validation : `npm run validate` (environ 6 min 40, 472 tests dont 32 de l'interface ; la conformité, dont Java → Kotlin et C#, en prend l'essentiel).
   Conformité seule : `python3 -m engine.conformance.suite` (`--write` pour enregistrer, environ 6 min).
 - 🗂️ Catalogues : `engine/conformance/catalog/` ; résultats : `engine/conformance/results/conformance.json` ;
   harnais : `engine/conformance/harness/` (Python, Node, `Harness.java`, `harness.hpp` + `cxx.py`, `native.py` pour C, C++ (vers Rust) et Rust (pilotes `rust_driver` de `native_driver.py` depuis C et C++, `pyrt_driver.py` depuis Python), `harness.rb` pour Ruby, `harness.pl` pour Perl, `harness.php` pour PHP, `harness.R` pour R, `harness.m` pour MATLAB (Octave), `harness.cs` + `csharp.py` pour C# ; `Harness.java` sert aussi à Kotlin et au Java produit depuis C# ; `harness.py` a un mode Java, plan `raw_names`, pour le Python produit depuis Java, et un mode C#, plan `csharp`, pour celui produit depuis C#).

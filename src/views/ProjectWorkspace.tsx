@@ -3,6 +3,7 @@ import { ArrowLeft, Download } from 'lucide-react';
 import { AssistancePanel } from '../components/AssistancePanel';
 import { DependencyGraph } from '../components/DependencyGraph';
 import { ErrorState, LoadingState, NoticeBanner } from '../components/StatusView';
+import { languageName } from '../lib/languages';
 import { CARD, DataTable, Mono, PRIMARY, SECONDARY, Section, TONE } from '../components/ui';
 import { ValidationLauncher } from '../components/ValidationLauncher';
 import { ValidationReport } from '../components/ValidationReport';
@@ -45,9 +46,6 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'validation', label: 'Validation' },
   { id: 'export', label: 'Export' },
 ];
-const LANGUAGE: Record<string, string> = {
-  python: 'Python', typescript: 'TypeScript', javascript: 'JavaScript', java: 'Java', cpp: 'C++', c: 'C', rust: 'Rust', ruby: 'Ruby', perl: 'Perl', kotlin: 'Kotlin', php: 'PHP', r: 'R', matlab: 'MATLAB', csharp: 'C#',
-};
 const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'muted' }> = {
   translatable: { label: 'Traduisible', tone: 'ok' },
   translated: { label: 'Traduit', tone: 'ok' },
@@ -89,8 +87,8 @@ function Diagnostics({ items }: { items: DiagnosticItem[] }) {
             {d.severity === 'warning' ? 'Avertissement' : d.severity === 'info' ? 'Information' : 'Bloquant'}
             {d.location ? `, ligne ${d.location.start.line}` : ''}
           </span>
-          <span className="text-slate-700 dark:text-slate-300">{d.message}</span>
-          {d.hint && <span className="block text-xs text-slate-500 dark:text-slate-400">{d.hint}</span>}
+          <span className="text-ink">{d.message}</span>
+          {d.hint && <span className="block text-xs text-muted">{d.hint}</span>}
         </li>
       ))}
     </ul>
@@ -103,12 +101,12 @@ function FileDiagnostics({ files }: { files: Array<{ path: string; status: strin
   const shown = files
     .filter((f) => f.diagnostics.length > 0)
     .sort((a, b) => rank(a.status) - rank(b.status));
-  if (shown.length === 0) return <p className="text-sm text-slate-500 dark:text-slate-400">Aucun diagnostic.</p>;
+  if (shown.length === 0) return <p className="text-sm text-muted">Aucun diagnostic.</p>;
   return (
-    <div className={`divide-y divide-slate-100 dark:divide-slate-800 ${CARD}`}>
+    <div className={`divide-y divide-line ${CARD}`}>
       {shown.map((file) => (
         <details key={file.path} open={file.status === 'blocked' || file.status === 'invalid'} className="px-4 py-3">
-          <summary className="cursor-pointer text-slate-800 dark:text-slate-200">
+          <summary className="cursor-pointer text-ink">
             <Mono>{file.path}</Mono> <span className="ml-2"><StatusText status={file.status} /></span>
           </summary>
           <div className="mt-2 pl-4"><Diagnostics items={file.diagnostics} /></div>
@@ -129,7 +127,7 @@ function Tree({ files }: { files: Array<{ path: string; detail: ReactNode }> }) 
     while (common < folders.length && folders[common] === previous[common]) common += 1;
     for (let depth = common; depth < folders.length; depth += 1) {
       rows.push(
-        <li key={`dir:${folders.slice(0, depth + 1).join('/')}`} style={{ paddingLeft: depth * 18 }} className="py-1 font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
+        <li key={`dir:${folders.slice(0, depth + 1).join('/')}`} style={{ paddingLeft: depth * 18 }} className="py-1 font-mono text-xs font-semibold text-ink">
           {folders[depth]}/
         </li>
       );
@@ -138,11 +136,11 @@ function Tree({ files }: { files: Array<{ path: string; detail: ReactNode }> }) 
     rows.push(
       <li key={file.path} style={{ paddingLeft: folders.length * 18 }} className="flex flex-wrap items-baseline justify-between gap-x-4 py-1">
         <Mono>{parts[parts.length - 1]}</Mono>
-        <span className="text-xs text-slate-500 dark:text-slate-400">{file.detail}</span>
+        <span className="text-xs text-muted">{file.detail}</span>
       </li>
     );
   }
-  return <ul className={`${CARD} px-4 py-3 text-slate-800 dark:text-slate-200`}>{rows}</ul>;
+  return <ul className={`${CARD} px-4 py-3 text-ink`}>{rows}</ul>;
 }
 
 function DependencyTable({ dependencies }: { dependencies: ExternalDependencyInfo[] }) {
@@ -177,7 +175,7 @@ function AnalysisTab({ overview }: { overview: ProjectOverview }) {
             empty=""
             rows={rows([
               ['Fichiers importés', summary.files_total],
-              ...Object.entries(analysis.languages).map(([k, v]): [string, number] => [`Fichiers ${LANGUAGE[k] ?? k}`, v]),
+              ...Object.entries(analysis.languages).map(([k, v]): [string, number] => [`Fichiers ${languageName(k) ?? k}`, v]),
               ['Imports internes', summary.imports_internal],
               ['Imports externes', summary.imports_external],
               ['Imports non résolus', summary.imports_unresolved],
@@ -214,7 +212,7 @@ function AnalysisTab({ overview }: { overview: ProjectOverview }) {
         />
       </Section>
       <Section title="Points d’entrée et modules inutilisés">
-        <div className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
+        <div className="space-y-1 text-sm text-ink">
           {graph.entry_points.map((e) => <p key={e.path}><Mono>{e.path}</Mono> : {e.reason}</p>)}
           {graph.entry_points.length === 0 && <p>Aucun point d’entrée identifié.</p>}
           {graph.unused_certainty === 'undetermined' ? (
@@ -303,12 +301,12 @@ function TranslationTab({
       </div>
       {running && (
         <div role="status" className={`space-y-2 p-4 ${CARD}`}>
-          <p className="text-sm text-slate-700 dark:text-slate-300">
+          <p className="text-sm text-ink">
             {STAGE[progress?.stage ?? 'analysis']}
             {progress?.stage === 'translation' && ` : ${done} fichier(s) sur ${total}`}
           </p>
-          <div className="h-2 overflow-hidden rounded bg-slate-200 dark:bg-slate-800">
-            <div className="h-full bg-blue-600 transition-all" style={{ width: `${total ? Math.round((done / total) * 100) : 3}%` }} />
+          <div className="h-2 overflow-hidden rounded bg-raised">
+            <div className="h-full bg-indigo-600 transition-all" style={{ width: `${total ? Math.round((done / total) * 100) : 3}%` }} />
           </div>
           {progress?.current && <Mono>{progress.current}</Mono>}
         </div>
@@ -364,21 +362,21 @@ function TranslationTab({
 
 function DiffView({ diff }: { diff: FileDiff }) {
   const [mode, setMode] = useState<'diff' | 'side'>('side');
-  const pane = 'max-h-[480px] overflow-auto whitespace-pre p-3 font-mono text-xs leading-5 text-slate-800 dark:text-slate-200';
+  const pane = 'max-h-[480px] overflow-auto whitespace-pre p-3 font-mono text-xs leading-5 text-ink';
   return (
     <div className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2">
         <Mono>{diff.path}{diff.target_path && diff.target_path !== diff.path ? ` → ${diff.target_path}` : ''}</Mono>
         <div className="flex gap-2 text-xs">
           {(['side', 'diff'] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={mode === m ? 'font-semibold text-blue-700 dark:text-blue-300' : 'text-slate-500 dark:text-slate-400'}>
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={mode === m ? 'font-semibold text-indigo-700 dark:text-indigo-300' : 'text-muted'}>
               {m === 'side' ? 'Côte à côte' : 'Différences'}
             </button>
           ))}
         </div>
       </div>
       {mode === 'side' ? (
-        <div className="grid divide-slate-200 dark:divide-slate-800 md:grid-cols-2 md:divide-x">
+        <div className="grid divide-line md:grid-cols-2 md:divide-x">
           <pre tabIndex={0} aria-label="Fichier source" className={pane}>{diff.source || '(absent de la source)'}</pre>
           <pre tabIndex={0} aria-label="Fichier cible" className={pane}>{diff.target || diff.rejected_code || '(aucun fichier cible)'}</pre>
         </div>
@@ -417,7 +415,7 @@ function ComparisonTab({ id }: { id: string }) {
   if (!data) return error ? <ErrorState message={error} /> : <LoadingState label="Comparaison…" />;
   return (
     <div className="space-y-6">
-      <p className="text-sm text-slate-700 dark:text-slate-300">
+      <p className="text-sm text-ink">
         {data.summary.modified} modifié(s), {data.summary.added} ajouté(s), {data.summary.removed} supprimé(s), {data.summary.unchanged} inchangé(s).
         Sélectionnez un fichier pour voir son contenu.
       </p>
@@ -426,7 +424,7 @@ function ComparisonTab({ id }: { id: string }) {
         head={['Source', 'Cible', 'Changement', 'État']}
         empty=""
         rows={data.files.map((f) => [
-          <button type="button" className="text-left text-blue-700 dark:text-blue-400 hover:underline" onClick={() => open(f.source ?? f.target ?? '')}>
+          <button type="button" className="text-left text-indigo-700 dark:text-indigo-400 hover:underline" onClick={() => open(f.source ?? f.target ?? '')}>
             <Mono>{f.source ?? `(nouveau) ${f.target ?? ''}`}</Mono>
           </button>,
           <Mono>{f.target ?? '—'}</Mono>,
@@ -563,13 +561,13 @@ function ExportTab({ id, overview, onExported }: { id: string; overview: Project
         La traduction vérifie la syntaxe, les imports et, vers TypeScript, JavaScript (types JSDoc) ou Java (javac), les types. L’onglet Validation compare en plus les comportements sur des cas exécutés ; son rapport est joint à l’export.
       </NoticeBanner>
       <div className={`space-y-4 p-5 ${CARD}`}>
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+        <label className="flex flex-col gap-1 text-xs font-medium text-muted">
           Nouveau répertoire de destination (optionnel, il ne doit pas exister)
           <input
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
             placeholder="Par défaut : espace de travail de CodeTranslator"
-            className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="rounded-md border border-line bg-surface px-3 py-2 font-mono text-sm text-ink focus:outline-none focus:ring-2 focus:ring-indigo-600"
           />
         </label>
         <div className="flex flex-wrap gap-3">
@@ -585,8 +583,8 @@ function ExportTab({ id, overview, onExported }: { id: string; overview: Project
         {error && <NoticeBanner tone="unavailable" title="Opération refusée">{error}</NoticeBanner>}
       </div>
       {last && (
-        <div className={`space-y-3 p-5 text-sm text-slate-700 dark:text-slate-300 ${CARD}`}>
-          <p className="font-semibold text-slate-900 dark:text-slate-100">Dernier export : {last.files} fichiers</p>
+        <div className={`space-y-3 p-5 text-sm text-ink ${CARD}`}>
+          <p className="font-semibold text-ink">Dernier export : {last.files} fichiers</p>
           <Mono>{last.path}</Mono>
           <p>{last.source_integrity.note}</p>
           <a href={exportZipUrl(id)} download className={`inline-flex items-center gap-2 ${SECONDARY}`}>
@@ -594,7 +592,7 @@ function ExportTab({ id, overview, onExported }: { id: string; overview: Project
           </a>
         </div>
       )}
-      {report && <pre className={`max-h-[560px] overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-5 text-slate-800 dark:text-slate-200 ${CARD}`}>{report}</pre>}
+      {report && <pre className={`max-h-[560px] overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-5 text-ink ${CARD}`}>{report}</pre>}
     </div>
   );
 }
@@ -670,25 +668,25 @@ export function ProjectWorkspace({ id, onClose, onSettings }: { id: string; onCl
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <button type="button" onClick={onClose} className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
+      <button type="button" onClick={onClose} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Tous les projets
       </button>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{project.name}</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            {LANGUAGE[project.source_language]} vers {LANGUAGE[project.target_language]}, depuis <Mono>{project.origin.location}</Mono>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{project.name}</h1>
+          <p className="mt-1 text-sm text-muted">
+            {languageName(project.source_language)} vers {languageName(project.target_language)}, depuis <Mono>{project.origin.location}</Mono>
             {project.origin.commit && <> (commit <Mono>{project.origin.commit.slice(0, 8)}</Mono>)</>}
           </p>
         </div>
         {(analysis.languages[project.target_language] ?? 0) > 0 && (
           <button type="button" disabled={running} className={SECONDARY} onClick={() => void act(async () => { await analyzeProject(id, other); await load(); })}>
-            Traduire plutôt vers {LANGUAGE[other]}
+            Traduire plutôt vers {languageName(other)}
           </button>
         )}
       </div>
 
-      <nav aria-label="Sections du projet" className="flex flex-wrap border-b border-slate-200 dark:border-slate-800">
+      <nav aria-label="Sections du projet" className="-mx-1 flex overflow-x-auto border-b border-line px-1">
         {TABS.map((item) => {
           const disabled = ((item.id === 'comparison' || item.id === 'validation' || item.id === 'assistance') && (!translation || running)) || (item.id === 'export' && !exportable);
           return (
@@ -700,7 +698,7 @@ export function ProjectWorkspace({ id, onClose, onSettings }: { id: string; onCl
               aria-current={tab === item.id ? 'page' : undefined}
               onClick={() => setTab(item.id)}
               className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium disabled:opacity-40 ${
-                tab === item.id ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-400'
+                tab === item.id ? 'border-indigo-600 text-indigo-700 dark:text-indigo-300' : 'border-transparent text-muted'
               }`}
             >
               {item.label}
@@ -725,7 +723,7 @@ export function ProjectWorkspace({ id, onClose, onSettings }: { id: string; onCl
                 ]}
               />
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Disponible après la traduction.</p>
+              <p className="text-sm text-muted">Disponible après la traduction.</p>
             )}
           </Section>
         </div>

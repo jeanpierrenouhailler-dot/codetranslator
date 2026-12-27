@@ -1,4 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
+import { groupBy } from '../lib/compat';
+import { languageName } from '../lib/languages';
+import { useEngine } from '../lib/useEngine';
 import { NoticeBanner } from './StatusView';
 import { ApiError, fetchDemos, importProject, importZip } from '../lib/api';
 import type { DemoInfo, ImportRequest, TargetLanguage } from '../types/project';
@@ -15,10 +18,12 @@ const ORIGINS: Array<{ id: Origin; label: string }> = [
 const DEFAULT_EXCLUDED = 'node_modules, __pycache__, .venv, venv, dist, build, coverage';
 
 const INPUT =
-  'rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600';
-const LABEL = 'flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-400';
+  'w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-indigo-600';
+const LABEL = 'flex min-w-0 flex-col gap-1 text-xs font-medium text-muted';
 
 export function ImportPanel({ onImported }: { onImported: (id: string) => void }) {
+  const engine = useEngine();
+  const targetGroups = engine.data ? groupBy(engine.data.matrix, 'target') : [];
   const [origin, setOrigin] = useState<Origin>('local');
   const [path, setPath] = useState('');
   const [url, setUrl] = useState('');
@@ -74,9 +79,9 @@ export function ImportPanel({ onImported }: { onImported: (id: string) => void }
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      className="space-y-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5"
+      className="space-y-4 rounded-xl border border-line bg-surface p-5"
     >
-      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Importer un projet</h2>
+      <h2 className="text-sm font-semibold text-ink">Importer un projet</h2>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Origine du projet">
         {ORIGINS.map((item) => (
           <button
@@ -89,8 +94,8 @@ export function ImportPanel({ onImported }: { onImported: (id: string) => void }
             }}
             className={`rounded-md border px-3 py-1.5 text-xs font-medium ${
               origin === item.id
-                ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                : 'border-line text-muted hover:bg-raised'
             }`}
           >
             {item.label}
@@ -138,13 +143,11 @@ export function ImportPanel({ onImported }: { onImported: (id: string) => void }
           Langage cible
           <select value={target} onChange={(e) => setTarget(e.target.value as TargetLanguage | '')} className={INPUT}>
             <option value="">Selon le langage dominant du projet</option>
-            <option value="typescript">TypeScript (depuis Python ou JavaScript)</option>
-            <option value="javascript">JavaScript (depuis Python)</option>
-            <option value="java">Java (depuis Python ou C#)</option>
-            <option value="cpp">C++ (depuis Python)</option>
-            <option value="rust">Rust (depuis C, C++ ou Python)</option>
-            <option value="python">Python (depuis TypeScript, Ruby, Perl, PHP, R, MATLAB, Java ou C#)</option>
-            <option value="kotlin">Kotlin (depuis Java)</option>
+            {targetGroups.map((g) => (
+              <option key={g.language} value={g.language}>
+                {languageName(g.language)} (depuis {g.others.map(languageName).join(', ')})
+              </option>
+            ))}
           </select>
         </label>
         <label className={LABEL}>
@@ -154,17 +157,17 @@ export function ImportPanel({ onImported }: { onImported: (id: string) => void }
       </div>
 
       {origin === 'github' && (
-        <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <label className="flex items-start gap-2 text-sm text-ink">
           <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />
           <span>J’autorise le téléchargement de ce dépôt depuis github.com (50 Mo maximum). L’import n’exécute pas son code.</span>
         </label>
       )}
       {error && <NoticeBanner tone="unavailable" title="Import refusé">{error}</NoticeBanner>}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-muted">
           CodeTranslator travaille sur une copie. Le projet d’origine n’est jamais modifié.
         </p>
-        <button type="submit" disabled={!ready || busy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+        <button type="submit" disabled={!ready || busy} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
           {busy ? 'Import et analyse…' : 'Importer et analyser'}
         </button>
       </div>

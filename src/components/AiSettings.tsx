@@ -5,16 +5,16 @@ import { fetchAiStatus } from '../lib/api';
 import type { AiStatus } from '../types/ai';
 import type { AppSettings } from '../types/api';
 
-const FIELD = 'rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 disabled:opacity-50';
-const LABEL = 'flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-400 max-w-md';
+const FIELD = 'rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink disabled:opacity-50';
+const LABEL = 'flex flex-col gap-1 text-xs font-medium text-muted max-w-md';
 
 function Choice({ checked, onChange, title, children }: { checked: boolean; onChange: (value: boolean) => void; title: string; children: string }) {
   return (
-    <label className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 accent-blue-600" />
+    <label className="flex items-start gap-3 text-sm text-ink">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-4 w-4 rounded border-line accent-indigo-600" />
       <span>
         <span className="font-medium block">{title}</span>
-        <span className="text-xs text-slate-500 dark:text-slate-400">{children}</span>
+        <span className="text-xs text-muted">{children}</span>
       </span>
     </label>
   );
@@ -43,8 +43,8 @@ export function AiSettings({ settings, onChange }: { settings: AppSettings; onCh
 
   const models = status?.providers.find((p) => p.provider_id === ai_provider)?.models ?? [];
   return (
-    <section className="space-y-4 border-t border-slate-200 dark:border-slate-800 pt-5">
-      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Assistance IA (facultative)</h2>
+    <section className="space-y-4 border-t border-line pt-5">
+      <h2 className="text-sm font-semibold text-ink">Assistance IA (facultative)</h2>
       <Choice checked={ai_enabled} onChange={(value) => set({ ai_enabled: value, ai_provider: value && ai_provider === 'disabled' ? 'ollama' : ai_provider })} title="Activer l’assistance IA">
         Désactivée par défaut. Le moteur de traduction n’en dépend jamais. Désactivée, aucun service n’est contacté, même local.
       </Choice>
@@ -79,7 +79,7 @@ export function AiSettings({ settings, onChange }: { settings: AppSettings; onCh
                 )}
               </label>
               {ai_provider === 'compatible' && (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-muted">
                   Clé d’accès : variable d’environnement <code className="font-mono">CODETRANSLATOR_AI_API_KEY</code>, {status?.key_present ? 'présente' : 'absente'}. Elle n’est jamais enregistrée ici. Un service distant peut être payant : voyez ses tarifs.
                 </p>
               )}

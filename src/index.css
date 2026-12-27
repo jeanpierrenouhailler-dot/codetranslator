@@ -1,6 +1,56 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * CodeTranslator palette. Neutral surfaces are variables that follow the theme, so that
+ * bg-canvas, bg-surface, border-line, text-ink and text-muted need no dark: variant.
+ * Meaning of the accents: indigo = action, violet = transformation, teal = success,
+ * amber = warning, red = real error. Language colours: src/lib/languages.ts.
+ */
+:root {
+  --ct-canvas: #f4f5fb;
+  --ct-surface: #ffffff;
+  --ct-raised: #eef0f9;
+  --ct-line: #dfe2ef;
+  --ct-ink: #151a2d;
+  --ct-muted: #535a73;
+  --ct-accent: #4f46e5;
+  --ct-transform: #7c3aed;
+  --ct-success: #0f766e;
+  --ct-warn: #b45309;
+  --ct-danger: #b91c1c;
+  color-scheme: light;
+}
+
+.dark {
+  --ct-canvas: #0b0d19;
+  --ct-surface: #12152a;
+  --ct-raised: #1a1e38;
+  --ct-line: #282d4b;
+  --ct-ink: #e9ebf7;
+  --ct-muted: #a2a8c6;
+  --ct-accent: #a5b4fc;
+  --ct-transform: #c4b5fd;
+  --ct-success: #5eead4;
+  --ct-warn: #fcd34d;
+  --ct-danger: #fca5a5;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--ct-canvas);
+  --color-surface: var(--ct-surface);
+  --color-raised: var(--ct-raised);
+  --color-line: var(--ct-line);
+  --color-ink: var(--ct-ink);
+  --color-muted: var(--ct-muted);
+  --color-accent: var(--ct-accent);
+  --color-transform: var(--ct-transform);
+  --color-success: var(--ct-success);
+  --color-warn: var(--ct-warn);
+  --color-danger: var(--ct-danger);
+}
+
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -14,7 +64,70 @@
     font-family: var(--font-sans);
   }
 
+  body {
+    background: var(--ct-canvas);
+    color: var(--ct-ink);
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ct-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* A card: the base surface of every block. */
+  .ct-card {
+    border-radius: 1rem;
+    border: 1px solid var(--ct-line);
+    background: var(--ct-surface);
+  }
+
+  /* Dashes that travel along a link of a diagram: shows a direction, never a progress. */
+  .ct-flow {
+    stroke-dasharray: 6 6;
+    animation: ct-flow 1.6s linear infinite;
+  }
+
+  .ct-rise {
+    animation: ct-rise 0.35s ease-out both;
+  }
+
+  .ct-pulse {
+    animation: ct-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes ct-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes ct-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes ct-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

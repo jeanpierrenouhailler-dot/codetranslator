@@ -16,7 +16,8 @@
     "lint": "tsc --noEmit",
     "validate": "python3 scripts/validate.py",
     "test:python": "python3 -m unittest discover -s tests -p 'test_*.py' -v",
-    "test:server": "node --test 'tests/server/*.test.ts'"
+    "test:server": "node --test 'tests/server/*.test.ts'",
+    "test:frontend": "node --test 'tests/frontend/*.test.ts'"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

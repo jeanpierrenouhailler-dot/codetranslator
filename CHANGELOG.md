@@ -1,5 +1,27 @@
 # Changelog
 
+## Non publié — Phase UI 1 : un atelier visuel et pédagogique
+
+Interface seulement : moteur, IR, connecteurs, conformité, sandbox, validation et IA inchangés ; aucune API modifiée,
+aucune dépendance ajoutée (graphiques en SVG natif). Pas de nouveau numéro de version.
+
+### Ajouté
+- Identité visuelle : palette centralisée en variables CSS (`src/index.css`, clair et sombre ; indigo pour les actions, violet pour la transformation, teal pour le succès, ambre pour les avertissements, rouge pour les vraies erreurs), une couleur par langage (`src/lib/languages.ts`), focus visible, animations réduites sous `prefers-reduced-motion`.
+- Accueil : « Le code change de langage. Pas d'idée. », trois actions (traduire, explorer un projet, comprendre une traduction), schéma animé Source → Analyse → Transformation → Cible → Vérification, sens groupés par cible lus dans la matrice du moteur (plus de liste codée en dur), chaque sens ouvrant l'espace de traduction réglé.
+- Tableau de bord : compteurs tirés des API (sens, conformité réussis/cas avec date, connecteurs, projets et historique) ; graphe des langages (liens pointillés pour les sens expérimentaux, sélection, connecteurs sans sens) ; grille de compatibilité sources × cibles (cas identiques, avertis = cas − identiques − bloqués, bloqués ; détail par construction, résultats périmés signalés, « Essayer ce sens ») ; anneau des sens par cible ou par source (« pas une mesure d'usage ») ; activité des 14 derniers jours tirée de l'historique, état vide sinon. Chaque graphique a un titre, une légende, des infobulles, ses états vide/chargement/erreur et un tableau équivalent.
+- Espace de traduction : sélecteurs de langages visuels (un sens indisponible est barré et dit pourquoi), étapes réelles Analyse → IR → Génération → Vérification → Résultat déduites de la réponse du moteur, sans pourcentage ; explications regroupées (syntaxe, hors sous-ensemble, comportement, cible, import, types) à partir des seuls diagnostics, messages du moteur conservés et diagnostics bruts disponibles ; exemples par sens (`src/lib/samples.ts`) et exemple refusé.
+- Page « Découvrir » : parcours en six étapes, « petites réussites » gardées dans le navigateur (`localStorage`, jamais envoyées), sans points ni classement ; portée de chaque sens.
+- Projets en cartes ; graphe de dépendances avec zoom (boutons, Ctrl+molette, + − 0), déplacement (souris, flèches), « Tout afficher », « Taille réelle », panneau de sélection (imports, importé par) et liste des cycles.
+- Historique en frise par jour, recherche (y compris par nom de langage), filtres statut / sens / origine, détails à la demande, « Rouvrir le sens ».
+- État du moteur en cartes (moteur, conformité, sandbox, IA, données locales, réseau) et connecteurs ; « Détails techniques » garde toutes les informations précédentes (tableau, sandbox, matrice, limites).
+- Tests `tests/frontend/ui-logic.test.ts` (32, `node --test`, `npm run test:frontend`) : logique des écrans confrontée à la matrice réelle du moteur, aux couples de `languages/registry.py` et aux totaux de `conformance.json` ; ajoutés à `npm run validate` (« tests de l'interface »).
+
+### Modifié
+- Navigation en deux groupes (Atelier, Suivi), lien d'évitement, menu mobile fermé par Échap.
+- Import de projet : cibles proposées lues dans la matrice (étaient codées en dur).
+- Écrans sans débordement horizontal à 375 px (essayé en émulation).
+- Validation locale : `npm run validate` VALIDÉ, 472 tests (440 + 32 de l'interface), aucun ignoré, ruff et mypy sans signalement.
+
 ## 0.21.0 — 2026-12-27, préversion (Phase 5 : C# → Python)
 
 Préversion publiée avec `codetranslator_0.21.0_amd64.deb` et `SHA256SUMS` : elle réunit les deux sens ajoutés depuis

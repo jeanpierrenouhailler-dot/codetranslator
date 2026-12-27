@@ -61,7 +61,7 @@ function Items({ title, items }: { title: string; items: string[] | undefined })
   if (!items?.length) return null;
   return (
     <Section title={title}>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
+      <ul className="list-disc space-y-1 pl-5 text-sm text-ink">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
     </Section>
   );
 }
@@ -85,22 +85,22 @@ function Preview({ record, onSend, onClose }: { record: AiRecord; onSend: () => 
         </NoticeBanner>
       )}
       <Section title="Contenu exact de l’envoi">
-        <pre tabIndex={0} aria-label="Données transmises" className={`max-h-96 overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-5 text-slate-800 dark:text-slate-200 ${CARD}`}>
+        <pre tabIndex={0} aria-label="Données transmises" className={`max-h-96 overflow-auto whitespace-pre-wrap p-4 font-mono text-xs leading-5 text-ink ${CARD}`}>
           {record.prompt}
         </pre>
-        <details className="text-sm text-slate-700 dark:text-slate-300">
+        <details className="text-sm text-ink">
           <summary className="cursor-pointer">Consignes fixes jointes à chaque envoi</summary>
           <pre className={`mt-2 whitespace-pre-wrap p-4 font-mono text-xs leading-5 ${CARD}`}>{record.system}</pre>
         </details>
       </Section>
       {remote && (
-        <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <label className="flex items-start gap-2 text-sm text-ink">
           <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
           <span>J’autorise l’envoi de ce contenu à {host}, pour cette demande seulement.</span>
         </label>
       )}
       {record.kind !== 'explain' && (
-        <p className="text-sm text-slate-600 dark:text-slate-400">La réponse sera compilée, puis exécutée avec votre code dans la sandbox, sans réseau. Rien ne change dans la traduction sans votre accord.</p>
+        <p className="text-sm text-muted">La réponse sera compilée, puis exécutée avec votre code dans la sandbox, sans réseau. Rien ne change dans la traduction sans votre accord.</p>
       )}
       <div className="flex flex-wrap gap-3">
         <button type="button" className={PRIMARY} disabled={remote && !confirmed} onClick={onSend}>
@@ -123,14 +123,14 @@ function Proposal({ record, onDecide }: { record: AiRecord; onDecide: (action: '
       {record.explanation && (
         <>
           <NoticeBanner tone="unavailable" title="Explication écrite par une IA, non vérifiée">Elle peut contenir des erreurs. Elle ne change rien à la traduction.</NoticeBanner>
-          <p className="text-sm text-slate-700 dark:text-slate-300">{record.explanation.summary}</p>
+          <p className="text-sm text-ink">{record.explanation.summary}</p>
           <Items title="Détails" items={record.explanation.details} />
           <Items title="Incertitudes annoncées par le modèle" items={record.explanation.uncertainties} />
         </>
       )}
       {record.checks && !record.explanation && (
         <Section title="Contrôles effectués par CodeTranslator">
-          <p className="text-sm text-slate-700 dark:text-slate-300">Niveau atteint : <Level level={record.level} /></p>
+          <p className="text-sm text-ink">Niveau atteint : <Level level={record.level} /></p>
           <DataTable
             head={['Contrôle', 'Résultat', 'Détail']}
             empty=""
@@ -172,7 +172,7 @@ function Proposal({ record, onDecide }: { record: AiRecord; onDecide: (action: '
       {record.state === 'proposed' && (
         <div className="space-y-3">
           {changed && (
-            <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+            <label className="flex items-start gap-2 text-sm text-ink">
               <input type="checkbox" className="mt-1" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
               <span>J’accepte ce code même si les contrôles montrent un comportement différent.</span>
             </label>
@@ -283,7 +283,7 @@ export function AssistancePanel({ id, onChanged, onSettings }: { id: string; onC
       {error && <NoticeBanner tone="unavailable" title="Opération refusée">{error}</NoticeBanner>}
 
       {running && (
-        <div role="status" className="flex flex-wrap items-center gap-4 text-sm text-slate-700 dark:text-slate-300">
+        <div role="status" className="flex flex-wrap items-center gap-4 text-sm text-ink">
           <button type="button" className={SECONDARY} onClick={() => void cancelProject(id).catch((err) => setError(message(err)))}>Annuler la demande</button>
           <span>{step ?? 'Démarrage…'}. Un modèle local peut prendre plusieurs minutes.</span>
         </div>
@@ -291,8 +291,8 @@ export function AssistancePanel({ id, onChanged, onSettings }: { id: string; onC
       {!running && record && (
         <div className={`space-y-5 p-5 ${CARD}`}>
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{KIND[record.kind]} pour <Mono>{record.path}</Mono></h2>
-            <button type="button" className="text-sm text-blue-700 dark:text-blue-400 hover:underline" onClick={() => setRecord(null)}>Fermer</button>
+            <h2 className="text-base font-semibold text-ink">{KIND[record.kind]} pour <Mono>{record.path}</Mono></h2>
+            <button type="button" className="text-sm text-indigo-700 dark:text-indigo-400 hover:underline" onClick={() => setRecord(null)}>Fermer</button>
           </div>
           {record.state === 'prepared'
             ? <Preview key={record.id} record={record} onSend={() => send(record)} onClose={() => decide(record, 'refuse')} />
@@ -311,7 +311,7 @@ export function AssistancePanel({ id, onChanged, onSettings }: { id: string; onC
             <span className="text-xs">{t.messages.slice(0, 2).join(' ')}{t.messages.length > 2 ? ` (+${t.messages.length - 2})` : ''}</span>,
             <div className="flex flex-wrap gap-3 text-xs font-medium">
               {([t.kind, 'explain'] as const).map((kind) => (
-                <button key={kind} type="button" disabled={busy || running || !status.ready} className="text-blue-700 dark:text-blue-400 hover:underline disabled:opacity-50" onClick={() => prepare(kind, t.path)}>
+                <button key={kind} type="button" disabled={busy || running || !status.ready} className="text-indigo-700 dark:text-indigo-400 hover:underline disabled:opacity-50" onClick={() => prepare(kind, t.path)}>
                   {{ translate: 'Une traduction', fix: 'Une correction', explain: 'Une explication' }[kind]}
                 </button>
               ))}
@@ -329,7 +329,7 @@ export function AssistancePanel({ id, onChanged, onSettings }: { id: string; onC
               <Mono>{a.elements.join(', ')}</Mono>,
               <Mono>{a.model}</Mono>,
               <span><Level level={a.level} />{a.failed.length > 0 && <span className={`block text-xs ${TONE.bad}`}>Accepté malgré des différences</span>}</span>,
-              <button type="button" disabled={busy || running} className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline disabled:opacity-50" onClick={() => void act(async () => { await callAi(id, 'rollback', { path: a.path }); setRecord(null); await load(); await onChanged(); })}>
+              <button type="button" disabled={busy || running} className="text-xs font-medium text-indigo-700 dark:text-indigo-400 hover:underline disabled:opacity-50" onClick={() => void act(async () => { await callAi(id, 'rollback', { path: a.path }); setRecord(null); await load(); await onChanged(); })}>
                 Retirer ce code
               </button>,
             ])}
@@ -341,7 +341,7 @@ export function AssistancePanel({ id, onChanged, onSettings }: { id: string; onC
           head={['Date', 'Demande', 'Modèle', 'État', 'Niveau']}
           empty="Aucune demande conservée."
           rows={data.records.map((r) => [
-            <button type="button" disabled={busy || running} className="text-left text-xs text-blue-700 dark:text-blue-400 hover:underline" onClick={() => show(r.id)}>{date(r.created_at)}</button>,
+            <button type="button" disabled={busy || running} className="text-left text-xs text-indigo-700 dark:text-indigo-400 hover:underline" onClick={() => show(r.id)}>{date(r.created_at)}</button>,
             <span className="text-xs">{KIND[r.kind]}, <Mono>{r.path}</Mono></span>,
             <span className="text-xs"><Mono>{r.destination.model}</Mono>{r.destination.remote ? ` (distant : ${r.destination.host})` : ' (local)'}</span>,
             <span className="text-xs">{STATE[r.state]}</span>,
@@ -350,7 +350,7 @@ export function AssistancePanel({ id, onChanged, onSettings }: { id: string; onC
         />
         {data.journal.length > 0 && (
           <>
-            <details className="text-sm text-slate-700 dark:text-slate-300">
+            <details className="text-sm text-ink">
               <summary className="cursor-pointer">Journal des fournisseurs utilisés ({data.journal.length})</summary>
               <div className="mt-2">
                 <DataTable
@@ -363,7 +363,7 @@ export function AssistancePanel({ id, onChanged, onSettings }: { id: string; onC
                 />
               </div>
             </details>
-            <button type="button" disabled={busy || running} className="text-sm text-blue-700 dark:text-blue-400 hover:underline disabled:opacity-50" onClick={() => void act(async () => { await callAi(id, 'clear'); setRecord(null); await load(); })}>
+            <button type="button" disabled={busy || running} className="text-sm text-indigo-700 dark:text-indigo-400 hover:underline disabled:opacity-50" onClick={() => void act(async () => { await callAi(id, 'clear'); setRecord(null); await load(); })}>
               Effacer l’historique et le journal (le code accepté reste)
             </button>
           </>

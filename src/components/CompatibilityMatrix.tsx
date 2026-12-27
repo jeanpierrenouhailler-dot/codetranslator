@@ -4,7 +4,7 @@ const TONE: Record<ConstructStatus, string> = {
   SUPPORTED: 'text-emerald-700 dark:text-emerald-400',
   PARTIAL: 'text-amber-700 dark:text-amber-400',
   UNSUPPORTED: 'text-red-700 dark:text-red-400',
-  NOT_VERIFIED: 'text-slate-500 dark:text-slate-400',
+  NOT_VERIFIED: 'text-muted',
 };
 const LABEL: Record<ConstructStatus, string> = {
   SUPPORTED: 'Pris en charge',
@@ -22,27 +22,27 @@ export function CompatibilityMatrix({ entries }: { entries: CompatibilityEntry[]
   return (
     <div className="space-y-3">
       {verified.map(({ source, target, verification: v }) => (
-        <p key={`${source}-${target}`} className="text-xs text-slate-600 dark:text-slate-400">
-          <span className="font-mono text-slate-900 dark:text-slate-100">{source} → {target}</span> : {v!.label}
+        <p key={`${source}-${target}`} className="text-xs text-muted">
+          <span className="font-mono text-ink">{source} → {target}</span> : {v!.label}
           {v!.results_current
             ? ` — ${v!.cases.passed}/${v!.cases.total} cas conformes à l’attendu, suite exécutée le ${new Date(v!.recorded_at!).toLocaleString('fr-FR')}.`
             : ` — ${v!.reason}`}
         </p>
       ))}
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+            <tr className="border-b border-line text-muted">
               <th className="py-2 pr-3 font-medium">Construction</th>
               {verified.map((e) => (
                 <th key={`${e.source}-${e.target}`} className="py-2 pr-3 font-medium font-mono">{e.source} → {e.target}</th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody className="divide-y divide-line">
             {constructs.map((id) => (
               <tr key={id}>
-                <td className="py-2 pr-3 text-slate-700 dark:text-slate-300">
+                <td className="py-2 pr-3 text-ink">
                   {verified[0].verification!.constructs.find((c) => c.id === id)!.label}
                 </td>
                 {verified.map((e) => {
@@ -56,7 +56,7 @@ export function CompatibilityMatrix({ entries }: { entries: CompatibilityEntry[]
                   return (
                     <td key={`${e.source}-${e.target}`} className="py-2 pr-3" title={detail}>
                       <span className={`font-medium ${TONE[c.status]}`}>{LABEL[c.status]}</span>
-                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">{detail}</span>
+                      <span className="block text-[11px] text-muted">{detail}</span>
                     </td>
                   );
                 })}
@@ -65,7 +65,7 @@ export function CompatibilityMatrix({ entries }: { entries: CompatibilityEntry[]
           </tbody>
         </table>
       </div>
-      <ul className="space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+      <ul className="space-y-0.5 text-[11px] text-muted">
         {(Object.keys(LABEL) as ConstructStatus[]).map((s) => (
           <li key={s}><span className={`font-medium ${TONE[s]}`}>{LABEL[s]}</span> — {statuses[s].split(' : ')[1] ?? statuses[s]}</li>
         ))}

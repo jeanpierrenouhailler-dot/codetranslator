@@ -1,174 +1,172 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
-import {
-  fetchCapabilities,
-  fetchCompatibility,
-  fetchHealth,
-  fetchLanguages,
-} from '../lib/api';
-import type {
-  CompatibilityEntry,
-  EngineCapabilities,
-  HealthResponse,
-  LanguageAdapterInfo,
-  NavSection,
-} from '../types/api';
-import { ErrorState, LoadingState, NoticeBanner } from '../components/StatusView';
+import { Boxes, CheckCircle2, FolderKanban, GitCompareArrows, History, ShieldCheck, ShieldOff } from 'lucide-react';
+import { fetchHistory } from '../lib/api';
+import type { Navigate, TranslationJobRecord } from '../types/api';
+import { ErrorState, LoadingState } from '../components/StatusView';
+import { Badge, CARD, Direction, PageHeader, RefreshButton, SECONDARY, StatCard } from '../components/ui';
+import { LanguageGraph } from '../components/charts/LanguageGraph';
+import { CompatGrid } from '../components/charts/CompatGrid';
+import { RingChart } from '../components/charts/RingChart';
+import { ActivityChart } from '../components/charts/ActivityChart';
+import { suiteTotals } from '../lib/compat';
+import { jobStatusLabel } from '../lib/history';
+import { useEngine } from '../lib/useEngine';
 
-export function DashboardView({ onNavigate }: { onNavigate: (s: NavSection) => void }) {
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [capabilities, setCapabilities] = useState<EngineCapabilities | null>(null);
-  const [languages, setLanguages] = useState<LanguageAdapterInfo[]>([]);
-  const [matrix, setMatrix] = useState<CompatibilityEntry[]>([]);
+const STATUS_TONE: Record<string, 'success' | 'muted' | 'danger' | 'warn'> = { completed: 'success', blocked: 'muted', error: 'danger' };
 
-  const load = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [h, c, l, m] = await Promise.all([
-        fetchHealth(),
-        fetchCapabilities(),
-        fetchLanguages(),
-        fetchCompatibility(),
-      ]);
-      setHealth(h);
-      setCapabilities(c);
-      setLanguages(l.languages);
-      setMatrix(m.matrix);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de contacter l’API locale.');
-    } finally {
-      setLoading(false);
-    }
+export function DashboardView({ onNavigate }: { onNavigate: Navigate }) {
+  const engine = useEngine();
+  const [jobs, setJobs] = useState<TranslationJobRecord[]>([]);
+  const [historyState, setHistoryState] = useState<'loading' | 'error' | 'ready'>('loading');
+  const [historyError, setHistoryError] = useState<string | undefined>();
+
+  const loadHistory = () => {
+    setHistoryState('loading');
+    fetchHistory(200)
+      .then((res) => {
+        setJobs(res.jobs);
+        setHistoryState('ready');
+      })
+      .catch((err: unknown) => {
+        setHistoryError(err instanceof Error ? err.message : 'Historique illisible.');
+        setHistoryState('error');
+      });
   };
 
-  useEffect(() => {
-    void load();
-  }, []);
+  useEffect(loadHistory, []);
 
-  if (loading) return <LoadingState label="Chargement du tableau de bord..." />;
-  if (error || !health || !capabilities) {
-    return <ErrorState message={error ?? 'Réponse incomplète du serveur.'} onRetry={() => void load()} />;
-  }
+  const refresh = () => {
+    engine.reload();
+    loadHistory();
+  };
 
-  const metrics = [
-    { label: 'Projets enregistrés', value: health.persistence.projects_count },
-    { label: 'Entrées d’historique', value: health.persistence.jobs_count },
-    { label: 'Connecteurs chargés', value: capabilities.registered_languages },
-    { label: 'Version schéma IR', value: health.ir_schema_version },
-  ];
+  if (engine.error) return <ErrorState message={engine.error} onRetry={refresh} />;
+  if (!engine.data) return <LoadingState label="Chargement du tableau de bord…" />;
+
+  const { health, capabilities, languages, matrix } = engine.data;
+  const totals = suiteTotals(matrix);
+  const tryDirection = (source: string, target: string) => onNavigate('translate', { source, target });
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            Tableau de bord
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Données temps réel lues depuis l’API locale et la base SQLite.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
-        >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          Actualiser
-        </button>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        eyebrow="Tableau de bord"
+        title="Ce que le moteur sait faire, aujourd’hui"
+        description="Toutes les valeurs viennent de l’API locale : la matrice du moteur, la suite de conformité et la base SQLite."
+        actions={<RefreshButton onClick={refresh} />}
+      />
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {metrics.map((metric) => (
-          <div
-            key={metric.label}
-            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5"
-          >
-            <p className="text-xs text-slate-500 dark:text-slate-400">{metric.label}</p>
-            <p className="mt-2 font-mono text-2xl font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
-              {metric.value}
-            </p>
-          </div>
-        ))}
+      <section
+        aria-label="État général"
+        className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-indigo-500/20 bg-gradient-to-r from-indigo-500/10 via-violet-500/10 to-teal-500/10 px-5 py-4 text-sm"
+      >
+        <span className="inline-flex items-center gap-2 font-semibold text-ink">
+          <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
+          Moteur {health.engine_version} prêt · IR {health.ir_schema_version}
+        </span>
+        <span className="inline-flex items-center gap-2 text-muted">
+          {health.sandbox_isolation_available ? (
+            <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
+          ) : (
+            <ShieldOff className="h-4 w-4 text-warn" aria-hidden="true" />
+          )}
+          Sandbox {health.sandbox_isolation_available ? 'disponible' : 'indisponible : exécutions refusées'}
+        </span>
+        <span className="text-muted">IA {health.ai_enabled ? `activée (${health.ai_provider})` : 'désactivée'}</span>
+        <span className="text-muted">Appels réseau {health.network_calls_allowed ? 'autorisés' : 'interdits'}</span>
       </section>
 
-      <NoticeBanner
-        tone="info"
-        title="Moteur déterministe Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java et C# → Python actif sans IA"
-      >
-        Passerelle unique : <code className="font-mono">{health.engine_source_of_truth ?? 'engine.cli'}</code> ·
-        Assistance IA : {health.ai_enabled ? 'activée (aucun envoi automatique)' : 'désactivée'} ·
-        Isolation sandbox : {health.sandbox_isolation_available ? 'disponible' : 'indisponible, exécutions refusées'}.
-      </NoticeBanner>
+      <section aria-label="Indicateurs" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Sens de traduction"
+          value={totals.directions}
+          hint={<>déclarés par le moteur</>}
+          icon={<GitCompareArrows className="h-4 w-4" />}
+          tone="transform"
+        />
+        <StatCard
+          label="Cas de conformité"
+          value={
+            <span>
+              {totals.passed}
+              <span className="text-sm font-normal text-muted"> / {totals.cases}</span>
+            </span>
+          }
+          hint={
+            totals.recordedAt
+              ? `conformes à l’attendu, suite du ${new Date(totals.recordedAt).toLocaleDateString('fr-FR')}${totals.allCurrent ? '' : ' (en partie périmée)'}`
+              : 'aucun résultat enregistré'
+          }
+          icon={<CheckCircle2 className="h-4 w-4" />}
+          tone={totals.allCurrent && totals.passed === totals.cases ? 'success' : 'warn'}
+        />
+        <StatCard
+          label="Connecteurs de langage"
+          value={capabilities.registered_languages}
+          hint={`${languages.filter((l) => l.status === 'experimental').length} expérimentaux`}
+          icon={<Boxes className="h-4 w-4" />}
+        />
+        <StatCard
+          label="Projets · historique"
+          value={
+            <span>
+              {health.persistence.projects_count} <span className="text-base font-normal text-muted">·</span> {health.persistence.jobs_count}
+            </span>
+          }
+          hint="dans la base SQLite locale"
+          icon={<FolderKanban className="h-4 w-4" />}
+          tone="muted"
+        />
+      </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Connecteurs de langage
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('engine')}
-              className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
-            >
-              Détails moteur
+      <LanguageGraph matrix={matrix} languages={languages} onPick={tryDirection} />
+
+      <CompatGrid matrix={matrix} onTry={tryDirection} />
+
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <RingChart matrix={matrix} />
+        <ActivityChart
+          jobs={jobs}
+          state={historyState}
+          error={historyError}
+          empty={
+            <div className="space-y-2">
+              <p>
+                <strong className="text-ink">Pas encore d’activité.</strong> Chaque demande de traduction est inscrite dans l’historique local :
+                elle apparaîtra ici, jour par jour.
+              </p>
+              <button type="button" onClick={() => onNavigate('translate')} className={`${SECONDARY} px-3 py-1.5 text-xs`}>
+                Faire une première traduction
+              </button>
+            </div>
+          }
+        />
+        <section className={`${CARD} space-y-3 p-4 sm:p-5`} aria-labelledby="recent-title">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="recent-title" className="text-sm font-semibold text-ink">Dernières demandes</h2>
+            <button type="button" onClick={() => onNavigate('history')} className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
+              <History className="h-3.5 w-3.5" aria-hidden="true" /> Tout l’historique
             </button>
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {languages.map((lang) => (
-              <div key={lang.language_id} className="py-3 space-y-1">
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-medium text-slate-900 dark:text-slate-100">
-                    {lang.display_name}
+          {historyState === 'ready' && jobs.length === 0 ? (
+            <p className="text-sm text-muted">L’historique est vide.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {jobs.slice(0, 6).map((job) => (
+                <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                  <Direction source={job.source_language} target={job.target_language} />
+                  <span className="flex items-center gap-2">
+                    <Badge tone={STATUS_TONE[job.status] ?? 'warn'}>{jobStatusLabel(job.status)}</Badge>
+                    <time dateTime={job.created_at} className="tabular-nums text-muted">
+                      {new Date(job.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
+                    </time>
                   </span>
-                  <span className="font-mono text-xs text-amber-700 dark:text-amber-400">
-                    {lang.status}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  ID : {lang.language_id} · v{lang.version} · Extensions : {lang.file_extensions.join(', ')}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Matrice de compatibilité (extrait)
-          </h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-                  <th className="py-2 pr-3 font-medium">Paire</th>
-                  <th className="py-2 pr-3 font-medium">Statut</th>
-                  <th className="py-2 font-medium">Vérification</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                {matrix.map((entry) => (
-                  <tr key={`${entry.source}-${entry.target}`}>
-                    <td className="py-2.5 pr-3 font-mono">
-                      {entry.source} → {entry.target}
-                    </td>
-                    <td className="py-2.5 pr-3 text-slate-500 dark:text-slate-400">{entry.status}</td>
-                    <td className="py-2.5">
-                      {entry.verification
-                        ? `${entry.verification.label} (${entry.verification.cases.passed}/${entry.verification.cases.total} cas)`
-                        : entry.conformance_tests_passed ? 'Conforme' : 'Non vérifié'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

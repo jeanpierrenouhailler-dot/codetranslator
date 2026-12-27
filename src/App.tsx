@@ -6,7 +6,9 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  ArrowRightLeft,
   Code2,
+  Compass,
   FolderKanban,
   History,
   Home,
@@ -17,7 +19,8 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import type { NavSection, ThemeMode } from './types/api';
+import type { NavSection, NavTarget, ThemeMode } from './types/api';
+import { applyLanguagePalette } from './lib/languages';
 import { HomeView } from './views/HomeView';
 import { DashboardView } from './views/DashboardView';
 import { TranslateView } from './views/TranslateView';
@@ -25,16 +28,29 @@ import { ProjectsView } from './views/ProjectsView';
 import { HistoryView } from './views/HistoryView';
 import { SettingsView } from './views/SettingsView';
 import { EngineStatusView } from './views/EngineStatusView';
+import { LearnView } from './views/LearnView';
 
-const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof Home }> = [
-  { id: 'home', label: 'Accueil', icon: Home },
-  { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-  { id: 'translate', label: 'Traduction', icon: Code2 },
-  { id: 'projects', label: 'Projets', icon: FolderKanban },
-  { id: 'history', label: 'Historique', icon: History },
-  { id: 'engine', label: 'État du moteur', icon: Activity },
-  { id: 'settings', label: 'Paramètres', icon: Settings },
+const NAV_GROUPS: Array<{ label: string; items: Array<{ id: NavSection; label: string; icon: typeof Home }> }> = [
+  {
+    label: 'Atelier',
+    items: [
+      { id: 'home', label: 'Accueil', icon: Home },
+      { id: 'translate', label: 'Traduire', icon: Code2 },
+      { id: 'projects', label: 'Projets', icon: FolderKanban },
+      { id: 'learn', label: 'Découvrir', icon: Compass },
+    ],
+  },
+  {
+    label: 'Suivi',
+    items: [
+      { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+      { id: 'history', label: 'Historique', icon: History },
+      { id: 'engine', label: 'État du moteur', icon: Activity },
+      { id: 'settings', label: 'Paramètres', icon: Settings },
+    ],
+  },
 ];
+const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 function resolveDark(mode: ThemeMode): boolean {
   if (mode === 'dark') return true;
@@ -42,8 +58,50 @@ function resolveDark(mode: ThemeMode): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
+function Brand({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex items-center gap-2.5 rounded-lg text-left">
+      <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm" aria-hidden="true">
+        <ArrowRightLeft className="h-4 w-4" />
+      </span>
+      <span className="text-base font-semibold tracking-tight text-ink">CodeTranslator</span>
+    </button>
+  );
+}
+
+function NavList({ section, onNavigate, label }: { section: NavSection; onNavigate: (s: NavSection) => void; label: string }) {
+  return (
+    <nav aria-label={label} className="flex-1 space-y-5 overflow-y-auto p-3">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.label} className="space-y-1">
+          <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{group.label}</p>
+          {group.items.map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+                  active ? 'bg-indigo-500/10 text-accent' : 'text-muted hover:bg-raised hover:text-ink'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
 export default function App() {
   const [section, setSection] = useState<NavSection>('home');
+  const [translateTarget, setTranslateTarget] = useState<NavTarget | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     const saved = window.localStorage.getItem('ct-theme');
@@ -57,6 +115,7 @@ export default function App() {
       const dark = resolveDark(themeMode);
       setIsDark(dark);
       document.documentElement.classList.toggle('dark', dark);
+      applyLanguagePalette(dark);
     };
     apply();
     window.localStorage.setItem('ct-theme', themeMode);
@@ -67,11 +126,22 @@ export default function App() {
     return () => mq.removeEventListener('change', handler);
   }, [themeMode]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen]);
+
   const activeItem = NAV_ITEMS.find((item) => item.id === section) ?? NAV_ITEMS[0];
 
-  const handleNavigate = (next: NavSection) => {
+  const handleNavigate = (next: NavSection, target?: NavTarget) => {
+    if (next === 'translate') setTranslateTarget(target ?? null);
     setSection(next);
     setMobileMenuOpen(false);
+    window.scrollTo({ top: 0 });
   };
 
   const renderView = () => {
@@ -81,11 +151,13 @@ export default function App() {
       case 'dashboard':
         return <DashboardView onNavigate={handleNavigate} />;
       case 'translate':
-        return <TranslateView isDark={isDark} />;
+        return <TranslateView key={JSON.stringify(translateTarget)} isDark={isDark} initial={translateTarget} />;
       case 'projects':
         return <ProjectsView onSettings={() => handleNavigate('settings')} />;
       case 'history':
-        return <HistoryView />;
+        return <HistoryView onNavigate={handleNavigate} />;
+      case 'learn':
+        return <LearnView onNavigate={handleNavigate} />;
       case 'settings':
         return <SettingsView themeMode={themeMode} onThemeChange={setThemeMode} />;
       case 'engine':
@@ -94,135 +166,81 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="flex h-14 items-center px-5 border-b border-slate-200 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => handleNavigate('home')}
-            className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
-          >
-            CodeTranslator
-          </button>
+    <div className="flex min-h-screen bg-canvas text-ink">
+      <a
+        href="#contenu"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-sm"
+      >
+        Aller au contenu
+      </a>
+
+      {/* Desktop sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
+        <div className="flex h-16 items-center px-5">
+          <Brand onClick={() => handleNavigate('home')} />
         </div>
-
-        <nav aria-label="Navigation principale" className="flex-1 space-y-1 p-3">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = section === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavigate(item.id)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-slate-200 dark:border-slate-800 px-5 py-3 text-xs text-slate-500 dark:text-slate-400">
-          Phase 4 · Local-first · MIT
+        <NavList section={section} onNavigate={handleNavigate} label="Navigation principale" />
+        <div className="border-t border-line px-5 py-3 text-xs leading-relaxed text-muted">
+          Moteur local et déterministe.
+          <br />
+          L’IA reste facultative.
         </div>
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-slate-900/50"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative z-50 flex w-64 max-w-[80vw] flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
-            <div className="flex h-14 items-center justify-between px-4 border-b border-slate-200 dark:border-slate-800">
-              <span className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                CodeTranslator
-              </span>
+        <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="fixed inset-0 bg-slate-950/50" onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />
+          <aside className="ct-rise relative z-50 flex w-64 max-w-[80vw] flex-col border-r border-line bg-surface">
+            <div className="flex h-16 items-center justify-between px-4">
+              <Brand onClick={() => handleNavigate('home')} />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Fermer le menu"
-                className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-lg p-1.5 text-muted hover:bg-raised"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <nav aria-label="Navigation mobile" className="flex-1 space-y-1 p-3">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = section === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleNavigate(item.id)}
-                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
+            <NavList section={section} onNavigate={handleNavigate} label="Navigation mobile" />
           </aside>
         </div>
       )}
 
-      {/* Main Column */}
+      {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur px-4 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-line bg-surface/90 px-4 backdrop-blur lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Ouvrir le menu"
-              className="rounded-md p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden"
+              className="rounded-lg p-2 text-muted hover:bg-raised lg:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <div className="truncate text-sm text-slate-500 dark:text-slate-400">
-              <span>CodeTranslator</span>
-              <span className="mx-2" aria-hidden="true">/</span>
-              <span className="font-medium text-slate-900 dark:text-slate-100">
-                {activeItem.label}
-              </span>
-            </div>
+            <p className="truncate text-sm text-muted">
+              <span className="hidden sm:inline">CodeTranslator</span>
+              <span className="mx-2 hidden sm:inline" aria-hidden="true">/</span>
+              <span className="font-medium text-ink">{activeItem.label}</span>
+            </p>
           </div>
 
           <button
             type="button"
             onClick={() => setThemeMode(isDark ? 'light' : 'dark')}
             aria-label={isDark ? 'Activer le mode clair' : 'Activer le mode sombre'}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-raised"
           >
-            {isDark ? (
-              <>
-                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-                Clair
-              </>
-            ) : (
-              <>
-                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                Sombre
-              </>
-            )}
+            {isDark ? <Sun className="h-3.5 w-3.5" aria-hidden="true" /> : <Moon className="h-3.5 w-3.5" aria-hidden="true" />}
+            {isDark ? 'Clair' : 'Sombre'}
           </button>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">{renderView()}</main>
+        <main id="contenu" tabIndex={-1} className="flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
+          {renderView()}
+        </main>
       </div>
     </div>
   );

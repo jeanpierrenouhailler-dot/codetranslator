@@ -4,8 +4,17 @@ export type NavSection =
   | 'translate'
   | 'projects'
   | 'history'
+  | 'learn'
   | 'settings'
   | 'engine';
+
+/** Optional context of a navigation: a direction to open in the translation space. */
+export interface NavTarget {
+  source?: string;
+  target?: string;
+}
+
+export type Navigate = (section: NavSection, target?: NavTarget) => void;
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 

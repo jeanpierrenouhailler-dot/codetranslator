@@ -86,6 +86,7 @@ def checks() -> list[Check]:
         Check("types TypeScript", ["npm", "run", "lint"]),
         Check("build du frontend", ["npm", "run", "build"]),
         Check("tests du serveur local", ["node", "--test", "--test-reporter=tap", "tests/server/*.test.ts"], "node"),
+        Check("tests de l'interface", ["node", "--test", "--test-reporter=tap", "tests/frontend/*.test.ts"], "node"),
     ]
     found[3:3] = [Check(name, command) for tool, (name, command) in TOOLS.items() if shutil.which(tool)]
     return found

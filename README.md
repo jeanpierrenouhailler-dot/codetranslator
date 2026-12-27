@@ -77,7 +77,9 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 | 📊 | **État du moteur** | Matrice des constructions fondée uniquement sur les résultats enregistrés de la suite de conformité. |
 | 🤖 | **Assistance IA** | Facultative, désactivée par défaut, locale (Ollama) ; chaque proposition est vérifiée puis acceptée ou refusée par vous. |
 | 💾 | **Local-first** | Projets, réglages et historiques dans SQLite, sur votre machine. |
-| 🌗 | **Interface** | React 19, Tailwind v4, modes clair et sombre. |
+| 🎓 | **Atelier visuel** | Accueil, espace de traduction en cinq étapes (analyse, IR, génération, vérification, résultat), explications tirées des seuls diagnostics du moteur, parcours « Découvrir » sans points ni classement. |
+| 🗺️ | **Tableau de bord** | Graphe des langages et grille de compatibilité construits à partir de la matrice du moteur (cas identiques, avertis, bloqués par sens), activité tirée de l'historique, chaque graphique avec son tableau équivalent. |
+| 🌗 | **Interface** | React 19, Tailwind v4, Monaco ; modes clair et sombre ; une couleur par langage ; animations réduites si le système le demande ; graphiques en SVG, sans bibliothèque. |
 
 ## ⚙️ Comment ça marche
 
@@ -1506,6 +1508,9 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
+# Tests de l'interface (logique des écrans, confrontée à la matrice réelle du moteur)
+npm run test:frontend
+
 # Suite de conformité : dix-huit sens, 2095 cas, projets traduits en parallèle (environ 6 min, sandbox requise)
 # --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
@@ -1519,7 +1524,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 440 tests, aucun ignoré, conformité 2095/2095 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 472 tests (dont 32 de l'interface), aucun ignoré, conformité 2095/2095 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -1540,7 +1545,7 @@ ou **ÉCHEC**. Dernier verdict : VALIDÉ, 440 tests, aucun ignoré, conformité 
 ├── deb/                 📦 Lanceur, service et entrée de menu du paquet Debian
 ├── shared/schemas/      📐 Schémas JSON versionnés
 ├── examples/projects/   🧪 Cinq projets de démonstration multi-fichiers
-├── tests/               ✅ Tests unitaires, sécurité, IR, connecteurs, sandbox, conformité
+├── tests/               ✅ Tests unitaires, sécurité, IR, connecteurs, sandbox, conformité, interface (tests/frontend)
 ├── scripts/             🔧 validate.py, build_deb.py, benchmark_engine.py
 └── docs/                📚 Architecture, audits, ADR, feuille de route
 ```

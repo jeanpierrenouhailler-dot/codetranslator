@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { ArrowRight, FolderKanban, Trash2 } from 'lucide-react';
+import { CARD, Direction, PageHeader, PRIMARY } from '../components/ui';
+import { languageColor } from '../lib/languages';
 import { ImportPanel } from '../components/ImportPanel';
 import { EmptyState, ErrorState, LoadingState } from '../components/StatusView';
 import { deleteProject, fetchProjects } from '../lib/api';
@@ -43,84 +45,97 @@ export function ProjectsView({ onSettings }: { onSettings: () => void }) {
     return <ProjectWorkspace key={openId} id={openId} onClose={() => setOpenId(null)} onSettings={onSettings} />;
   }
 
+  const list = loading ? (
+    <LoadingState label="Lecture des projets…" />
+  ) : error ? (
+    <ErrorState message={error} onRetry={() => void load()} />
+  ) : projects.length === 0 ? (
+    <EmptyState
+      title="Aucun projet pour l’instant"
+      description="Importez un dossier, une archive, un dépôt Git ou un projet de démonstration : vous verrez son graphe de dépendances, puis sa traduction."
+    />
+  ) : (
+    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {projects.map((project) => (
+        <li key={project.id} className={`${CARD} relative flex flex-col gap-3 overflow-hidden p-4`}>
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1"
+            style={{
+              background: `linear-gradient(90deg, ${languageColor(project.source_language ?? '')}, ${languageColor(project.target_language ?? '')})`,
+            }}
+          />
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="truncate text-sm font-semibold text-ink" title={project.name}>{project.name}</h3>
+              <p className="mt-0.5 break-all text-xs text-muted">
+                {project.imported ? project.description : 'Fiche sans fichiers, créée avant la Phase 2'}
+              </p>
+            </div>
+            <FolderKanban className="h-5 w-5 shrink-0 text-transform" aria-hidden="true" />
+          </div>
+          {project.source_language && project.target_language ? (
+            <Direction source={project.source_language} target={project.target_language} />
+          ) : (
+            <p className="text-xs text-muted">Langages non définis</p>
+          )}
+          <dl className="grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-lg bg-raised px-2 py-1.5">
+              <dt className="text-muted">Fichiers</dt>
+              <dd className="font-semibold tabular-nums text-ink">{project.files_count ?? 0}</dd>
+            </div>
+            <div className="rounded-lg bg-raised px-2 py-1.5">
+              <dt className="text-muted">Importé le</dt>
+              <dd className="font-semibold tabular-nums text-ink">{new Date(project.created_at).toLocaleDateString('fr-FR')}</dd>
+            </div>
+          </dl>
+          <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+            {project.imported ? (
+              <button type="button" onClick={() => setOpenId(project.id)} className={`${PRIMARY} px-3 py-1.5 text-xs`}>
+                Ouvrir <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <span className="text-xs text-muted">Aucun fichier à ouvrir</span>
+            )}
+            {pendingDeleteId === project.id ? (
+              <div className="inline-flex items-center gap-2">
+                <button type="button" onClick={() => void handleDelete(project.id)} className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700">
+                  Supprimer la copie
+                </button>
+                <button type="button" onClick={() => setPendingDeleteId(null)} className="rounded-lg border border-line px-2.5 py-1 text-xs text-ink">
+                  Garder
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPendingDeleteId(project.id)}
+                aria-label={`Supprimer ${project.name}`}
+                className="rounded-lg p-1.5 text-muted hover:bg-red-500/10 hover:text-danger"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Projets</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Analysez un projet complet, traduisez-le entre Python et TypeScript, de Python vers JavaScript, Java, C++ ou Rust, de JavaScript vers TypeScript, de C ou C++ vers Rust, de Ruby, de Perl, de PHP, de R, de MATLAB ou de Java vers Python, de Java vers Kotlin, de C# vers Java ou Python, puis exportez le résultat dans un nouveau dossier.
-        </p>
-      </div>
-
+    <div className="mx-auto max-w-6xl space-y-8">
+      <PageHeader
+        eyebrow="Atelier"
+        title="Projets"
+        description="Un projet entier : importez-le, explorez son graphe de dépendances, traduisez-le fichier par fichier, comparez, validez en sandbox, puis exportez le résultat dans un nouveau dossier. L’original n’est jamais modifié."
+      />
+      <section aria-labelledby="projects-title" className="space-y-3">
+        <h2 id="projects-title" className="text-base font-semibold text-ink">
+          Vos projets {projects.length > 0 && <span className="font-normal text-muted">({projects.length})</span>}
+        </h2>
+        {list}
+      </section>
       <ImportPanel onImported={setOpenId} />
-
-      {loading ? (
-        <LoadingState label="Lecture des projets…" />
-      ) : error ? (
-        <ErrorState message={error} onRetry={() => void load()} />
-      ) : projects.length === 0 ? (
-        <EmptyState title="Aucun projet" description="Importez un dossier, une archive ou un projet de démonstration pour commencer." />
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
-                <th className="px-4 py-3">Nom</th>
-                <th className="px-4 py-3">Langages</th>
-                <th className="px-4 py-3 text-right">Fichiers</th>
-                <th className="px-4 py-3">Créé le</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {projects.map((project) => (
-                <tr key={project.id}>
-                  <td className="px-4 py-3">
-                    {project.imported ? (
-                      <button type="button" onClick={() => setOpenId(project.id)} className="font-medium text-blue-700 dark:text-blue-400 hover:underline">
-                        {project.name}
-                      </button>
-                    ) : (
-                      <span className="font-medium text-slate-900 dark:text-slate-100">{project.name}</span>
-                    )}
-                    <div className="break-all text-xs text-slate-500 dark:text-slate-400">
-                      {project.imported ? project.description : 'Fiche sans fichiers, créée avant la Phase 2'}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
-                    {project.source_language ?? '—'} → {project.target_language ?? '—'}
-                  </td>
-                  <td className="px-4 py-3 text-right text-xs tabular-nums text-slate-600 dark:text-slate-400">{project.files_count ?? 0}</td>
-                  <td className="px-4 py-3 text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                    {new Date(project.created_at).toLocaleString('fr-FR')}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {pendingDeleteId === project.id ? (
-                      <div className="inline-flex items-center gap-2">
-                        <button type="button" onClick={() => void handleDelete(project.id)} className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700">
-                          Supprimer la copie
-                        </button>
-                        <button type="button" onClick={() => setPendingDeleteId(null)} className="rounded-md border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300">
-                          Garder
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setPendingDeleteId(project.id)}
-                        aria-label={`Supprimer ${project.name}`}
-                        className="rounded-md p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 }

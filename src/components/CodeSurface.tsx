@@ -66,9 +66,9 @@ export function CodeSurface({
         readOnly={readOnly}
         spellCheck={false}
         onChange={(e) => onChange?.(e.target.value)}
-        className="w-full flex-1 resize-none bg-white dark:bg-slate-950 p-4 font-mono text-xs leading-6 text-slate-800 dark:text-slate-100 focus:outline-none"
+        className="w-full flex-1 resize-none bg-surface p-4 font-mono text-xs leading-6 text-ink focus:outline-none"
       />
-      <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="border-t border-line bg-raised px-3 py-1.5 text-[11px] text-muted">
         Éditeur local de secours actif (Monaco indisponible hors-ligne ou en attente de chargement).
       </div>
     </div>
@@ -88,7 +88,7 @@ export function CodeSurface({
           value={value}
           onChange={(val) => onChange?.(val ?? '')}
           loading={
-            <div className="flex h-full items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex h-full items-center justify-center text-xs text-muted">
               Initialisation de Monaco Editor...
             </div>
           }
