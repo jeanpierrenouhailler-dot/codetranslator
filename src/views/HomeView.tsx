@@ -32,21 +32,33 @@ const PRINCIPLES = [
   },
 ];
 
+/** The directions of the engine, grouped by target (languages/registry.py, TRANSLATION_PAIRS). */
+const DIRECTIONS: { target: string; sources: string[] }[] = [
+  { target: 'Python', sources: ['TypeScript', 'Ruby', 'Perl', 'PHP', 'R', 'MATLAB', 'Java', 'C#'] },
+  { target: 'Rust', sources: ['Python', 'C', 'C++'] },
+  { target: 'TypeScript', sources: ['Python', 'JavaScript'] },
+  { target: 'Java', sources: ['Python', 'C#'] },
+  { target: 'JavaScript', sources: ['Python'] },
+  { target: 'C++', sources: ['Python'] },
+  { target: 'Kotlin', sources: ['Java'] },
+];
+
+const DIRECTION_COUNT = DIRECTIONS.reduce((total, group) => total + group.sources.length, 0);
+
 export function HomeView({ onNavigate }: HomeViewProps) {
   return (
     <div className="mx-auto max-w-5xl space-y-10">
       <section className="space-y-5 pt-2">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Phase 5 · Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java, C# → Python (sous-ensembles déterministes) · Licence MIT
+          Phase 5 · {DIRECTION_COUNT} sens de traduction, tous expérimentaux · Licence MIT
         </p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
-          CodeTranslator traduit un sous-ensemble réel entre Python et TypeScript, de Python vers JavaScript, Java, C++ et Rust, de JavaScript vers TypeScript, de C ou C++ vers Rust, de Ruby, de Perl, de PHP, de R, de MATLAB ou de Java vers Python, de Java vers Kotlin et de C# vers Java et Python.
+          Traduire du code d’un langage à l’autre, en local et sans IA.
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
-          Les deux directions passent par une source de vérité Python unique (analyse AST, IR
-          versionnée v0.3.0, génération structurée et validation cible via{' '}
-          <code className="font-mono text-sm">ast.parse</code> et{' '}
-          <code className="font-mono text-sm">tsc --noEmit --strict</code>), sans IA.
+          Un moteur déterministe analyse la source, la représente dans une IR versionnée (v0.3.0), écrit le code cible et
+          le fait vérifier par le compilateur de la cible. Chaque sens couvre un sous-ensemble de ses langages : ce que le
+          moteur ne sait pas traduire fidèlement est bloqué et expliqué, jamais deviné.
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <button
@@ -65,6 +77,35 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             Consulter l’état du moteur
           </button>
         </div>
+      </section>
+
+      <section aria-labelledby="directions-title" className="space-y-4 border-t border-slate-200 dark:border-slate-800 pt-8">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="directions-title" className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            Sens de traduction, par langage cible
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Python ↔ TypeScript dans les deux sens</p>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {DIRECTIONS.map((group, index) => (
+            <li
+              key={group.target}
+              className={`${index === 0 ? 'sm:col-span-2 ' : ''}rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3`}
+            >
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Vers {group.target}</h3>
+              <ul className="flex flex-wrap gap-1.5" aria-label={`Langages traduits vers ${group.target}`}>
+                {group.sources.map((source) => (
+                  <li
+                    key={source}
+                    className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    {source}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section
