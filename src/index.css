@@ -131,3 +131,23 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Phase UI 2: correspondences shown inside Monaco (CodeSurface highlights). */
+.ct-hl-main {
+  background: color-mix(in srgb, var(--ct-transform) 20%, transparent);
+}
+.ct-hl-related {
+  background: color-mix(in srgb, var(--ct-accent) 12%, transparent);
+}
+.ct-hl-fragment {
+  background: color-mix(in srgb, var(--ct-success) 28%, transparent);
+  border-radius: 2px;
+}
+.ct-hl-gutter-main {
+  border-left: 3px solid var(--ct-transform);
+  margin-left: 3px;
+}
+.ct-hl-gutter-related {
+  border-left: 3px solid var(--ct-accent);
+  margin-left: 3px;
+}

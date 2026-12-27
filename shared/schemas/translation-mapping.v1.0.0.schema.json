@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://codetranslator.local/schemas/translation-mapping.v1.0.0.schema.json",
+  "title": "Correspondances source → cible (translation-mapping 1.0.0)",
+  "description": "Réponse de POST /api/v1/translation/mapping. Une correspondance n'existe que si le texte écrit par le générateur pour un nœud de l'IR est retrouvé tel quel (à l'indentation près) dans le code cible, dans la partie trouvée pour le nœud qui l'englobe. Rien n'est déduit des numéros de ligne. Lignes et colonnes comptées à partir de 1 ; end_line inclus, end_column exclu.",
+  "type": "object",
+  "required": ["contract", "version", "ir_version", "status", "reason", "method", "source_language", "target_language", "translation_status", "translated_code", "entries", "summary"],
+  "properties": {
+    "contract": { "const": "translation-mapping" },
+    "version": { "const": "1.0.0" },
+    "ir_version": { "type": "string" },
+    "status": {
+      "enum": ["available", "unavailable", "not_translated"],
+      "description": "available : correspondances calculées ; unavailable : le suivi n'a pas pu être vérifié (aucune correspondance donnée) ; not_translated : pas de code cible."
+    },
+    "reason": { "type": ["string", "null"] },
+    "method": { "type": "string" },
+    "source_language": { "type": "string" },
+    "target_language": { "type": "string" },
+    "translation_status": { "type": "string" },
+    "translated_code": { "type": ["string", "null"], "description": "Le code cible auquel se rapportent les positions ; le client vérifie qu'il est identique à celui qu'il affiche." },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ir_id", "node_type", "kind", "name", "source", "parent", "state", "targets"],
+        "properties": {
+          "ir_id": { "type": "string" },
+          "node_type": { "enum": ["function", "method", "class", "statement", "variable", "constant", "import", "condition", "loop", "return", "exception", "expression", "parameter"] },
+          "kind": { "type": ["string", "null"] },
+          "name": { "type": ["string", "null"] },
+          "source": {
+            "type": "object",
+            "properties": {
+              "start": { "$ref": "#/$defs/position" },
+              "end": { "$ref": "#/$defs/position" }
+            }
+          },
+          "parent": { "type": ["string", "null"], "description": "ir_id du nœud situé dans le source qui a écrit celui-ci." },
+          "state": {
+            "enum": ["exact", "partial", "multiple", "unavailable"],
+            "description": "exact : un seul endroit ; multiple : plusieurs endroits, tous écrits pour ce nœud ; partial : texte non retrouvé seul, la cible donnée est la partie qui l'englobe ; unavailable : aucun endroit."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["start_line", "end_line"],
+              "properties": {
+                "start_line": { "type": "integer", "minimum": 1 },
+                "end_line": { "type": "integer", "minimum": 1 },
+                "start_column": { "type": "integer", "minimum": 1 },
+                "end_column": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "description": "Nombre de nœuds par état, sans les expressions ni les paramètres (gardés seulement quand ils sont exacts).",
+      "properties": {
+        "exact": { "type": "integer" },
+        "partial": { "type": "integer" },
+        "multiple": { "type": "integer" },
+        "unavailable": { "type": "integer" }
+      }
+    }
+  },
+  "$defs": {
+    "position": {
+      "type": "object",
+      "required": ["line", "column"],
+      "properties": { "line": { "type": "integer", "minimum": 1 }, "column": { "type": "integer", "minimum": 1 } }
+    }
+  }
+}

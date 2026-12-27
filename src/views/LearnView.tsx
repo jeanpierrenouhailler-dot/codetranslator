@@ -1,34 +1,55 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Circle, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Circle, EyeOff, RotateCcw, Sparkles } from 'lucide-react';
 import type { Navigate } from '../types/api';
 import { FlowDiagram } from '../components/Pipeline';
 import { Badge, CARD, LanguageDot, PageHeader, SECONDARY } from '../components/ui';
-import { MILESTONES, type MilestoneId, loadProgress, onProgressChange, resetProgress } from '../lib/progress';
+import { MILESTONES, type MilestoneId, loadProgress, nextMilestone, onProgressChange, resetProgress, setPathHidden } from '../lib/progress';
 import { availableDirections, directionLabel } from '../lib/compat';
 import { DIRECTION_SCOPE, PLATFORM_SCOPE } from '../lib/scope';
 import { useEngine } from '../lib/useEngine';
 
-const PATH: Array<{ title: string; text: string; action: string; go: Parameters<Navigate>; milestone: MilestoneId }> = [
+type Stage = 'Comprendre' | 'Explorer' | 'Approfondir';
+
+const PATH: Array<{ title: string; text: string; action: string; go: Parameters<Navigate>; milestone: MilestoneId; stage: Stage }> = [
   {
     title: 'Traduire un premier exemple',
     text: 'Ouvrez l’espace de traduction : un exemple est déjà chargé. Cliquez sur « Traduire » et regardez les cinq étapes s’allumer.',
     action: 'Traduire un exemple',
     go: ['translate', { source: 'python', target: 'typescript' }],
     milestone: 'first_translation',
+    stage: 'Comprendre',
+  },
+  {
+    title: 'Suivre une transformation',
+    text: 'Sous le résultat, « Ligne par ligne » : cliquez une instruction du source, sa forme dans la cible s’allume, avec ce qui a changé et pourquoi.',
+    action: 'Ouvrir l’espace',
+    go: ['translate', { source: 'python', target: 'typescript' }],
+    milestone: 'comparison_seen',
+    stage: 'Comprendre',
   },
   {
     title: 'Voir un refus expliqué',
-    text: 'Chargez « Exemple refusé » : une classe asynchrone, hors du sous-ensemble. Le moteur ne devine pas, il bloque et dit pourquoi.',
+    text: 'Chargez « Exemple refusé » : une construction hors du sous-ensemble. Le moteur ne devine pas, il bloque et dit pourquoi.',
     action: 'Essayer le refus',
     go: ['translate', { source: 'python', target: 'typescript' }],
     milestone: 'blocked_read',
+    stage: 'Comprendre',
   },
   {
-    title: 'Regarder l’IR',
-    text: 'Après une traduction, « Afficher l’IR produite » montre la représentation intermédiaire : la même idée, sans syntaxe de langage.',
+    title: 'Décortiquer un diagnostic',
+    text: 'Sur un diagnostic, « Comprendre » ouvre un panneau qui sépare ce que dit le moteur de l’explication générale.',
+    action: 'Ouvrir l’espace',
+    go: ['translate'],
+    milestone: 'diagnostic_understood',
+    stage: 'Comprendre',
+  },
+  {
+    title: 'Explorer l’IR',
+    text: 'Après une traduction, « Explorer l’IR » montre la représentation intermédiaire réelle, de la vue simple à la vue experte.',
     action: 'Ouvrir l’espace',
     go: ['translate'],
     milestone: 'ir_seen',
+    stage: 'Explorer',
   },
   {
     title: 'Changer de langages',
@@ -36,6 +57,23 @@ const PATH: Array<{ title: string; text: string; action: string; go: Parameters<
     action: 'Explorer les sens',
     go: ['dashboard'],
     milestone: 'three_directions',
+    stage: 'Explorer',
+  },
+  {
+    title: 'Explorer un projet',
+    text: 'Importez un projet de démonstration, onglet « Dépendances » : sélectionnez un fichier pour voir son rôle et ce qui dépend de lui.',
+    action: 'Aller aux projets',
+    go: ['projects'],
+    milestone: 'graph_explored',
+    stage: 'Explorer',
+  },
+  {
+    title: 'Expérimenter au laboratoire',
+    text: 'Modifiez un petit exemple, changez de cible, traduisez : le vrai moteur répond, rien n’est exécuté dans le navigateur.',
+    action: 'Ouvrir le laboratoire',
+    go: ['lab'],
+    milestone: 'lab_tried',
+    stage: 'Approfondir',
   },
   {
     title: 'Comparer les comportements',
@@ -43,21 +81,18 @@ const PATH: Array<{ title: string; text: string; action: string; go: Parameters<
     action: 'Ouvrir l’espace',
     go: ['translate'],
     milestone: 'sandbox_compared',
-  },
-  {
-    title: 'Explorer un projet',
-    text: 'Importez un projet de démonstration et ouvrez l’onglet « Dépendances » : zoom, déplacement, cycles visibles.',
-    action: 'Aller aux projets',
-    go: ['projects'],
-    milestone: 'graph_explored',
+    stage: 'Approfondir',
   },
 ];
+
+const STAGES: Stage[] = ['Comprendre', 'Explorer', 'Approfondir'];
 
 export function LearnView({ onNavigate }: { onNavigate: Navigate }) {
   const [progress, setProgress] = useState(loadProgress);
   const { data } = useEngine();
   useEffect(() => onProgressChange(() => setProgress(loadProgress())), []);
   const done = new Set(progress.done);
+  const next = nextMilestone(progress);
   const directions = data ? availableDirections(data.matrix) : [];
 
   return (
@@ -72,48 +107,72 @@ export function LearnView({ onNavigate }: { onNavigate: Navigate }) {
         <FlowDiagram />
       </section>
 
-      <section aria-labelledby="path-title" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="path-title" className="text-base font-semibold text-ink">Le parcours</h2>
-          <p className="flex items-center gap-2 text-xs text-muted">
-            <span aria-live="polite">{done.size} sur {MILESTONES.length} petites réussites</span>
-            {done.size > 0 && (
-              <button type="button" onClick={resetProgress} className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
-                <RotateCcw className="h-3 w-3" aria-hidden="true" /> Recommencer
-              </button>
-            )}
-          </p>
-        </div>
-        <div className="h-2 overflow-hidden rounded-full bg-raised" aria-hidden="true">
-          <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-teal-500 transition-all" style={{ width: `${(done.size / MILESTONES.length) * 100}%` }} />
-        </div>
-        <ol className="grid gap-3 md:grid-cols-2">
-          {PATH.map((step, i) => {
-            const ok = done.has(step.milestone);
-            const milestone = MILESTONES.find((m) => m.id === step.milestone)!;
-            return (
-              <li key={step.title} className={`${CARD} flex gap-3 p-4 ${ok ? 'border-teal-500/40' : ''}`}>
-                <span
-                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-semibold ${ok ? 'bg-teal-500 text-white' : 'bg-raised text-muted'}`}
-                  aria-hidden="true"
-                >
-                  {ok ? <Check className="h-4 w-4" /> : i + 1}
-                </span>
-                <div className="min-w-0 space-y-1.5">
-                  <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
-                    {step.title}
-                    {ok ? <Badge tone="success">{milestone.title}</Badge> : <span className="sr-only">(à faire)</span>}
-                  </h3>
-                  <p className="text-xs leading-relaxed text-muted">{step.text}</p>
-                  <button type="button" onClick={() => onNavigate(...step.go)} className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
-                    {step.action} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+      {progress.hidden ? (
+        <section className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-4`} aria-label="Parcours masqué">
+          <p className="text-sm text-muted">Le parcours et ses notes de découverte sont masqués. Vos étapes restent gardées dans ce navigateur.</p>
+          <button type="button" onClick={() => setPathHidden(false)} className={`${SECONDARY} text-xs`}>
+            Reprendre le parcours
+          </button>
+        </section>
+      ) : (
+        <>
+          <section aria-labelledby="path-title" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="path-title" className="text-base font-semibold text-ink">Le parcours</h2>
+              <p className="flex flex-wrap items-center gap-3 text-xs text-muted">
+                <span aria-live="polite">{done.size} sur {MILESTONES.length} petites réussites</span>
+                {done.size > 0 && (
+                  <button type="button" onClick={resetProgress} className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" /> Recommencer
                   </button>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+                )}
+                <button type="button" onClick={() => setPathHidden(true)} className="inline-flex items-center gap-1 font-medium text-muted hover:text-ink hover:underline">
+                  <EyeOff className="h-3 w-3" aria-hidden="true" /> Masquer le parcours
+                </button>
+              </p>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+              <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-teal-500 transition-all" style={{ width: `${(done.size / MILESTONES.length) * 100}%` }} />
+            </div>
+            {next && (
+              <p className="text-xs text-muted">
+                <span className="font-semibold text-ink">Suggestion, d’après ce que vous avez déjà fait : </span>
+                {next.hint}
+              </p>
+            )}
+            {STAGES.map((stage) => (
+              <div key={stage} className="space-y-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-transform">{stage}</h3>
+                <ol className="grid gap-3 md:grid-cols-2">
+                  {PATH.filter((step) => step.stage === stage).map((step) => {
+                    const i = PATH.indexOf(step);
+                    const ok = done.has(step.milestone);
+                    const milestone = MILESTONES.find((m) => m.id === step.milestone)!;
+                    return (
+                      <li key={step.title} className={`${CARD} flex gap-3 p-4 ${ok ? 'border-teal-500/40' : ''}`}>
+                        <span
+                          className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-semibold ${ok ? 'bg-teal-500 text-white' : 'bg-raised text-muted'}`}
+                          aria-hidden="true"
+                        >
+                          {ok ? <Check className="h-4 w-4" /> : i + 1}
+                        </span>
+                        <div className="min-w-0 space-y-1.5">
+                          <h4 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+                            {step.title}
+                            {ok ? <Badge tone="success">{milestone.title}</Badge> : <span className="sr-only">(à faire)</span>}
+                          </h4>
+                          <p className="text-xs leading-relaxed text-muted">{step.text}</p>
+                          <button type="button" onClick={() => onNavigate(...step.go)} className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
+                            {step.action} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            ))}
+          </section>
 
       <section aria-labelledby="wins-title" className={`${CARD} space-y-3 p-5`}>
         <h2 id="wins-title" className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -140,6 +199,9 @@ export function LearnView({ onNavigate }: { onNavigate: Navigate }) {
           })}
         </ul>
       </section>
+
+        </>
+      )}
 
       {directions.length > 0 && (
         <section aria-labelledby="scope-title" className="space-y-3">

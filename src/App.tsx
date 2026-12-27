@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import {
   Activity,
   ArrowRightLeft,
+  Beaker,
   Code2,
   Compass,
   FolderKanban,
@@ -29,6 +30,9 @@ import { HistoryView } from './views/HistoryView';
 import { SettingsView } from './views/SettingsView';
 import { EngineStatusView } from './views/EngineStatusView';
 import { LearnView } from './views/LearnView';
+import { LabView } from './views/LabView';
+import { UnderstandProvider } from './components/Understand';
+import { DiscoveryNote } from './components/DiscoveryNote';
 
 const NAV_GROUPS: Array<{ label: string; items: Array<{ id: NavSection; label: string; icon: typeof Home }> }> = [
   {
@@ -37,6 +41,7 @@ const NAV_GROUPS: Array<{ label: string; items: Array<{ id: NavSection; label: s
       { id: 'home', label: 'Accueil', icon: Home },
       { id: 'translate', label: 'Traduire', icon: Code2 },
       { id: 'projects', label: 'Projets', icon: FolderKanban },
+      { id: 'lab', label: 'Laboratoire', icon: Beaker },
       { id: 'learn', label: 'Découvrir', icon: Compass },
     ],
   },
@@ -158,6 +163,8 @@ export default function App() {
         return <HistoryView onNavigate={handleNavigate} />;
       case 'learn':
         return <LearnView onNavigate={handleNavigate} />;
+      case 'lab':
+        return <LabView isDark={isDark} />;
       case 'settings':
         return <SettingsView themeMode={themeMode} onThemeChange={setThemeMode} />;
       case 'engine':
@@ -239,7 +246,8 @@ export default function App() {
         </header>
 
         <main id="contenu" tabIndex={-1} className="flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
-          {renderView()}
+          <UnderstandProvider>{renderView()}</UnderstandProvider>
+          {section !== 'learn' && <DiscoveryNote onNavigate={handleNavigate} />}
         </main>
       </div>
     </div>

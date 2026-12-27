@@ -10,6 +10,8 @@ import type { SandboxStatus } from '../types/validation';
 import { suiteTotals, targetsOf, sourcesOf } from '../lib/compat';
 import { languageName, scopeOf } from '../lib/languages';
 import { useEngine } from '../lib/useEngine';
+import { UnderstandButton } from '../components/Understand';
+import { understandLimitation } from '../lib/understand';
 
 type Tone = 'success' | 'warn' | 'danger' | 'muted';
 
@@ -207,8 +209,11 @@ export function EngineStatusView() {
               <div key={lang.language_id} className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="font-medium text-ink">{lang.display_name}</span>
-                  <span className="font-mono text-xs text-warn">
-                    {lang.status} · conformité de l’ensemble du langage : {lang.conformance_verified ? 'oui' : 'non'}
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs text-warn">
+                      {lang.status} · conformité de l’ensemble du langage : {lang.conformance_verified ? 'oui' : 'non'}
+                    </span>
+                    <UnderstandButton build={() => understandLimitation(lang)} label="Comprendre ces limites" />
                   </span>
                 </div>
                 <ul className="list-disc space-y-1 break-words pl-5 text-xs text-muted">

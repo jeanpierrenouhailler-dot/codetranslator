@@ -176,6 +176,23 @@ describe('default server', () => {
     assert.deepEqual([escaped.status, JSON.parse(escaped.body).code], [400, 'PATH_SECURITY_ERROR']);
     assert.equal((await request(port, '/api/v1/projects/..%2f..%2fetc/overview')).status, 404);
   });
+
+  test('gives source → target correspondences without writing history (Phase UI 2)', async () => {
+    const post = (target: string, body: unknown) =>
+      request(port, target, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const before = JSON.parse((await request(port, '/api/v1/history')).body);
+    const program = { source_language: 'python', target_language: 'typescript', file_path: 'demo.py', content: 'def carre(x: int) -> int:\n    return x * x\n' };
+    const reply = await post('/api/v1/translation/mapping', program);
+    assert.equal(reply.status, 200);
+    const body = JSON.parse(reply.body);
+    assert.deepEqual([body.contract, body.version, body.status], ['translation-mapping', '1.0.0', 'available']);
+    assert.ok(body.entries.some((e: { node_type: string; state: string }) => e.node_type === 'function' && e.state === 'exact'));
+    assert.deepEqual(JSON.parse((await request(port, '/api/v1/history')).body), before);
+    assert.equal((await post('/api/v1/translation/mapping', { ...program, target_language: 'kotlin' })).status, 501);
+    assert.equal((await post('/api/v1/translation/mapping', {})).status, 422);
+    const escaped = await post('/api/v1/translation/mapping', { ...program, file_path: '../../x.py' });
+    assert.deepEqual([escaped.status, JSON.parse(escaped.body).code], [400, 'PATH_SECURITY_ERROR']);
+  });
 });
 
 describe('explicit exposure', { skip: lanAddress ? false : 'aucune interface réseau' }, () => {

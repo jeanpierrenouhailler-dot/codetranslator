@@ -33,6 +33,7 @@ import type {
   TranslationProgress,
 } from '../types/project';
 import type { SandboxStatus, ValidationResponse } from '../types/validation';
+import { FILE_STATUS } from '../lib/fileStatus';
 
 type Tab = 'tree' | 'graph' | 'analysis' | 'translation' | 'assistance' | 'comparison' | 'validation' | 'export';
 
@@ -46,23 +47,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'validation', label: 'Validation' },
   { id: 'export', label: 'Export' },
 ];
-const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'muted' }> = {
-  translatable: { label: 'Traduisible', tone: 'ok' },
-  translated: { label: 'Traduit', tone: 'ok' },
-  ai_translated: { label: 'Traduit, avec du code d’IA', tone: 'warn' },
-  depends_on_blocked: { label: 'Dépend d’un module bloqué', tone: 'warn' },
-  incomplete: { label: 'Dépend d’un module bloqué', tone: 'warn' },
-  blocked: { label: 'Bloqué', tone: 'bad' },
-  invalid: { label: 'Rejeté par la validation', tone: 'bad' },
-  unsupported_language: { label: 'Langage non pris en charge', tone: 'warn' },
-  unsupported: { label: 'Langage non pris en charge', tone: 'warn' },
-  already_target: { label: 'Déjà dans le langage cible', tone: 'muted' },
-  copied: { label: 'Copié', tone: 'muted' },
-  replaced: { label: 'Configuration remplacée', tone: 'muted' },
-  merged: { label: 'En-tête intégré aux modules', tone: 'muted' },
-  excluded: { label: 'Exclu', tone: 'muted' },
-  generated: { label: 'Généré', tone: 'muted' },
-};
+const STATUS = FILE_STATUS;
 const DEPENDENCY: Record<ExternalDependencyInfo['status'], { label: string; tone: keyof typeof TONE }> = {
   replaced: { label: 'Remplacée', tone: 'ok' },
   partial: { label: 'Partielle, à traiter', tone: 'bad' },
@@ -235,7 +220,12 @@ function GraphTab({ overview }: { overview: ProjectOverview }) {
   const { graph } = overview.analysis;
   return (
     <div className="space-y-6">
-      <DependencyGraph graph={graph} />
+      <DependencyGraph
+        graph={graph}
+        files={overview.analysis.files}
+        translated={overview.translation?.files}
+        languages={{ source: overview.project.source_language, target: overview.project.target_language }}
+      />
       {graph.cycles.length > 0 && (
         <NoticeBanner tone="unavailable" title={`${graph.cycles.length} cycle(s) d’imports`}>
           {graph.cycles.map((c) => c.join(' ↔ ')).join(' ; ')}

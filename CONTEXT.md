@@ -11,11 +11,11 @@ Point d'étape au **2026-12-27**, pour reprendre le travail sans rien perdre. À
 | **Version des sources** | **0.21.0** (C# → Python), commité (`70d0d6e`, doc `eca5b74`), poussé et **publié en préversion** (`v0.21.0`) ; puis interface de la Phase UI 1 (`13f4b76`, poussée, pas encore dans une préversion). 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`, poussés. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.21.0**, le 2026-12-27 (`v0.21.0` sur GitHub), avec `codetranslator_0.21.0_amd64.deb` (9,7 Mo) et `SHA256SUMS` : les **dix-huit sens**, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`). Précédentes : 0.19.0 (2026-12-26, seize sens), 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
-| **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours** ; **Phase UI 1** (interface visuelle et pédagogique) faite, commitée (`13f4b76`) et poussée (§2). |
+| **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours** ; **Phase UI 1** (interface visuelle et pédagogique) faite, commitée (`13f4b76`) et poussée ; **Phase UI 2** (comprendre le code : correspondances, IR, laboratoire, projets, parcours) faite, **pas encore commitée** (§2). |
 | **Moteur** | `0.21.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 18, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java, C# → Python. |
 | **Conformité** | 2095/2095 cas conformes à l'attendu, 359,7 s, enregistrés le 2026-12-27 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 472 tests en 384 s (2026-12-27, Phase UI 1 sur 0.21.0 ; 440 + 32 tests de l'interface), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 511 tests en 413 s (2026-12-27, Phase UI 2 sur 0.21.0 ; 453 + 58 tests de l'interface ; un premier passage, machine chargée, avait dépassé des délais de sandbox en Python → C++, test repassé seul puis validation complète VALIDÉ), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` **0.19.0** (installé le 2026-12-26 par l'utilisateur : `codetranslator stop`, `sudo apt install ./release/codetranslator_0.19.0_amd64.deb`, puis `codetranslator` ; service sur le port 3210, `/api/v1/health` : moteur `0.19.0-phase5`, sandbox disponible). Java → Python et C# → Python n'y sont pas : ils sont dans la préversion 0.21.0, à installer par l'utilisateur. |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -711,6 +711,33 @@ un couple l'exige.
   `03-commerce` (supprimé ensuite ; `01-calcul` intact). Non essayé : vrais téléphones et tablettes, autres
   résolutions, lecteurs d'écran ; contrastes estimés, pas mesurés.
 
+### Phase UI 2 — Comprendre le code (2026-12-27, pas encore commitée)
+- Ajout au moteur, versionné, hors des chemins de l'empreinte de conformité :
+  - `engine/explain/mapping.py`, contrat `translation-mapping` 1.0.0 (schéma dans `shared/schemas/`) ;
+  - action `translation_mapping` de `engine.cli` ;
+  - route `POST /api/v1/translation/mapping` de `server.ts`, qui n'écrit pas dans l'historique.
+  Les correspondances sont observées pendant une seconde génération, identique à la traduction, sinon rien n'est
+  donné. Les générateurs restent inchangés. Les identifiants d'une analyse refaite sont ramenés à ceux de la
+  traduction, à IR identique (le front Java numérote ses nœuds avec un compteur).
+- Interface :
+  - « Comprendre la transformation » dans l'espace de traduction et au laboratoire, avec deux vues : comparaison ligne par ligne (`TranslationInsight.tsx`) et explorateur de l'IR (`IRExplorer.tsx`) ;
+  - panneau « Comprendre cette partie » (`Understand.tsx`), où chaque phrase dit sa provenance ;
+  - laboratoire (`LabView.tsx`, `src/lib/lab.ts`) ;
+  - détail d'un fichier dans le graphe d'un projet (`ProjectFileInsight.tsx`, `src/lib/impact.ts`) ;
+  - parcours en trois temps, masquable, avec une note « Nouvelle découverte ».
+  Détail dans `CHANGELOG.md`.
+- Un exemple du laboratoire annonce son résultat par cible (statut et codes de diagnostic). Les tests le
+  revérifient contre le moteur : si le moteur change, il faut mettre `src/lib/lab.ts` à jour.
+- Tests ajoutés (`npm run validate` : VALIDÉ, 511 tests en 413 s, aucun ignoré) :
+  - `tests/test_explain_mapping.py` (12) ;
+  - `tests/frontend/understanding.test.ts` (26), qui confronte au moteur les correspondances des dix-huit sens et chaque exemple du laboratoire pour chacune de ses cibles ;
+  - route ajoutée à `tests/server/access.test.ts`.
+- Essayé dans le navigateur intégré, sur une instance à part (port 3311, base et espace de travail temporaires ; le serveur de développement du port 3000 n'a pas la nouvelle route tant qu'il n'est pas relancé) :
+  - traduction Python → TypeScript, vue ligne par ligne, panneau, passage vers l'IR ;
+  - laboratoire, dont un refus ;
+  - graphe du projet de démonstration `04-dependances` ;
+  - mode sombre et 375 px (aucun débordement).
+
 ---
 
 ## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java, Python → Rust, Java → Python et C# → Python)
@@ -1182,6 +1209,14 @@ un couple l'exige.
     `/projects` ne donne pas l'état de traduction d'un projet, l'historique ni durée ni nombre de diagnostics : les
     cartes et la frise ne les montrent donc pas (il faudrait un ajout d'API). À essayer sur de vrais appareils et
     avec un lecteur d'écran.
+
+28. **Interface (suites de la Phase UI 2)** :
+    - La référence FastAPI (`backend/`) n'a pas la route `/translation/mapping`.
+    - Les correspondances s'arrêtent aux expressions et paramètres exactement retrouvés. Une construction écrite par morceaux non contigus, ou réécrite par une passe d'abaissement, n'est que partielle, ou sans correspondance.
+    - Le panneau « Comprendre » n'appelle jamais l'IA ; l'assistance reste dans l'onglet « Assistance » d'un projet. Brancher une explication par IA, avec accord explicite, reste à faire.
+    - Le laboratoire n'a que des exemples Python, JavaScript et C. Ses traductions entrent dans l'historique.
+    - L'impact dans un projet ne suit que les imports.
+    - À essayer avec un lecteur d'écran et sur de vrais appareils.
 
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 

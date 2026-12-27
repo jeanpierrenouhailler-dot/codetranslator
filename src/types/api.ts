@@ -5,6 +5,7 @@ export type NavSection =
   | 'projects'
   | 'history'
   | 'learn'
+  | 'lab'
   | 'settings'
   | 'engine';
 

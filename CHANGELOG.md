@@ -1,5 +1,65 @@
 # Changelog
 
+## Non publié — Phase UI 2 : comprendre le code, de la traduction à la découverte
+
+Interface surtout, plus un ajout au moteur, versionné et testé : le contrat `translation-mapping` 1.0.0, pour les
+correspondances source → cible que le moteur ne donnait pas. Moteur de traduction, IR, connecteurs, conformité,
+sandbox, validation, IA et historique inchangés ; aucune API existante modifiée ; aucune dépendance ajoutée.
+
+### Ajouté
+- Contrat `translation-mapping` 1.0.0 (`engine/explain/mapping.py`, schéma `shared/schemas/translation-mapping.v1.0.0.schema.json`), action `translation_mapping` de `engine.cli` et route `POST /api/v1/translation/mapping` (mêmes contrôles que l'aperçu, rien n'est écrit dans l'historique).
+  - Méthode : le moteur traduit normalement, puis refait l'analyse et la génération en observant les méthodes des générateurs. Pour chaque appel qui reçoit un nœud de l'IR, il note le texte produit et le retrouve mot pour mot dans le code final, à l'intérieur de la partie trouvée pour l'appel parent.
+  - Un texte trouvé une seule fois donne une correspondance **exacte**. Trouvé à plusieurs endroits distincts, il donne **multiple**. Non retrouvé alors que son parent est situé, il donne **partielle** (la partie englobante). Sinon : **indisponible**.
+  - Les fragments (expressions, paramètres) ne sont gardés que s'ils sont exacts.
+  - Le code observé doit être identique à la traduction, sinon aucune correspondance n'est donnée. Les générateurs sont restaurés quoi qu'il arrive.
+  - Les identifiants de nœuds d'une analyse refaite sont ramenés à ceux de la traduction. C'est nécessaire parce que le front Java les numérote avec un compteur. L'appariement n'est gardé que si les deux IR sont identiques à leurs identifiants près.
+  - Mesuré sur l'exemple de chacun des dix-huit sens : correspondances disponibles partout, presque toutes exactes.
+    - 1 partielle en C → Rust, en C++ → Rust (le `return 0` de `main`, que Rust n'écrit pas) et en Perl → Python.
+    - 1 multiple en C# → Java et en C# → Python (`Main` et l'enveloppe `main` générée).
+- Espace de traduction, section « Comprendre la transformation », chargée à la demande :
+  - « Ligne par ligne » : deux éditeurs Monaco en lecture seule, sélection synchronisée (clic dans la source ou dans la cible, Précédent / Suivant / Réinitialiser) et mise en évidence de l'élément, de ses parties et de ses fragments.
+  - Le badge d'état reprend les états du contrat, plus « Code non encore traduit » et « Erreur de traduction ». Un clic sur une ligne sans correspondance affiche « Correspondance précise non disponible » : rien n'est relié par numéro de ligne.
+  - Explication de l'élément : ce que fait ce code, ce que le moteur a fait, ce qui a changé, ce qui est conservé, pourquoi, limites et conséquences (diagnostics situés, résultat de la vérification). Chaque phrase porte sa provenance.
+  - Les diagnostics situés mènent à l'élément qui les contient ; un tableau texte reprend toutes les correspondances.
+- Explorateur de l'IR (`src/components/IRExplorer.tsx`, `src/lib/irTree.ts`) :
+  - arbre ARIA (`tree`, flèches, Début/Fin, Entrée), enfants construits à la demande et affichés par 100 ;
+  - trois niveaux : simple, structurée, experte ;
+  - détails du nœud : version, identifiant, champ, emplacement source, état dans la cible, propriétés, provenance du module, JSON en vue experte ;
+  - passage dans les deux sens avec la comparaison ;
+  - IR vide, inconnue ou d'une autre version : dite, pas dessinée.
+- Panneau « Comprendre cette partie » (`src/components/Understand.tsx`, `src/lib/understand.ts`) :
+  - ouvert depuis l'explication d'un élément, un nœud de l'IR, chaque diagnostic (espace de traduction, laboratoire, projets), la grille de compatibilité (« Comprendre ce sens ») et les limitations des connecteurs (« Comprendre ces limites ») ;
+  - catégories : code, transformation, diagnostic, blocage, limitation, différence de langages ;
+  - chaque phrase dit sa provenance : donnée du moteur, lu dans le code produit, explication pédagogique, documentation du projet ou proposition de l'IA ; le panneau indique aussi la certitude ;
+  - une solution de rechange n'est proposée que si le moteur en donne une (`hint`) ;
+  - l'IA n'y produit rien ; le panneau dit si elle est désactivée, ou qu'elle n'existe que dans un projet, avec accord préalable.
+- Laboratoire (`src/views/LabView.tsx`, `src/lib/lab.ts`, navigation « Atelier ») : quatorze démonstrations courtes.
+  - Thèmes : variables, types, fonctions, paramètres, conditions, boucles, listes, dictionnaires, opérations, retours.
+  - Sources : Python, JavaScript et C. Deux refus voulus : un dictionnaire, une classe.
+  - Chaque exemple donne son objectif, un niveau indicatif, une explication et le résultat réel du moteur pour chaque cible ; les tests revérifient ce résultat.
+  - On peut modifier le code, changer de cible, traduire avec le vrai moteur, comparer et restaurer l'exemple. La comparaison des comportements ne passe que par la sandbox existante, avec un appel proposé.
+  - Chaque traduction du laboratoire figure dans l'historique (`laboratoire/…`).
+- Projets, onglet « Dépendances » : un fichier sélectionné montre son langage, ses lignes, son statut d'analyse et de traduction et son rôle (point d'entrée, tests, cycle, inutilisé, module utilisé).
+  - Il montre aussi ses imports (ligne et symboles), externes et introuvables compris, et ceux qui l'importent.
+  - « Si ce fichier change » : les fichiers qui en dépendent directement, indirectement (avec le fichier par lequel) et ceux dont la relation est inconnue (un import non résolu). Le panneau précise que c'est d'après les imports seulement.
+  - Il montre enfin les symboles, les diagnostics avec « Comprendre », et permet de passer d'un fichier à l'autre (`src/lib/impact.ts`, `src/components/ProjectFileInsight.tsx`).
+- Parcours « Découvrir » en trois temps (Comprendre, Explorer, Approfondir), neuf étapes.
+  - Nouvelles réussites : « Une transformation suivie », « Un diagnostic décortiqué », « Une expérience au laboratoire ».
+  - On peut masquer ou reprendre le parcours ; une suggestion part de ce qui est déjà fait.
+  - Une note « Nouvelle découverte », discrète et fermable, apparaît après une étape ; elle disparaît quand le parcours est masqué.
+  - Tout reste dans le navigateur, sans points ni classement.
+- Tests :
+  - `tests/test_explain_mapping.py` (12) ;
+  - `tests/frontend/understanding.test.ts` (26 : correspondances sur les dix-huit sens, exactes, partielles, multiples, absentes, navigation ; IR réelle, vide, inconnue, grand arbre ; provenance des explications et IA ; laboratoire confronté au moteur pour chaque cible ; absence d'`eval` et de `new Function` ; impact direct, indirect, inconnu, grand projet ; parcours) ;
+  - route ajoutée à `tests/server/access.test.ts`.
+
+### Modifié
+- `CodeSurface` : mises en évidence, position du curseur et défilement vers une ligne, tous facultatifs ; la molette fait défiler la page quand l'éditeur est au bout de son contenu.
+- Statuts de fichier de projet partagés (`src/lib/fileStatus.ts`).
+- Imports de `src/lib/understand.ts` avec extension `.ts`, comme le reste de `src/lib`.
+- `parseProgress` ne crée les champs `hidden` et `noticed` que s'ils ont été enregistrés : un état ancien se relit à l'identique.
+- Validation locale : `npm run validate` VALIDÉ, 511 tests (472 + 39), aucun ignoré, ruff et mypy sans signalement.
+
 ## Non publié — Phase UI 1, commitée (`13f4b76`) : un atelier visuel et pédagogique
 
 Interface seulement : moteur, IR, connecteurs, conformité, sandbox, validation et IA inchangés ; aucune API modifiée,

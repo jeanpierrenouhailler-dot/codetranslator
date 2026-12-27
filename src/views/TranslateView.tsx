@@ -5,6 +5,7 @@ import { ErrorState, LoadingState, NoticeBanner } from '../components/StatusView
 import { LanguagePicker, type PickerOption } from '../components/LanguagePicker';
 import { PipelineSteps } from '../components/Pipeline';
 import { Explanations } from '../components/Explanations';
+import { TranslationInsight, type InsightRequest } from '../components/TranslationInsight';
 import { Badge, CARD, PageHeader, PRIMARY, SECONDARY } from '../components/ui';
 import {
   fetchExampleIr,
@@ -43,6 +44,8 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
   const [busy, setBusy] = useState<'analyze' | 'preview' | 'ir' | null>(null);
   const [lastMode, setLastMode] = useState<'translate' | 'analyze'>('translate');
   const [outcome, setOutcome] = useState<TranslationOutcome | null>(null);
+  /** The exact request behind `outcome`: the comparison shows that source, even if the editor changed since. */
+  const [snapshot, setSnapshot] = useState<InsightRequest | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [showIrJson, setShowIrJson] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -115,6 +118,7 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
 
   const clearResult = () => {
     setOutcome(null);
+    setSnapshot(null);
     setRequestError(null);
     setShowIrJson(false);
   };
@@ -171,6 +175,7 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
     clearResult();
     try {
       setOutcome(await requestAnalysis({ source_language: sourceLang, file_path: filePath, content: sourceCode }));
+      setSnapshot({ source_language: sourceLang, target_language: targetLang, file_path: filePath, content: sourceCode });
     } catch (err) {
       setRequestError(err instanceof Error ? err.message : 'Erreur d’analyse.');
     } finally {
@@ -192,6 +197,7 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
         use_ai: false,
       });
       setOutcome(res);
+      setSnapshot({ source_language: sourceLang, target_language: targetLang, file_path: filePath, content: sourceCode });
       if (res.status === 'completed' && res.translated_code) markDirection(sourceLang, targetLang);
       if (res.blocked) markMilestone('blocked_read');
     } catch (err) {
@@ -428,7 +434,11 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
               {outcome.validation && (outcome.validation.syntax_valid !== true || outcome.validation.metadata?.isolation === 'none') && (
                 <p className={`text-xs ${outcome.validation.syntax_valid === false ? 'text-danger' : 'text-warn'}`}>{outcome.validation.message}</p>
               )}
-              <Explanations diagnostics={outcome.diagnostics} blocked={Boolean(outcome.blocked)} />
+              <Explanations
+                diagnostics={outcome.diagnostics}
+                blocked={Boolean(outcome.blocked)}
+                languages={{ source: snapshot?.source_language ?? sourceLang, target: lastMode === 'translate' ? snapshot?.target_language : undefined }}
+              />
 
               {outcome.diagnostics.length > 0 && (
                 <details className="text-xs">
@@ -467,6 +477,19 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
                   )}
                 </div>
               )}
+            </section>
+          )}
+
+          {outcome && snapshot && (outcome.ir_module || outcome.translated_code) && (
+            <section className={`${CARD} space-y-4 p-4 sm:p-5`} aria-labelledby="insight-title">
+              <div>
+                <h2 id="insight-title" className="text-sm font-semibold text-ink">Comprendre la transformation</h2>
+                <p className="mt-0.5 text-xs text-muted">
+                  Ce que devient chaque partie du code, d’après ce que le moteur a réellement écrit, et la représentation intermédiaire
+                  qu’il a construite. Rien n’est relié par simple numéro de ligne.
+                </p>
+              </div>
+              <TranslationInsight key={`${outcome.job_id ?? ''}-${snapshot.content.length}-${lastMode}`} request={snapshot} outcome={outcome} isDark={isDark} />
             </section>
           )}
 

@@ -4,6 +4,8 @@ import type { CompatibilityEntry, ConstructStatus } from '../../types/api';
 import { CONSTRUCT_LABEL, availableDirections, directionLabel, pairTotals } from '../../lib/compat';
 import { languageName } from '../../lib/languages';
 import { Badge, ChartFrame, LanguageDot, PRIMARY } from '../ui';
+import { UnderstandButton } from '../Understand';
+import { understandDirection } from '../../lib/understand';
 
 const SEGMENTS = [
   { key: 'same', label: 'Identiques', className: 'bg-teal-500' },
@@ -182,11 +184,14 @@ export function CompatGrid({
               <Badge tone="warn">{entry.status === 'experimental' ? 'Expérimental' : entry.status}</Badge>
               {totals && !totals.current && <Badge tone="danger">Résultats périmés</Badge>}
             </div>
-            {onTry && (
-              <button type="button" onClick={() => onTry(entry.source, entry.target)} className={`${PRIMARY} px-3 py-1.5 text-xs`}>
-                <Play className="h-3.5 w-3.5" aria-hidden="true" /> Essayer ce sens
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <UnderstandButton build={() => understandDirection(entry)} label="Comprendre ce sens" />
+              {onTry && (
+                <button type="button" onClick={() => onTry(entry.source, entry.target)} className={`${PRIMARY} px-3 py-1.5 text-xs`}>
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" /> Essayer ce sens
+                </button>
+              )}
+            </div>
           </div>
           {totals ? (
             <>

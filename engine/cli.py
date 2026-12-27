@@ -68,6 +68,20 @@ def _dispatch(action: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]
             code = 200
         return code, preview.to_dict()
 
+    if action == "translation_mapping":
+        from engine.explain import translation_mapping
+
+        return translation_mapping(
+            registry,
+            TranslationRequest(
+                source_language=str(payload.get("source_language", "")),
+                target_language=str(payload.get("target_language", "")),
+                file_path=str(payload.get("file_path", "untitled")),
+                content=str(payload.get("content", "")),
+                use_ai=False,
+            ),
+        )
+
     if action == "validate_ir":
         doc = payload.get("document", payload)
         if not isinstance(doc, dict):

@@ -78,6 +78,9 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 | 🤖 | **Assistance IA** | Facultative, désactivée par défaut, locale (Ollama) ; chaque proposition est vérifiée puis acceptée ou refusée par vous. |
 | 💾 | **Local-first** | Projets, réglages et historiques dans SQLite, sur votre machine. |
 | 🎓 | **Atelier visuel** | Accueil, espace de traduction en cinq étapes (analyse, IR, génération, vérification, résultat), explications tirées des seuls diagnostics du moteur, parcours « Découvrir » sans points ni classement. |
+| 🔎 | **Comprendre la transformation** | Comparaison ligne par ligne synchronisée, fondée sur les correspondances que le moteur observe pendant la génération (exactes, partielles, multiples ou absentes, jamais déduites d'un numéro de ligne) ; explorateur de l'IR réelle en trois niveaux ; panneau « Comprendre cette partie » où chaque phrase dit sa provenance. Contrat `translation-mapping` 1.0.0, `POST /api/v1/translation/mapping`. |
+| 🧫 | **Laboratoire** | Quatorze petites démonstrations à modifier et traduire avec le vrai moteur (deux refus voulus) ; résultats attendus revérifiés par les tests ; comparaison des comportements par la sandbox seulement. |
+| 🕸️ | **Exploration d'un projet** | Dans le graphe, un fichier montre son rôle, ses imports, ceux qui l'importent, ce qui en dépend directement, indirectement ou de façon inconnue, ses symboles et ses diagnostics. |
 | 🗺️ | **Tableau de bord** | Graphe des langages et grille de compatibilité construits à partir de la matrice du moteur (cas identiques, avertis, bloqués par sens), activité tirée de l'historique, chaque graphique avec son tableau équivalent. |
 | 🌗 | **Interface** | React 19, Tailwind v4, Monaco ; modes clair et sombre ; une couleur par langage ; animations réduites si le système le demande ; graphiques en SVG, sans bibliothèque. |
 
@@ -1533,6 +1536,7 @@ ou **ÉCHEC**. Dernier verdict : VALIDÉ, 472 tests (dont 32 de l'interface), au
 ├── server.ts            🚪 Serveur Express + node:sqlite (/api/v1), appelle le moteur Python
 ├── engine/              ⚙️  Moteur Python sans dépendance frontend ni IA
 │   ├── ir/              │   IR versionnée v0.3.0
+│   ├── explain/         │   correspondances source → cible (contrat translation-mapping)
 │   ├── analysis/        │   analyse, graphe de dépendances
 │   ├── project/         │   import, traduction, export de projets
 │   ├── validation/      │   règles d'équivalence sémantique

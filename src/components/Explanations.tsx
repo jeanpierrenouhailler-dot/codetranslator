@@ -1,6 +1,8 @@
 import { AlertTriangle, Info, Lightbulb, XCircle } from 'lucide-react';
 import type { DiagnosticItem } from '../types/api';
 import { SEVERITY_LABEL, explainDiagnostics } from '../lib/explain';
+import { understandDiagnostic } from '../lib/understand';
+import { UnderstandButton } from './Understand';
 
 const TONE: Record<DiagnosticItem['severity'], { icon: typeof Info; className: string }> = {
   fatal: { icon: XCircle, className: 'border-red-500/30 bg-red-500/5 text-danger' },
@@ -13,7 +15,16 @@ const TONE: Record<DiagnosticItem['severity'], { icon: typeof Info; className: s
  * The engine's diagnostics, grouped by what they mean, in plain words. Each group keeps the
  * engine's own messages and positions: the explanation never adds a fact the engine did not give.
  */
-export function Explanations({ diagnostics, blocked }: { diagnostics: DiagnosticItem[]; blocked: boolean }) {
+export function Explanations({
+  diagnostics,
+  blocked,
+  languages,
+}: {
+  diagnostics: DiagnosticItem[];
+  blocked: boolean;
+  /** When given, each message gets a « Comprendre » button (Phase UI 2). */
+  languages?: { source: string; target?: string };
+}) {
   const groups = explainDiagnostics(diagnostics);
   if (groups.length === 0) {
     return (
@@ -53,7 +64,10 @@ export function Explanations({ diagnostics, blocked }: { diagnostics: Diagnostic
                     </span>
                     {d.message}
                     {d.hint && <span className="mt-0.5 block text-muted">Piste du moteur : {d.hint}</span>}
-                    <span className="mt-0.5 block font-mono text-[10px] text-muted">{d.code}</span>
+                    <span className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] text-muted">{d.code}</span>
+                      {languages && <UnderstandButton build={() => understandDiagnostic(d, languages.source, languages.target)} />}
+                    </span>
                   </li>
                 ))}
               </ul>

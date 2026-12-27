@@ -20,6 +20,7 @@
         "GET /api/v1/translation/capabilities",
         "POST /api/v1/translation/analyze",
         "POST /api/v1/translation/preview",
+        "POST /api/v1/translation/mapping",
         "GET /api/v1/history",
         "GET /api/v1/settings",
         "PUT /api/v1/settings",

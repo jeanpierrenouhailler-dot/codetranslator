@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, Minus, Plus } from 'lucide-react';
 import { markMilestone } from '../lib/progress';
-import type { DependencyGraphData, GraphEdge } from '../types/project';
+import type { AnalyzedFile, DependencyGraphData, GraphEdge, TranslatedFile } from '../types/project';
+import { ProjectFileInsight } from './ProjectFileInsight';
 
 const NODE_W = 190;
 const NODE_H = 30;
@@ -107,8 +108,23 @@ const clean = (id: string) => id.replace(/^(ext|missing):/, '');
  * Ctrl + molette or + / − ; move by dragging the background or with the arrow keys; select a module
  * to see what it imports and who imports it. Import cycles are drawn in red and listed.
  */
-export function DependencyGraph({ graph }: { graph: DependencyGraphData }) {
-  const [selected, setSelected] = useState<string | null>(null);
+export function DependencyGraph({
+  graph,
+  files,
+  translated,
+  languages,
+}: {
+  graph: DependencyGraphData;
+  /** Optional (Phase UI 2): analysis and translation of the files, for the details of a selected module. */
+  files?: AnalyzedFile[];
+  translated?: TranslatedFile[];
+  languages?: { source: string; target: string };
+}) {
+  const [selected, setSelectedState] = useState<string | null>(null);
+  const setSelected = (id: string | null) => {
+    setSelectedState(id);
+    if (id) markMilestone('graph_explored');
+  };
   const [highlight, setHighlight] = useState<string[] | null>(null);
   const { nodes, width, height } = useMemo(() => layout(graph), [graph]);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
@@ -134,7 +150,6 @@ export function DependencyGraph({ graph }: { graph: DependencyGraphData }) {
     // A resize keeps the current view; a new graph starts again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full, size === null]);
-  useEffect(() => markMilestone('graph_explored'), []);
 
   const zoom = (factor: number) =>
     setView((v) => {
@@ -334,30 +349,30 @@ export function DependencyGraph({ graph }: { graph: DependencyGraphData }) {
         <aside className="space-y-3 rounded-xl border border-line bg-surface p-3 text-xs" aria-live="polite" aria-label="Détail de la sélection">
           {selected ? (
             <>
-              <p className="break-all font-mono text-sm font-semibold text-ink">{clean(selected)}</p>
-              {byId.get(selected)?.inCycle && <p className="font-medium text-danger">↻ Dans un cycle d’imports.</p>}
-              {byId.get(selected)?.entry && <p className="text-accent">Point d’entrée du projet.</p>}
-              {byId.get(selected)?.unused && <p className="text-muted">Importé par aucun module.</p>}
-              <div>
-                <p className="font-semibold text-ink">Importe ({imports.length})</p>
-                <ul className="mt-1 space-y-0.5">
-                  {imports.map((e, i) => (
-                    <li key={i} className={`break-all font-mono ${e.kind === 'unresolved' ? 'text-danger' : 'text-muted'}`}>
-                      {e.kind === 'internal' ? e.target : `${e.specifier} (${{ unresolved: 'introuvable', stdlib: 'bibliothèque standard', external: 'paquet externe' }[e.kind]})`}
-                    </li>
-                  ))}
-                  {imports.length === 0 && <li className="text-muted">Rien.</li>}
-                </ul>
-              </div>
-              <div>
-                <p className="font-semibold text-ink">Importé par ({importers.length})</p>
-                <ul className="mt-1 space-y-0.5">
-                  {importers.map((e, i) => (
-                    <li key={i} className="break-all font-mono text-muted">{e.source}</li>
-                  ))}
-                  {importers.length === 0 && <li className="text-muted">Personne.</li>}
-                </ul>
-              </div>
+              {byId.get(selected)?.kind === 'module' ? (
+                <ProjectFileInsight graph={graph} id={selected} files={files} translated={translated} languages={languages} onSelect={(id) => setSelected(id)} />
+              ) : (
+                <>
+                  <p className="break-all font-mono text-sm font-semibold text-ink">{clean(selected)}</p>
+                  <p className="text-muted">
+                    {byId.get(selected)?.kind === 'unresolved' ? 'Import introuvable dans le projet.' : byId.get(selected)?.kind === 'stdlib' ? 'Bibliothèque standard.' : 'Paquet externe.'}
+                  </p>
+                  <div>
+                    <p className="font-semibold text-ink">Importé par ({graph.edges.filter((e) => edgeTarget(e) === selected).length})</p>
+                    <ul className="mt-1 space-y-0.5">
+                      {graph.edges
+                        .filter((e) => edgeTarget(e) === selected)
+                        .map((e, i) => (
+                          <li key={i}>
+                            <button type="button" onClick={() => setSelected(e.source)} className="break-all text-left font-mono text-muted hover:text-accent">
+                              {e.source}
+                            </button>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                </>
+              )}
               <button type="button" onClick={() => setSelected(null)} className="font-medium text-accent hover:underline">
                 Désélectionner
               </button>

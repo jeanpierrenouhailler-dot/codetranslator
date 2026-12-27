@@ -1,5 +1,17 @@
-import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from 'react';
-import Editor from '@monaco-editor/react';
+import { Component, type ErrorInfo, type ReactNode, useEffect, useRef, useState } from 'react';
+import Editor, { type OnMount } from '@monaco-editor/react';
+
+/** A part of the code to mark: whole lines, or columns of one line (1-based, end column excluded). */
+export interface CodeHighlight {
+  startLine: number;
+  endLine: number;
+  startColumn?: number;
+  endColumn?: number;
+  tone: 'main' | 'related' | 'fragment';
+}
+
+type MonacoEditor = Parameters<OnMount>[0];
+type MonacoApi = Parameters<OnMount>[1];
 
 interface CodeSurfaceProps {
   value: string;
@@ -9,6 +21,12 @@ interface CodeSurfaceProps {
   readOnly?: boolean;
   height?: string;
   ariaLabel: string;
+  /** Optional marks (Phase UI 2). Without them the editor behaves as before. */
+  highlights?: CodeHighlight[];
+  /** Called when the person moves the cursor (click or keyboard), with 1-based line and column. */
+  onCursor?: (line: number, column: number) => void;
+  /** Scrolls to this line when `key` changes. */
+  reveal?: { line: number; key: number } | null;
 }
 
 class MonacoErrorBoundary extends Component<
@@ -44,8 +62,71 @@ export function CodeSurface({
   readOnly = false,
   height = '380px',
   ariaLabel,
+  highlights,
+  onCursor,
+  reveal,
 }: CodeSurfaceProps) {
   const [useFallback, setUseFallback] = useState(false);
+  const editorRef = useRef<MonacoEditor | null>(null);
+  const monacoRef = useRef<MonacoApi | null>(null);
+  const decorations = useRef<ReturnType<MonacoEditor['createDecorationsCollection']> | null>(null);
+  const cursorRef = useRef(onCursor);
+  cursorRef.current = onCursor;
+  const fallbackRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const applyHighlights = () => {
+    const editor = editorRef.current;
+    const monaco = monacoRef.current;
+    if (!editor || !monaco) return;
+    const marks = (highlights ?? []).map((h) => {
+      const inline = h.startColumn !== undefined && h.endColumn !== undefined;
+      return {
+        range: new monaco.Range(h.startLine, inline ? h.startColumn! : 1, h.endLine, inline ? h.endColumn! : 1),
+        options: inline
+          ? { inlineClassName: h.tone === 'fragment' ? 'ct-hl-fragment' : h.tone === 'main' ? 'ct-hl-main' : 'ct-hl-related' }
+          : {
+              isWholeLine: true,
+              className: h.tone === 'main' ? 'ct-hl-main' : h.tone === 'related' ? 'ct-hl-related' : 'ct-hl-fragment',
+              linesDecorationsClassName: h.tone === 'related' ? 'ct-hl-gutter-related' : 'ct-hl-gutter-main',
+            },
+      };
+    });
+    if (!decorations.current) decorations.current = editor.createDecorationsCollection(marks);
+    else decorations.current.set(marks);
+  };
+
+  useEffect(applyHighlights, [highlights]);
+
+  useEffect(() => {
+    if (!reveal) return;
+    const editor = editorRef.current;
+    if (editor) {
+      editor.revealLineInCenterIfOutsideViewport(reveal.line);
+    } else if (fallbackRef.current) {
+      const lineHeight = 24;
+      fallbackRef.current.scrollTop = Math.max(0, (reveal.line - 3) * lineHeight);
+    }
+  }, [reveal]);
+
+  const handleMount: OnMount = (editor, monaco) => {
+    editorRef.current = editor;
+    monacoRef.current = monaco;
+    editor.onDidChangeCursorPosition((event: { position: { lineNumber: number; column: number }; source: string }) => {
+      // Only moves made by the person: a program edit (value change) does not select anything.
+      if (event.source === 'mouse' || event.source === 'keyboard') {
+        cursorRef.current?.(event.position.lineNumber, event.position.column);
+      }
+    });
+    applyHighlights();
+  };
+
+  const fallbackCursor = () => {
+    const area = fallbackRef.current;
+    if (!area || !cursorRef.current) return;
+    const before = area.value.slice(0, area.selectionStart);
+    const rows = before.split('\n');
+    cursorRef.current(rows.length, rows[rows.length - 1].length + 1);
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -61,7 +142,10 @@ export function CodeSurface({
   const fallbackTextarea = (
     <div className="flex flex-col" style={{ height }}>
       <textarea
+        ref={fallbackRef}
         aria-label={ariaLabel}
+        onClick={onCursor ? fallbackCursor : undefined}
+        onKeyUp={onCursor ? fallbackCursor : undefined}
         value={value}
         readOnly={readOnly}
         spellCheck={false}
@@ -87,6 +171,7 @@ export function CodeSurface({
           theme={isDark ? 'vs-dark' : 'vs'}
           value={value}
           onChange={(val) => onChange?.(val ?? '')}
+          onMount={handleMount}
           loading={
             <div className="flex h-full items-center justify-center text-xs text-muted">
               Initialisation de Monaco Editor...
@@ -99,6 +184,8 @@ export function CodeSurface({
             fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
             lineNumbers: 'on',
             scrollBeyondLastLine: false,
+            // Once the editor is scrolled to its end, the wheel scrolls the page instead of being trapped.
+            scrollbar: { alwaysConsumeMouseWheel: false },
             automaticLayout: true,
             tabSize: 2,
             wordWrap: 'on',

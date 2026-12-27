@@ -38,6 +38,7 @@ const ALLOWED_ENGINE_ACTIONS = new Set([
   'compatibility',
   'analyze',
   'translate',
+  'translation_mapping',
   'validate_ir',
   'project_demos',
   'project_import',
@@ -518,6 +519,40 @@ api.post('/translation/preview', async (req: Request, res: Response, next: NextF
       file_path: safeFilePath,
       ...out.body,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Source → target correspondences (contract translation-mapping 1.0.0, Phase UI 2). Read-only: the
+ * engine translates the code again while following its generator; nothing is written to the history.
+ */
+api.post('/translation/mapping', async (req: Request, res: Response, next: NextFunction) => {
+  const parsed = previewTranslationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({
+      error: 'Requête de correspondances invalide.',
+      details: parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
+    });
+    return;
+  }
+  const safeFilePath = validateSafeRelativePath(parsed.data.file_path);
+  if (!safeFilePath) {
+    res.status(400).json({
+      error: 'Chemin de fichier refusé par la politique de sécurité.',
+      code: 'PATH_SECURITY_ERROR',
+    });
+    return;
+  }
+  try {
+    const out = await callPythonEngine('translation_mapping', {
+      source_language: parsed.data.source_language,
+      target_language: parsed.data.target_language,
+      file_path: safeFilePath,
+      content: parsed.data.content,
+    });
+    res.status(out.http_status).json(out.body);
   } catch (err) {
     next(err);
   }

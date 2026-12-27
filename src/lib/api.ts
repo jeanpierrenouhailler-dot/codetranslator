@@ -21,6 +21,7 @@ import type {
 } from '../types/project';
 import type { AiProgress, AiStatus } from '../types/ai';
 import type { CallCase, SandboxStatus, ValidationProgressResponse, ValidationResponse } from '../types/validation';
+import type { TranslationMapping } from '../types/mapping';
 
 const API_BASE = '/api/v1';
 
@@ -147,6 +148,25 @@ export async function requestTranslationPreview(input: {
   const data = (await response.json()) as TranslationOutcome;
   if (!response.ok && response.status !== 501 && response.status !== 422) {
     throw new ApiError(data.message || 'Erreur lors de la prévisualisation.', response.status);
+  }
+  return data;
+}
+
+/** Correspondences source → target (read-only, no history entry). */
+export async function requestTranslationMapping(input: {
+  source_language: string;
+  target_language: string;
+  file_path: string;
+  content: string;
+}): Promise<TranslationMapping> {
+  const response = await fetch(`${API_BASE}/translation/mapping`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = (await response.json()) as TranslationMapping & { error?: string };
+  if (!response.ok && response.status !== 501) {
+    throw new ApiError(data.error || 'Correspondances indisponibles.', response.status);
   }
   return data;
 }
