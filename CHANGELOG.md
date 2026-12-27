@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.21.0 — 2026-12-27, commitée (`70d0d6e`), non publiée (Phase 5 : C# → Python)
+## 0.21.0 — 2026-12-27, préversion (Phase 5 : C# → Python)
+
+Préversion publiée avec `codetranslator_0.21.0_amd64.deb` et `SHA256SUMS` : elle réunit les deux sens ajoutés depuis
+0.19.0 (Java → Python 0.20.0, C# → Python 0.21.0), soit **dix-huit sens** en tout.
+
+### Publication
+- `npm run build:deb` : paquet de 9,7 Mo, déballé et lancé avec un dossier personnel vide (moteur `0.21.0-phase5`, sandbox disponible) ; dans chacun des dix-huit sens, un fichier est traduit, compilé et exécuté des deux côtés en sandbox : `no_difference` partout.
+- Installation simulée par `apt-get -s` : mise à jour 0.19.0 → 0.21.0 acceptée, dépendances inchangées.
+- `SHA256SUMS` : `f28c43ae8353b7f12a7709c44eb61174f8fc7060a671fa51b3d2ea4bf6639945`.
+
 
 ### Ajouté
 - C# → Python, pour un fichier ou un projet, sans installation : le front C# de C# → Java est réutilisé. Générateur `languages/python/from_csharp.py` (`CSharpPythonGenerator`, sous-classe de `JavaPythonGenerator`), choisi par le connecteur Python quand l'IR vient de C#. Les noms de C# sont gardés (`Total`, `Add`, `Main`) ; un nom que Python réserve prend un `_` final.
@@ -17,7 +26,7 @@
 ### Modifié
 - `JavaPythonGenerator` : points d'extension `RUNTIME_FILES`, `RUNTIME_TITLE`, `RECURSION_LIMIT`, `recursion_warning`, `caught` (sortie de Java → Python inchangée) ; `runtime_code` lit plusieurs fichiers de runtime.
 - Front C# : `parse_csharp_project(…, target)` et `CSharpAdapter.parse_project_to_ir(…, target)` choisissent les règles de la cible ; un fichier traduit seul garde celles de Java.
-- Paquet Debian : exemple C# → Python ajouté aux vérifications de `npm run build:deb`, description à dix-huit sens (paquet pas encore construit en 0.21.0).
+- Paquet Debian : exemple C# → Python ajouté aux vérifications de `npm run build:deb`, description à dix-huit sens (construit et vérifié pour la préversion, voir « Publication »).
 - Moteur `0.21.0-phase5`.
 
 ### Corrigé
@@ -25,7 +34,7 @@
 - Harnais C# : la sortie capturée passe par UTF-8 comme sur une vraie console (une moitié de paire de substitution isolée devient U+FFFD) ; avant, le rapport de la suite ne pouvait pas s'écrire.
 - Essai dans l'application (avant commit) : un projet `Geo/Compte.cs` + `Program.cs` était refusé par la règle des espaces de noms propre à Java ; ajouté au catalogue (`secondary_classes`).
 
-## 0.20.0 — 2026-12-27, commitée (`c8b29e3`), non publiée (Phase 5 : Java → Python)
+## 0.20.0 — 2026-12-27, commitée (`c8b29e3`), publiée avec la préversion 0.21.0 (Phase 5 : Java → Python)
 
 ### Ajouté
 - Java → Python, pour un fichier ou un projet, sans installation : le front Java de Java → Kotlin (`languages/java/source/`) est réutilisé tel quel. Générateur `languages/python/from_java.py` (`JavaPythonGenerator`), choisi par le connecteur Python quand l'IR vient de Java.

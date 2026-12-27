@@ -8,15 +8,15 @@ Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.21.0** (C# → Python), commité (`70d0d6e`) et poussé, pas encore publié en préversion. 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`, poussés. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
-| **Dernière préversion publiée** | **0.19.0**, le 2026-12-26 (`v0.19.0` sur GitHub), avec `codetranslator_0.19.0_amd64.deb` (9,7 Mo) et `SHA256SUMS` : les **seize sens**, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`). Précédentes : 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
+| **Version des sources** | **0.21.0** (C# → Python), commité (`70d0d6e`, doc `eca5b74`), poussé et **publié en préversion** (`v0.21.0`). 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`, poussés. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
+| **Dernière préversion publiée** | **0.21.0**, le 2026-12-27 (`v0.21.0` sur GitHub), avec `codetranslator_0.21.0_amd64.deb` (9,7 Mo) et `SHA256SUMS` : les **dix-huit sens**, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`). Précédentes : 0.19.0 (2026-12-26, seize sens), 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
 | **Moteur** | `0.21.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 18, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java, C# → Python. |
 | **Conformité** | 2095/2095 cas conformes à l'attendu, 359,7 s, enregistrés le 2026-12-27 (`engine/conformance/results/conformance.json`). |
 | **Dernière validation** | `npm run validate` : **VALIDÉ**, 440 tests en 397 s (2026-12-27, 0.21.0), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
-| **Paquet installé sur la machine** | `codetranslator` **0.19.0** (installé le 2026-12-26 par l'utilisateur : `codetranslator stop`, `sudo apt install ./release/codetranslator_0.19.0_amd64.deb`, puis `codetranslator` ; service sur le port 3210, `/api/v1/health` : moteur `0.19.0-phase5`, sandbox disponible). Java → Python et C# → Python n'y sont pas : ils viendront avec la prochaine préversion. |
+| **Paquet installé sur la machine** | `codetranslator` **0.19.0** (installé le 2026-12-26 par l'utilisateur : `codetranslator stop`, `sudo apt install ./release/codetranslator_0.19.0_amd64.deb`, puis `codetranslator` ; service sur le port 3210, `/api/v1/health` : moteur `0.19.0-phase5`, sandbox disponible). Java → Python et C# → Python n'y sont pas : ils sont dans la préversion 0.21.0, à installer par l'utilisateur. |
 
 ### Détail de la suite de conformité (dernière exécution)
 
@@ -812,6 +812,13 @@ un couple l'exige.
 
 ### 5.1 📦 Paquet et release (priorité)
 
+0. **Préversion 0.21.0 : publiée** le 2026-12-27 (`v0.21.0`, dix-huit sens). `npm run build:deb` a construit
+   `release/codetranslator_0.21.0_amd64.deb` (9,7 Mo, 59 s), l'a déballé et lancé avec un dossier personnel vide
+   (moteur `0.21.0-phase5`, sandbox disponible), puis a traduit, compilé et exécuté des deux côtés en sandbox un
+   fichier par sens : `no_difference` dans les dix-huit. Installation simulée par `apt-get -s` : mise à jour
+   0.19.0 → 0.21.0 acceptée. `SHA256SUMS` de la release : `f28c43ae8353b7f12a7709c44eb61174f8fc7060a671fa51b3d2ea4bf6639945` (écrit à part : le `release/SHA256SUMS` local n'a
+   pas été modifié). Pas encore installée par l'utilisateur ; ensuite, essayer sur le service installé Java → Python
+   et C# → Python (le service doit trouver `java` et `/usr/share/dotnet`), ainsi que les cinq sens du point 1.
 1. **Préversion 0.19.0 : publiée** le 2026-12-26 (`v0.19.0`, seize sens). `npm run build:deb` a construit
    `release/codetranslator_0.19.0_amd64.deb` (9,7 Mo, environ 1 min), l'a déballé et lancé avec un dossier personnel
    vide (moteur `0.19.0-phase5`, sandbox disponible), puis a traduit, compilé et exécuté des deux côtés en sandbox un
@@ -836,8 +843,7 @@ un couple l'exige.
    le `rustc` de rustup (`~/.cargo/bin` et `~/.local/bin` ajoutés après les dossiers du système). Installée le
    2026-12-24 (mise à jour 0.5.1 → 0.14.0 par `sudo apt install` ; avis sans conséquence d'apt : le `.deb` du dossier
    personnel est lu en root, `_apt` n'y ayant pas accès) et essayée : les onze sens passent sur le service installé.
-1 ter. **Prochaine préversion** (0.21.0 ou plus, dix-huit sens au moins : Java → Python et C# → Python y sont déjà
-   préparés dans `SNIPPETS` et la description) : à chaque nouveau couple, ajouter un exemple à `SNIPPETS` de `scripts/build_deb.py`,
+1 ter. **Prochaine préversion** (après 0.21.0) : à chaque nouveau couple, ajouter un exemple à `SNIPPETS` de `scripts/build_deb.py`,
    le paquet du langage à `Suggests`, et passer la description au nouveau nombre de sens ; publier quand
    l'utilisateur le demande (tag `vX.Y.Z`, release GitHub en préversion avec le `.deb` et `SHA256SUMS`).
 2. **Finir l'essai du paquet installé** : `codetranslator`, `status`, le service et le dossier de données
@@ -1165,7 +1171,8 @@ un couple l'exige.
 7. ✅ **Préversion 0.19.0 publiée** (seize sens, §5.1 point 1) et installée par l'utilisateur ; reste à essayer les
    cinq sens nouveaux sur le service installé.
 8. ✅ **Java → Python** (0.20.0) fait, validé localement, commité (`c8b29e3`) et poussé.
-9. ✅ **C# → Python** (0.21.0) fait, validé localement (VALIDÉ, 440 tests, 2095/2095 cas), commité (`70d0d6e`) et poussé.
+9. ✅ **C# → Python** (0.21.0) fait, validé localement (VALIDÉ, 440 tests, 2095/2095 cas), commité (`70d0d6e`) et poussé ;
+   **préversion 0.21.0 publiée** (dix-huit sens), à installer et essayer par l'utilisateur.
 10. 🟣 **Kotlin → Java** proposé ensuite (aucune installation : `kotlinc` et `javac` présents ; premier analyseur
    Kotlin, sous-ensemble symétrique de celui de Java → Kotlin) ; puis les autres couples entre langages présents
    (§5.4, point 17 bis), et ceux qui demandent une installation (point 18), un à la fois, avec accord avant chaque
