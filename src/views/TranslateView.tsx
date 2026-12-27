@@ -146,7 +146,7 @@ int main(void) {
 }
 `;
 
-const JAVA_SAMPLE = `// Exemple : Java -> Kotlin ; classes, exceptions et conversions implicites deviennent du Kotlin de la même JVM
+const JAVA_SAMPLE = `// Exemple : Java -> Kotlin ou Python ; classes, exceptions et conversions implicites gardent la sémantique de Java 21
 import java.util.ArrayList;
 import java.util.List;
 
@@ -654,7 +654,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python et C# → Java (sans IA), avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python et C# → Java (sans IA), avec validation cible réelle.
           </p>
         </div>
         <div
@@ -743,7 +743,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 <option value="java" disabled={!['python', 'csharp'].includes(sourceLang)}>Java (depuis Python ou C#)</option>
                 <option value="cpp" disabled={sourceLang !== 'python'}>C++ (depuis Python)</option>
                 <option value="rust" disabled={!['c', 'cpp', 'python'].includes(sourceLang)}>Rust (depuis C, C++ ou Python)</option>
-                <option value="python" disabled={['javascript', 'c', 'cpp', 'java', 'csharp'].includes(sourceLang)}>Python (depuis TypeScript, Ruby, Perl, PHP, R ou MATLAB)</option>
+                <option value="python" disabled={['javascript', 'c', 'cpp', 'csharp'].includes(sourceLang)}>Python (depuis TypeScript, Ruby, Perl, PHP, R, MATLAB ou Java)</option>
                 <option value="kotlin" disabled={sourceLang !== 'java'}>Kotlin (depuis Java)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
@@ -991,6 +991,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
               className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
             >
               Java → Kotlin
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('java');
+                setTargetLang('python');
+                setFilePath('examples/Notes.java');
+                setSourceCode(JAVA_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              Java → Python
             </button>
             <span aria-hidden="true">·</span>
             <button

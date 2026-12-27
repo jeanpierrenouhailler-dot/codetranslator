@@ -412,7 +412,8 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
             if directory and f"{directory}/__init__.py" not in taken:
                 files[f"{directory}/__init__.py"] = ""
 
-    suffix, tool = {"ruby": (".rb", "ruby"), "perl": (".pl", "perl"), "php": (".php", "php"), "r": (".R", "Rscript"), "matlab": (".m", "octave-cli")}.get(model.source_language, (".ts", "node"))
+    suffix, tool = {"ruby": (".rb", "ruby"), "perl": (".pl", "perl"), "php": (".php", "php"), "r": (".R", "Rscript"), "matlab": (".m", "octave-cli"),
+                    "java": (".java", "java")}.get(model.source_language, (".ts", "node"))
     entries: dict[str, str] = {}
     for entry in model.graph.entry_points:
         path = entry["path"]
@@ -428,7 +429,11 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
         path = entry["path"]
         key = path.removesuffix(suffix)
         if path not in declared:
-            record = {"name": path, "origin": path, "command": f"{tool} {path}"}
+            command = f"{tool} {path}"
+            if model.source_language == "java":  # the whole project compiled, then the class of main run
+                main = _java_main_class(model, path) or posixpath.basename(path).removesuffix(".java")
+                command = f"javac -d out {' '.join(sorted(model.modules))} && java -cp out {main}"
+            record = {"name": path, "origin": path, "command": command}
             launches.append(_launch_record(record, f"python {runner} {key}" if key in entries else None))
     if entries:
         files[runner] = (
@@ -447,15 +452,18 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
     if tests:
         runner_path = model.layout.unique("run_tests.py", taken | set(files))
         cases = [
-            f'    ("{model.layout.paths[t].removesuffix(".py").replace("/", ".")}", "{fn}"),'
+            f'    ("{model.layout.paths[t].removesuffix(".py").replace("/", ".")}", "{_python_test_name(model, t, fn)}"),'
             for t in tests for fn in _test_functions(model, t)
         ]
+        java = model.source_language == "java"  # a test is a static method of the class: Class.testX
         files[runner_path] = "\n".join([
             '"""Exécute les fonctions de test traduites ; une exception signale un échec."""', "",
             "import importlib", "import sys", "from pathlib import Path", "",
             "TESTS = [", *cases, "]", "", 'if __name__ == "__main__":',
             "    sys.path.insert(0, str(Path(__file__).resolve().parent))", "    failures = 0", "    for module, name in TESTS:",
-            "        try:", "            getattr(importlib.import_module(module), name)()",
+            "        try:", *(["            owner, _, method = name.partition(\".\")",
+                                 "            getattr(getattr(importlib.import_module(module), owner), method)()"] if java else
+                                ["            getattr(importlib.import_module(module), name)()"]),
             '            print(f"ok - {module}::{name}")', "        except Exception as error:", "            failures += 1",
             '            print(f"not ok - {module}::{name}: {error}")', "    sys.exit(1 if failures else 0)",
         ]) + "\n"
@@ -464,6 +472,15 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
         "# Aucune dépendance ajoutée : voir _codetranslator/dependencies.md\ndependencies = []\n"
     )
     return files, launches
+
+
+def _python_test_name(model: ProjectModel, path: str, name: str) -> str:
+    """The name run_tests.py calls: from Java, the static method of the primary class (Class.testX)."""
+    if model.source_language != "java":
+        return name
+    from languages.python.from_java import python_member_name, python_name
+
+    return f"{python_name(model.linked[path].module.name.rsplit('.', 1)[-1])}.{python_member_name(name)}"
 
 
 def _rust(model: ProjectModel, ready: set[str], taken: set[str], name: str) -> tuple[dict[str, str], list[dict[str, Any]]]:

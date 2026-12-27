@@ -48,6 +48,8 @@ DIRECTIONS = {
     "ruby->python": ("ruby", "python", "ruby_to_python.txt"),
     "perl->python": ("perl", "python", "perl_to_python.txt"),
     "java->kotlin": ("java", "kotlin", "java_to_kotlin.txt"),
+    # Python: the Java catalogue, with the expectations and cases of java_to_python.txt on top.
+    "java->python": ("java", "python", "java_to_kotlin.txt+java_to_python.txt"),
     "php->python": ("php", "python", "php_to_python.txt"),
     "r->python": ("r", "python", "r_to_python.txt"),
     "matlab->python": ("matlab", "python", "matlab_to_python.txt"),

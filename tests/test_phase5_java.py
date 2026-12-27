@@ -111,8 +111,9 @@ class SingleFileTests(unittest.TestCase):
         matrix = {(e["source"], e["target"]): e["status"] for e in create_default_registry().compatibility_matrix().to_list()}
         self.assertEqual(matrix["python", "java"], "experimental")
         self.assertEqual(matrix["typescript", "java"], "unavailable")
-        self.assertEqual(matrix["java", "python"], "unavailable")
-        self.assertEqual(translate("public class A {}\n", "python", "java", "A.java").status, "unavailable")
+        # Java is a source towards Kotlin and Python (0.20.0), not towards TypeScript.
+        self.assertEqual(matrix["java", "typescript"], "unavailable")
+        self.assertEqual(translate("public class A {}\n", "typescript", "java", "A.java").status, "unavailable")
 
 
 class NamingTests(unittest.TestCase):

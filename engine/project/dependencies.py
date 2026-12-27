@@ -54,6 +54,16 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
         "java.util.*": {},
         "java.lang.*": {},
     },
+    ("java", "python"): {  # the classes of java.util the Java subset knows; any other import is refused by the front end
+        "java.util.List": {"List": "list (List.of : tuple, non modifiable comme en Java)"},
+        "java.util.ArrayList": {"ArrayList": "list"},
+        "java.util.Arrays": {"Arrays": "fonctions de la traduction (_j_sort, _j_fill, _j_copy_of…) qui suivent Java"},
+        "java.util.Collections": {"Collections": "fonctions de la traduction (_j_list_sort, _j_list_max…) qui suivent Java"},
+        "java.util.NoSuchElementException": {"NoSuchElementException": "NoSuchElementException (classe de la traduction)"},
+        "java.util.ConcurrentModificationException": {"ConcurrentModificationException": "ConcurrentModificationException (classe de la traduction)"},
+        "java.util.*": {},
+        "java.lang.*": {},
+    },
     ("c", "rust"): {  # what the C subset uses of each header; anything else is refused by the C front end
         "<stdio.h>": {"printf": "print!", "puts": "println!", "putchar": "print!"},
         "<stdlib.h>": {"abs": "i32::abs", "labs": "i64::abs", "exit": "std::process::exit", "EXIT_SUCCESS": "0", "EXIT_FAILURE": "1"},

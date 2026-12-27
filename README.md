@@ -1,10 +1,10 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.19.0-blue)
+![Version](https://img.shields.io/badge/version-0.20.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.19.0-orange)
 ![Paquet](https://img.shields.io/badge/paquet-.deb%20amd64-A81D33?logo=debian&logoColor=white)
-![Conformité](https://img.shields.io/badge/conformit%C3%A9-1864%2F1864%20cas-brightgreen)
-![Sens](https://img.shields.io/badge/sens%20de%20traduction-16-blueviolet)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-1995%2F1995%20cas-brightgreen)
+![Sens](https://img.shields.io/badge/sens%20de%20traduction-17-blueviolet)
 ![Validation locale](https://img.shields.io/badge/npm%20run%20validate-VALID%C3%89-success)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
@@ -16,24 +16,25 @@ déterministe, sans IA obligatoire et sans service distant.
 
 > [!IMPORTANT]
 > **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
-> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1864 cas** exécutés en sandbox, dans **seize sens**. Aucun langage n'est
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1995 cas** exécutés en sandbox, dans **dix-sept sens**. Aucun langage n'est
 > pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
 > jamais deviné.
 >
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.19.0**, publiée en **préversion** le 2026-12-26 avec un paquet Debian (`codetranslator_0.19.0_amd64.deb`)
-qui contient les **seize sens**. Préversions précédentes : 0.14.0 (2026-12-24), 0.5.1 (2026-12-21).
+📍 **Version 0.20.0** (Java → Python), **pas encore publiée**. Dernière préversion : **0.19.0**, publiée le 2026-12-26
+avec un paquet Debian (`codetranslator_0.19.0_amd64.deb`) qui contient **seize sens** (tous sauf Java → Python).
+Préversions précédentes : 0.14.0 (2026-12-24), 0.5.1 (2026-12-21).
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
 
 | | |
 | --- | --- |
-| 🔀 **Sens de traduction** | 16, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++, Rust ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin ; PHP → Python ; R → Python ; MATLAB → Python ; C# → Java |
-| 🧪 **Conformité** | 1864/1864 cas conformes à l'attendu, exécutés en sandbox (environ 240 s, dont l'essentiel pour `kotlinc`) |
-| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 400 tests, aucun ignoré (environ 4 min 30) |
+| 🔀 **Sens de traduction** | 17, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++, Rust ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin, Python ; PHP → Python ; R → Python ; MATLAB → Python ; C# → Java |
+| 🧪 **Conformité** | 1995/1995 cas conformes à l'attendu, exécutés en sandbox (environ 260 s, dont l'essentiel pour `kotlinc`) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 419 tests, aucun ignoré (environ 5 min) |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
 
@@ -50,6 +51,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 - [📈 Exemple : R → Python](#-exemple--r--python)
 - [🧮 Exemple : MATLAB → Python](#-exemple--matlab--python)
 - [🟪 Exemple : C# → Java](#-exemple--c--java)
+- [☕ Exemple : Java → Python](#-exemple--java--python)
 - [🧩 Ce qui est traduit, ce qui est bloqué](#-ce-qui-est-traduit-ce-qui-est-bloqué)
 - [🛡️ Sandbox et validation](#️-sandbox-et-validation)
 - [🤖 Assistance IA facultative](#-assistance-ia-facultative)
@@ -110,7 +112,7 @@ flowchart LR
 | ⚙️ **C++** | ⛔ | ⛔ | ⛔ | ⛔ | — | ✅ | ⛔ |
 | 💎 **Ruby** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 🐪 **Perl** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
-| ☕ **Java** | ⛔ | ⛔ | ⛔ | — | ⛔ | ⛔ | ✅ |
+| ☕ **Java** | ✅ | ⛔ | ⛔ | — | ⛔ | ⛔ | ✅ |
 | 🐘 **PHP** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 📈 **R** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 🧮 **MATLAB** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
@@ -120,7 +122,7 @@ flowchart LR
 
 ## 🔀 Sens de traduction
 
-Seize sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Dix-sept sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -138,6 +140,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | 💎 Ruby → 🐍 Python | Modules Python qui gardent la sémantique de Ruby (fonctions `_rb_*`) | `ast.parse`, `compile` | 113 | 72 / 3 / 38 |
 | 🐪 Perl → 🐍 Python | Modules Python qui gardent la sémantique de Perl 5 (fonctions `_pl_*`) | `ast.parse`, `compile` | 118 | 79 / 0 / 39 |
 | ☕ Java → 🟣 Kotlin | Kotlin pour la JVM 21 : `object`, `class` + `companion object`, conversions explicites | `kotlinc` | 117 | 76 / 0 / 41 |
+| ☕ Java → 🐍 Python | Classes Python qui gardent la sémantique de Java 21 (fonctions `_j_*`) | `javac` (source), `ast.parse`, `compile` | 131 | 89 / 0 / 42 |
 | 🐘 PHP → 🐍 Python | Modules Python qui gardent la sémantique de PHP 8.4 (fonctions `_php_*`) | `ast.parse`, `compile` | 131 | 94 / 0 / 37 |
 | 📈 R → 🐍 Python | Modules Python qui gardent la sémantique de R 4.5 (fonctions `_r_*`) | `ast.parse`, `compile` | 135 | 105 / 0 / 30 |
 | 🧮 MATLAB → 🐍 Python | Modules Python qui gardent la sémantique de MATLAB, comme GNU Octave 9 (fonctions `_m_*`) | `ast.parse`, `compile` | 110 | 91 / 0 / 19 |
@@ -279,7 +282,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   expression constante qui déborde ou une division par la constante zéro sont refusées, comme `csc` les refuse.
 - Rust et Kotlin ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
   le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby, Perl, PHP, R et MATLAB vers Python, Java vers
-  Kotlin, C# vers Java (Java l'est aussi comme cible depuis Python).
+  Kotlin et vers Python, C# vers Java (Java l'est aussi comme cible depuis Python).
 
 ## 🔍 Exemple : C++ → Rust
 
@@ -910,6 +913,130 @@ Erreur : Zoé n'a aucune note
 Puis, des deux côtés, `Unhandled exception. System.IndexOutOfRangeException: Index was outside the bounds of the
 array.` sur la sortie d'erreur et le code de sortie 134 (.NET y ajoute la pile d'appels, qui n'est pas comparée).
 
+## ☕ Exemple : Java → Python
+
+Un programme Java et le Python que le moteur en tire (l'en-tête qui copie les fonctions `_j_` utilisées est abrégé
+ici). Les deux programmes écrivent exactement la même chose : `String.format` de Java, surcharge choisie par le
+nombre d'arguments, `int` qui reboucle à 32 bits, `char` qui avance d'un caractère, division entière tronquée, `float`
+sur 32 bits, message de `NumberFormatException`, et pour finir un indice hors bornes que rien ne rattrape.
+
+<table>
+<tr><th>☕ Java 21</th><th>🐍 Python généré</th></tr>
+<tr><td>
+
+```java
+import java.util.ArrayList;
+import java.util.List;
+
+public class Caisse {
+    static final int TVA = 20;
+    private static int tickets = 0;
+
+    static long ttc(long centimes) {
+        return centimes + centimes * TVA / 100;
+    }
+
+    static String ligne(String article, int quantite, long prix) {
+        return String.format("%-8s x%d %8.2f €", article, quantite, ttc(prix * quantite) / 100.0);
+    }
+
+    static String ligne(String article, long prix) {
+        return ligne(article, 1, prix);
+    }
+
+    public static void main(String[] args) {
+        List<String> lignes = new ArrayList<>();
+        lignes.add(ligne("pain", 3, 125));
+        lignes.add(ligne("café", 899));
+        for (String l : lignes) {
+            System.out.println(l);
+            tickets++;
+        }
+        int grand = Integer.MAX_VALUE;
+        char c = 'a';
+        c += 2;
+        System.out.println(tickets + " tickets, " + (grand + 1) + " " + c + " " + (c + 1) + " " + 7 / 2 + " " + 0.1f * 3);
+        try {
+            System.out.println(Integer.parseInt("12x"));
+        } catch (NumberFormatException e) {
+            System.out.println("refusé : " + e.getMessage());
+        }
+        int[] t = new int[2];
+        t[2] = 1;
+    }
+}
+```
+
+</td><td>
+
+```python
+# --- Sémantique de Java 21, reproduite par la traduction (codetranslator) ---
+# (les fonctions _j_ utilisées : _j_long, _j_ldiv, _j_format, _j_print…)
+# --- Fin de la sémantique de Java ---
+
+
+class Caisse:
+    TVA = 20
+    tickets = 0
+
+    @staticmethod
+    def ttc(centimes: int) -> int:
+        return _j_long(centimes + _j_ldiv(_j_long(centimes * Caisse.TVA), 100))
+
+    @staticmethod
+    def ligne_2(article: str, prix: int) -> str:
+        return Caisse.ligne(article, 1, prix)
+
+    @staticmethod
+    def ligne_3(article: str, quantite: int, prix: int) -> str:
+        return _j_format("%-8s x%d %8.2f €", article, quantite, float(Caisse.ttc(_j_long(prix * quantite))) / 100.0)
+
+    @staticmethod
+    def ligne(*args):
+        """ligne(article, prix), ligne(article, quantite, prix) : Java choisit selon le nombre d'arguments."""
+        if len(args) == 2:
+            return Caisse.ligne_2(*args)
+        return Caisse.ligne_3(*args)
+
+    @staticmethod
+    def main(args: list[str]) -> None:
+        lignes = []
+        lignes.append(Caisse.ligne("pain", 3, 125))
+        lignes.append(Caisse.ligne("café", 899))
+        for l in lignes:
+            _j_print(l)
+            Caisse.tickets = _j_int(Caisse.tickets + 1)
+        grand = 2147483647
+        c = "a"
+        c = _j_chr(_j_int(ord(c) + 2))
+        _j_print(f"{Caisse.tickets} tickets, {_j_int(grand + 1)} {c} {_j_int(ord(c) + 1)} {_j_idiv(7, 2)} {_j_fstr(_j_f32(_j_f32(0.1) * 3.0))}")
+        try:
+            _j_print(str(_j_parse_int("12x")))
+        except NumberFormatException as e:
+            _j_print(f"refusé : {_j_nstr(e.getMessage())}")
+        t = [0] * 2
+        t[_j_ix(t, 2)] = 1
+
+
+if __name__ == "__main__":
+    _j_main(Caisse.main, sys.argv[1:])
+```
+
+</td></tr>
+</table>
+
+Sortie des deux programmes (`java -cp out Caisse` et `python3 caisse.py`) :
+
+```text
+pain     x3     4.50 €
+café     x1    10.78 €
+2 tickets, -2147483648 c 100 3 0.3
+refusé : For input string: "12x"
+```
+
+puis, des deux côtés, `Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 2 out of bounds
+for length 2` sur la sortie d'erreur et le code de sortie 1 (Java y ajoute la pile d'appels, qui n'est pas comparée).
+
 ## 🧩 Ce qui est traduit, ce qui est bloqué
 
 Le détail par construction est dans l'onglet **État du moteur**, calculé à partir des résultats enregistrés de la suite.
@@ -975,7 +1102,7 @@ expression, opérateurs binaires, tranches, étiquettes de boucle, `do { } while
 entrée standard, documents « ici », `tr///`, motifs construits depuis une variable ou à `/e`, `rand`, `require`,
 modules hors du projet (sauf `List::Util`, `POSIX`, `Exporter`), chaînes non ASCII sous `use utf8`, threads.
 
-### ☕ Depuis Java 21 (vers Kotlin)
+### ☕ Depuis Java 21 (vers Kotlin et vers Python)
 
 ✅ **Traduit** : paquets et `import` entre fichiers du projet, `java.util.List`/`ArrayList`/`Arrays`/`Collections` ;
 classes de membres statiques (→ `object`), classes à instances (champs, `final`, constructeurs, `this(...)`,
@@ -991,6 +1118,19 @@ hors exceptions, surcharges (même nom, même nombre de paramètres), `equals`/`
 méthodes, classes internes et anonymes, `enum`, `record`, `Map`/`Set`, `Optional`, flux (`stream()`), imports
 statiques, `switch` avec chute ou `break` au milieu d'un cas, `==` entre chaînes, `instanceof`, tableaux d'objets
 sans initialiseur, entrée standard, fichiers, threads.
+
+Vers Python, le même sous-ensemble devient des classes Python (membres statiques → attributs de classe et
+`@staticmethod`, appelés `Classe.membre`) ; les fonctions `_j_` copiées dans chaque module gardent les règles de
+Java 21 : `int` et `long` ramenés à 32 et 64 bits, division tronquée et `/ by zero`, décalages, `float` arrondi à
+32 bits, `Double.toString`/`Float.toString`, `String.format` (locale C, celle de la sandbox), chaînes en unités UTF-16,
+tableaux et listes avec les exceptions et messages de Java (`List.of` non modifiable, `Arrays.asList` de taille fixe),
+exceptions de Java (`Exception` et `AssertionError` s'appellent `JavaException` et `JavaAssertionError` dans le code),
+exception non rattrapée → `Exception in thread "main" …` et code 1. Surcharges → une méthode qui choisit selon le
+nombre d'arguments ; `break`/`continue` étiquetés → drapeaux ; `do … while` → `while True`. Une méthode récursive
+porte la limite de récursion de Python à 100 000 appels, avec l'avertissement `RECURSION_DEPTH`. Bloqué en plus : un
+champ visible d'autres classes qui porte le nom d'une méthode (`NAME_CONFLICT` ; un champ `private` est renommé
+`nom_`), un `String.format` dont le format n'est pas constant ou que Java refuserait, un `split` dont le motif n'est
+pas une expression régulière que Python lit comme Java.
 
 ### 🐘 Depuis PHP 8 (vers Python)
 
@@ -1209,7 +1349,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité : seize sens, 1864 cas, projets traduits en parallèle (environ 4 min, sandbox requise)
+# Suite de conformité : dix-sept sens, 1995 cas, projets traduits en parallèle (environ 4 min, sandbox requise)
 # --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
 python3 -m engine.conformance.suite --write
@@ -1222,7 +1362,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 400 tests, aucun ignoré, conformité 1864/1864 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 419 tests, aucun ignoré, conformité 1995/1995 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -1310,16 +1450,16 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 🧮 MATLAB → 🐍 Python | 0.17.0 | ✅ fait (`octave` 9.4 installé par apt) |
 | 🟪 C# → ☕ Java | 0.18.0 | ✅ fait (SDK .NET 10 installé depuis le dépôt de Microsoft) |
 | 🐍 Python → 🦀 Rust | 0.19.0 | ✅ fait, publié en préversion avec le paquet `.deb` |
+| ☕ Java → 🐍 Python | 0.20.0 | ✅ fait (aucune installation), pas encore publié |
 
 ### 🔜 Prochains couples
 
 | Couple | Ce qu'il faut | État |
 | --- | --- | --- |
-| ☕ Java → 🐍 Python | Rien à installer : front Java et générateur Python existent ; règles de Java en Python (`int` 32 bits qui reboucle, division tronquée, affichage des doubles, exceptions Java) | 👉 proposé ensuite |
+| 🟪 C# → 🐍 Python | Rien à installer : le front C# (sous-classe du front Java) produit une IR de même forme, que le générateur de Java → Python sait déjà écrire ; restent les règles de .NET 10 en Python (affichage des nombres, formats, messages des exceptions) | 👉 proposé ensuite |
 | 🟣 Kotlin → ☕ Java | Rien à installer (`kotlinc` présent) ; premier analyseur Kotlin | ⏳ à faire |
 | 🟦 TypeScript → 🟨 JavaScript | Rien à installer ; retrait des types | ⏳ à faire |
 | 🐍 Python → 🟣 Kotlin | Rien à installer | ⏳ à faire |
-| 🟪 C# → 🐍 Python | Rien à installer | ⏳ à faire |
 | 🐹 Go → 🦀 Rust | 📥 `golang-go` | ⏳ à faire |
 | 🌙 Lua → 🐍 Python | 📥 `lua5.4` | ⏳ à faire |
 | 🐦 Swift | 📥 toolchain de swift.org (hors dépôts Debian) | ⏳ à faire |

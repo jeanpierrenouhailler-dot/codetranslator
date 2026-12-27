@@ -211,7 +211,53 @@ def m_encode(value, depth=0):
     return {"t": "opaque", "v": kind.__name__}
 
 
+# Java mode (a program translated from Java, plan "raw_names"): a function is a static method of the class the plan
+# names; a string is made of UTF-16 units; an array is a list (List.of a tuple, Arrays.asList a list); a
+# RecursionError is Java's StackOverflowError.
+JAVA = False
+
+
+def java_owner(module, qualified):
+    """The class that holds the static methods of a Java class (its name, or its name and _ if Python reserves it)."""
+    simple = qualified.rsplit(".", 1)[-1]
+    found = vars(module).get(simple)
+    return found if isinstance(found, type) else getattr(module, simple + "_")
+
+
+def java_member(owner, name):
+    found = vars(owner).get(name)
+    return getattr(owner, name if found is not None else name + "_")
+
+
+def java_text(value):
+    if isinstance(value, str):
+        return "".join(c if ord(c) < 0x10000 else chr(0xD800 + ((ord(c) - 0x10000) >> 10)) + chr(0xDC00 + ((ord(c) - 0x10000) & 0x3FF))
+                       for c in value)
+    if isinstance(value, list):
+        return [java_text(v) for v in value]
+    return value
+
+
+def java_args(owner, name, args):
+    """The arguments of a Java call: a whole number given for a double parameter becomes a float, as Java's harness
+    converts it (the annotations of the translated method say the Java types)."""
+    function = vars(owner).get(f"{name}_{len(args)}") or vars(owner).get(name) or vars(owner).get(name + "_")
+    function = getattr(function, "__func__", function)
+    hints = list(getattr(function, "__annotations__", {}).values())[:len(args)]
+
+    def convert(value, hint):
+        if hint == "float" and type(value) is int:
+            return float(value)
+        if isinstance(hint, str) and hint.startswith("list[") and isinstance(value, list):
+            return [convert(v, hint[5:-1]) for v in value]
+        return value
+
+    return [convert(java_text(a), hints[i] if i < len(hints) else None) for i, a in enumerate(args)]
+
+
 def encode(value, depth=0):
+    if JAVA and isinstance(value, (list, tuple)) and type(value) not in (list, tuple) and len(value) <= LIMIT and depth < 20:
+        return {"t": "array", "v": [encode(v, depth + 1) for v in value]}  # Arrays.asList
     if M:
         return m_encode(value, depth)
     if R:
@@ -250,6 +296,8 @@ def error(exc):
     if M:  # an error of MATLAB: only its message is compared (harness.m names every error "error")
         message = "max_recursion_depth exceeded" if isinstance(exc, RecursionError) else getattr(exc, "message", str(exc))
         return {"name": "error", "message": message[:LIMIT]}
+    if JAVA and isinstance(exc, RecursionError):
+        return {"name": "StackOverflowError", "message": ""}
     shared = r_shared() if R else None
     if shared is not None and type(exc) in (shared.RError, shared.RWarning):  # the classes of R's conditions
         return {"name": "simpleError" if type(exc) is shared.RError else "simpleWarning", "message": exc.message[:LIMIT]}
@@ -281,11 +329,16 @@ def calls(plan):
         # MATLAB: Octave's evalc keeps the warnings (written on the error stream) with the output, in their order.
         with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(printed if M else sys.stderr):
             try:
-                function = getattr(load(case["module"]), case["function"])
+                module = load(case["module"])
+                if JAVA:
+                    owner = java_owner(module, case["class"])
+                    function = java_member(owner, case["function"])
+                else:
+                    function = getattr(module, case["function"])
             except BaseException as exc:
                 emit(id=case["id"], state="unavailable", error=error(exc))
                 continue
-            args = ([php_value(a) for a in case["args"]] if PHP else [r_value(a) for a in case["args"]] if R else
+            args = (java_args(owner, case["function"], case["args"]) if JAVA else [php_value(a) for a in case["args"]] if PHP else [r_value(a) for a in case["args"]] if R else
                     [m_value(a) for a in case["args"]] if M else case["args"])
             try:
                 if M:  # nargout: 0 for a function without outputs, as harness.m calls it
@@ -305,6 +358,9 @@ def tests(plan):
             module = load(item["module"])
         except BaseException as exc:
             emit(id=key, state="unavailable", error=error(exc))
+            continue
+        if JAVA:
+            java_tests(key, module, item["class"])
             continue
         for name, value in list(vars(module).items()):
             if getattr(value, "__module__", None) != module.__name__:
@@ -334,6 +390,31 @@ def tests(plan):
                     emit(id=test_id, state="passed", message="")
 
 
+def java_tests(key, module, qualified):
+    """The static methods whose name starts with test, in the order of their names (as Harness.java runs them)."""
+    try:
+        owner = java_owner(module, qualified)
+    except BaseException as exc:
+        emit(id=key, state="unavailable", error=error(exc))
+        return
+    for name in sorted(vars(owner)):
+        value = vars(owner)[name]
+        if not name.lower().startswith("test") or not isinstance(value, staticmethod):
+            continue
+        test_id = f"{key}::{name}"
+        if value.__func__.__code__.co_argcount:
+            emit(id=test_id, state="unsupported", message="Test avec paramètres non pris en charge.")
+            continue
+        emit(id=test_id, state="start")
+        try:
+            value.__func__()
+        except BaseException as exc:
+            problem = error(exc)
+            emit(id=test_id, state="failed", message=f"{problem['name']}: {problem['message']}"[:LIMIT])
+        else:
+            emit(id=test_id, state="passed", message="")
+
+
 if __name__ == "__main__":
     with open("/opt/ct/plan.json", encoding="utf-8") as handle:
         PLAN = json.load(handle)
@@ -341,5 +422,6 @@ if __name__ == "__main__":
     PHP = bool(PLAN.get("php"))
     R = bool(PLAN.get("r"))
     M = bool(PLAN.get("matlab"))
+    JAVA = bool(PLAN.get("raw_names"))
     {"compile": compile_all, "calls": calls, "tests": tests}[sys.argv[1]](PLAN)
     emit(id="", state="end")

@@ -517,6 +517,10 @@ def _target_name(model: ProjectModel, side: str, name: str, path: str = "") -> s
         from languages.csharp.names import java_method
 
         return java_method(name)
+    if side == "target" and model.source_language == "java" and model.target_language == "python":
+        from languages.python.from_java import python_member_name
+
+        return python_member_name(name)
     if side == "target" and model.source_language == "ruby":
         from languages.ruby.names import python_function_name
 
@@ -639,6 +643,11 @@ def _entry_commands(
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         main = command.split()[-1] if command else (model.linked[path].module.name if path in model.linked else "")
         return ("program", main), (_JAVA_HARNESS, "program", main) if command else None
+    if model.source_language == "java" and model.target_language == "python":  # java -cp out pkg.Main, then python run.py key
+        script = next((s for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
+        main = script["source_command"].split()[-1] if script else (model.linked[path].module.name if path in model.linked else "")
+        parts = (script["target_command"] or "").split(" ", 2) if script else []
+        return (_JAVA_HARNESS, "program", main), (parts[1], parts[2]) if len(parts) == 3 else None
     if model.source_language == "java":  # java -cp out pkg.Main, then kotlin -cp out pkg.Main: the harness compiles, then runs main
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         main = command.split()[-1] if command else None

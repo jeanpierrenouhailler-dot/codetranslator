@@ -37,10 +37,10 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     <div className="mx-auto max-w-5xl space-y-10">
       <section className="space-y-5 pt-2">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Phase 5 · Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java (sous-ensembles déterministes) · Licence MIT
+          Phase 5 · Python ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java (sous-ensembles déterministes) · Licence MIT
         </p>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl [text-wrap:balance]">
-          CodeTranslator traduit un sous-ensemble réel entre Python et TypeScript, de Python vers JavaScript, Java, C++ et Rust, de JavaScript vers TypeScript, de C ou C++ vers Rust, de Ruby, de Perl, de PHP, de R ou de MATLAB vers Python, de Java vers Kotlin et de C# vers Java.
+          CodeTranslator traduit un sous-ensemble réel entre Python et TypeScript, de Python vers JavaScript, Java, C++ et Rust, de JavaScript vers TypeScript, de C ou C++ vers Rust, de Ruby, de Perl, de PHP, de R, de MATLAB ou de Java vers Python, de Java vers Kotlin et de C# vers Java.
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
           Les deux directions passent par une source de vérité Python unique (analyse AST, IR
@@ -200,6 +200,13 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
                 <td className="py-2.5 text-slate-500 dark:text-slate-400">
                   Classes, constructeurs, exceptions, tableaux, List, switch et boucles deviennent du Kotlin de la même JVM, vérifié par kotlinc ; les conversions implicites de Java deviennent explicites, null, génériques, interfaces et lambdas sont refusés.
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-medium">Java → Python</td>
+                <td className="py-2.5 pr-4 text-amber-700 dark:text-amber-400">Sous-ensemble actif</td>
+                <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                  Le même sous-ensemble de Java devient des classes Python : int et long restent sur 32 et 64 bits, les chaînes en unités UTF-16, et l’affichage des nombres, String.format, les tableaux, les listes et les messages d’exception de Java 21 sont gardés par des fonctions _j_ ; les surcharges se distinguent par leur nombre de paramètres, une récursion profonde est signalée.
                 </td>
               </tr>
               <tr>

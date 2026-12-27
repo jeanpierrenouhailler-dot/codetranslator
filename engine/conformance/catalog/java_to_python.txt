@@ -1,0 +1,304 @@
+# Java -> Python : complète le catalogue java_to_kotlin.txt, exécuté en entier vers Python.
+# Un en-tête sans code redéfinit l'attendu d'un cas de ce catalogue ; un en-tête suivi de code ajoute un cas.
+#
+# Ce que Python change, et qui a ses cas ci-dessous :
+# - Les noms : un nom Java qui est un mot-clé, une fonction native ou un nom du code généré de Python (def, pass,
+#   print, len, list, self, sys…) prend un _ final ; un attribut ne change que s'il est un mot-clé.
+# - Les entiers de Python sont sans limite : int et long sont ramenés à 32 et 64 bits après chaque calcul.
+# - Une chaîne Python est faite de caractères, une chaîne Java d'unités UTF-16 : la traduction garde les unités.
+# - Une f-string ne peut pas tout contenir : accolades, guillemets et barres obliques inverses restent du texte.
+# - Python n'a ni break ni continue étiquetés, ni do-while : un drapeau et une boucle `while True` les remplacent.
+# - Un champ statique dont la valeur n'est pas littérale est calculé après la définition des classes.
+# - Une classe Python n'a qu'un espace de noms : un champ private du nom d'une méthode devient nom_, un champ visible
+#   d'ailleurs est refusé (NAME_CONFLICT).
+
+#### python_reserved_names | variables | same | | [["def", [3]], ["pass", [2, 5]], ["print", [4]]]
+class PythonReservedNames {
+    static int def(int len) {
+        int list = len * 2;
+        int str = list + 1;
+        int self = str - len;
+        return self + pass(list, str);
+    }
+
+    static int pass(int sys, int math) {
+        int None = sys + math;
+        int True = None * 2;
+        return True - sys;
+    }
+
+    static String print(int lambda) {
+        String from = "x" + lambda;
+        String with = from + from;
+        return with + len(with);
+    }
+
+    static int len(String yield_) {
+        return yield_.length();
+    }
+}
+#### int_wraparound_edges | primitifs | same | | [["f", [7]], ["f", [-7]], ["f", [0]]]
+class IntWraparoundEdges {
+    static String f(int n) {
+        int min = Integer.MIN_VALUE;
+        long lmin = Long.MIN_VALUE;
+        int a = min / -1;
+        int b = min % -1;
+        int c = Math.abs(min);
+        int d = n << 35;
+        int e = -n >>> 28;
+        long g = (long) n << 62;
+        long h = lmin - 1 + n;
+        int i = (int) 3_000_000_000L + n;
+        byte j = (byte) (200 + n);
+        short k = (short) (40000 * n);
+        char m = (char) (65 + n);
+        int p = n * n * n * 1_000_003;
+        return a + " " + b + " " + c + " " + d + " " + e + " " + g + " " + h + " " + i + " " + j + " " + k + " " + m + " " + p;
+    }
+}
+#### float_accumulation | primitifs | same | | [["f", [10]], ["f", [3]]]
+class FloatAccumulation {
+    static String f(int n) {
+        float s = 0;
+        double t = 0;
+        for (int i = 0; i < n; i++) {
+            s += 0.1f;
+            t += 0.1;
+        }
+        float q = s / 3;
+        float big = 16777216f + 1;
+        return s + " " + t + " " + q + " " + big + " " + (s == 1.0f) + " " + (float) t + " " + (double) s;
+    }
+}
+#### utf16_strings | chaines | same | | [["f", ["a\ud83d\ude00b"]], ["f", ["été"]]]
+class Utf16Strings {
+    static String f(String s) {
+        StringBuilder sb = new StringBuilder(s);
+        sb.reverse();
+        String t = "x😀y";
+        return s.length() + " " + t.length() + " " + t.indexOf("y") + " " + (int) t.charAt(1) + " " + sb + " "
+            + t.substring(1, 3) + " " + s.toUpperCase() + " " + s.compareTo(t) + " " + s.hashCode();
+    }
+}
+#### braces_and_quotes_in_concat | chaines | same | | [["f", [2]]]
+class BracesAndQuotesInConcat {
+    static String f(int n) {
+        String q = "\"";
+        String b = "\\";
+        return "{" + n + "} " + q + n + q + " " + b + n + " #" + n + " '" + (n + 1) + "' {{" + (n * 2) + "}}";
+    }
+}
+#### labelled_jumps_with_updates | boucles | same | | [["f", [4]], ["f", [0]]]
+class LabelledJumpsWithUpdates {
+    static String f(int n) {
+        StringBuilder out = new StringBuilder();
+        int k = 0;
+        outer:
+        for (int i = 0; i < n; i += 1) {
+            for (int j = 0; j < n; j++) {
+                if (j > i) {
+                    continue outer;
+                }
+                if (i + j == 5) {
+                    break outer;
+                }
+                out.append(i).append(j).append(' ');
+            }
+        }
+        int m = 0;
+        loop:
+        do {
+            m++;
+            while (true) {
+                k++;
+                if (k % 3 == 0) {
+                    continue loop;
+                }
+                if (k > 20) {
+                    break loop;
+                }
+            }
+        } while (m < 4);
+        return out + "| " + m + " " + k;
+    }
+}
+#### side_effects_in_indexes | listes | same | | [["f", [1]], ["f", [3]]]
+class SideEffectsInIndexes {
+    static int calls = 0;
+
+    static int next(int i) {
+        calls++;
+        return i % 4;
+    }
+
+    static String f(int n) {
+        int[] a = {1, 2, 3, 4};
+        int i = 0;
+        a[i++] += 10;
+        a[next(n)] *= 3;
+        a[i] = a[i++] + a[i];
+        int x = a[--i]++;
+        long[] b = new long[3];
+        b[n % 3] += Long.MAX_VALUE;
+        b[n % 3]++;
+        return java.util.Arrays.toString(a) + " " + i + " " + x + " " + calls + " " + java.util.Arrays.toString(b);
+    }
+}
+#### static_initialized_by_call | classes | same | | [["at", [3]], ["at", [9]]]
+class StaticInitializedByCall {
+    static final int SIZE = 5;
+    static int[] squares = build(SIZE);
+    static String label = "carrés:" + squares.length;
+
+    static int[] build(int n) {
+        int[] r = new int[n];
+        for (int i = 0; i < n; i++) {
+            r[i] = i * i;
+        }
+        return r;
+    }
+
+    static String at(int i) {
+        return label + " " + squares[i];
+    }
+}
+#### exception_names_and_multicatch | exceptions | same | | [["f", [0]], ["f", [1]], ["f", [2]], ["f", [3]]]
+class ExceptionNamesAndMulticatch {
+    static String f(int n) {
+        try {
+            if (n == 0) {
+                return "" + (10 / n);
+            }
+            if (n == 1) {
+                int[] a = new int[1];
+                return "" + a[n];
+            }
+            if (n == 2) {
+                throw new IllegalStateException("état " + n);
+            }
+            return "" + Integer.parseInt("x" + n);
+        } catch (ArithmeticException | ArrayIndexOutOfBoundsException e) {
+            return "A " + e;
+        } catch (RuntimeException e) {
+            return "R " + e.getMessage() + " / " + e;
+        } finally {
+            System.out.println("fin " + n);
+        }
+    }
+}
+#### overloaded_constructors_and_methods | classes | same | | [["run", [2]], ["run", [-1]]]
+class Point {
+    private final int x;
+    private final int y;
+    private static int made;
+
+    Point() {
+        this(0);
+    }
+
+    Point(int x) {
+        this(x, x);
+    }
+
+    Point(int x, int y) {
+        this.x = x;
+        this.y = y;
+        made++;
+    }
+
+    int dist() {
+        return dist(0, 0);
+    }
+
+    int dist(int ox, int oy) {
+        return Math.abs(x - ox) + Math.abs(y - oy);
+    }
+
+    static String run(int n) {
+        Point a = new Point();
+        Point b = new Point(n);
+        Point c = new Point(n, 2 * n);
+        return a.dist() + " " + b.dist() + " " + c.dist(1, 1) + " " + made;
+    }
+}
+#### mutual_classes_across_files | modules | same | | [["pong", [5]], ["pong", [0]], ["pong", [6]]]
+--- ring/Ping.java
+package ring;
+
+public class Ping {
+    public static int ping(int n) {
+        return n <= 0 ? 0 : 1 + Pong.pong(n - 1);
+    }
+}
+--- ring/Pong.java
+package ring;
+
+public class Pong {
+    public static int pong(int n) {
+        return n <= 0 ? 100 : 2 + Ping.ping(n - 1);
+    }
+}
+#### exception_from_another_file | exceptions | same | | [["withdraw", [10, 3]], ["withdraw", [2, 5]], ["raw", [1, 5]], ["raw", [5, 1]]]
+--- bank/InsufficientFunds.java
+package bank;
+
+public class InsufficientFunds extends RuntimeException {
+    public InsufficientFunds(String message) {
+        super(message);
+    }
+}
+--- bank/Account.java
+package bank;
+
+public class Account {
+    public static String withdraw(int balance, int amount) {
+        try {
+            if (amount > balance) {
+                throw new InsufficientFunds("manque " + (amount - balance));
+            }
+            return "ok " + (balance - amount);
+        } catch (InsufficientFunds e) {
+            return e.toString() + " / " + e.getMessage();
+        }
+    }
+
+    public static int raw(int balance, int amount) {
+        if (amount > balance) {
+            throw new InsufficientFunds("refus");
+        }
+        return balance - amount;
+    }
+}
+#### field_named_like_a_method | classes | same | | [["count", []], ["make", [3]]]
+class Counter {
+    private static int count = 0;
+    private int size;
+
+    Counter(int size) {
+        this.size = size;
+        count++;
+    }
+
+    int size() {
+        return size;
+    }
+
+    static int count() {
+        return count;
+    }
+
+    static String make(int n) {
+        Counter c = new Counter(n);
+        c.size += 2;
+        return c.size() + " " + count() + " " + c.size;
+    }
+}
+#### public_field_named_like_a_method_refused | classes | blocked | NAME_CONFLICT |
+class PublicSize {
+    int size = 1;
+
+    int size() {
+        return size;
+    }
+}

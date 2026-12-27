@@ -39,10 +39,10 @@ Suggests: openjdk-21-jdk-headless, g++, gcc, ruby, perl, php-cli, r-base-core, o
 Section: devel
 Priority: optional
 Description: traduction de code entre langages, en local
- CodeTranslator traduit un sous-ensemble vérifié de seize sens : Python
+ CodeTranslator traduit un sous-ensemble vérifié de dix-sept sens : Python
  vers et depuis TypeScript, Python vers JavaScript, Java, C++ et Rust,
- JavaScript vers TypeScript, C et C++ vers Rust, Ruby, Perl, PHP, R et MATLAB vers
- Python, Java vers Kotlin, C# vers Java.
+ JavaScript vers TypeScript, C et C++ vers Rust, Ruby, Perl, PHP, R, MATLAB et
+ Java vers Python, Java vers Kotlin, C# vers Java.
  Il migre des projets et compare le comportement des deux versions dans une
  sandbox. L'interface s'ouvre dans le navigateur ; le serveur n'écoute que
  sur cette machine.
@@ -149,6 +149,7 @@ SNIPPETS: dict[tuple[str, str], str] = {
     ("ruby", "python"): "def twice(n)\n  n * 2\nend\n",
     ("perl", "python"): "use strict;\nuse warnings;\n\nsub twice {\n    my ($n) = @_;\n    return $n * 2;\n}\n\n1;\n",
     ("java", "kotlin"): "public class Main {\n    static int twice(int n) {\n        return n * 2;\n    }\n}\n",
+    ("java", "python"): "public class Main {\n    static int twice(int n) {\n        return n * 2;\n    }\n}\n",
     ("php", "python"): "<?php\nfunction twice(int $n): int {\n    return $n * 2;\n}\n",
     ("r", "python"): "twice <- function(n) {\n  n * 2\n}\n",
     ("matlab", "python"): "n = 21;\ntwice = n * 2\n",

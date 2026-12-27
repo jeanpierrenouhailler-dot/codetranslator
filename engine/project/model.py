@@ -27,7 +27,7 @@ from .naming import TargetLayout, plan_layout
 # Targets of each source language, the default first.
 TARGETS = {
     "python": ("typescript", "javascript", "java", "cpp", "rust"), "typescript": ("python",), "javascript": ("typescript",),
-    "c": ("rust",), "cpp": ("rust",), "ruby": ("python",), "perl": ("python",), "java": ("kotlin",),
+    "c": ("rust",), "cpp": ("rust",), "ruby": ("python",), "perl": ("python",), "java": ("kotlin", "python"),
     "php": ("python",), "r": ("python",), "matlab": ("python",), "csharp": ("java",),
 }
 # Headers of C and C++: read with the files that include them, never translated on their own.

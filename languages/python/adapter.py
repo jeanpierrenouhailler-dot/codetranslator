@@ -131,6 +131,10 @@ class PythonAdapter(LanguageAdapter):
             from .from_r import RPythonGenerator
 
             return RPythonGenerator().generate(module)
+        if module.provenance.source_language == "java":  # Java 21's semantics, reproduced by the helpers of jrt.py
+            from .from_java import JavaPythonGenerator
+
+            return JavaPythonGenerator().generate(module)
         if module.provenance.source_language == "matlab":  # Octave 9's semantics, reproduced by the helpers of mrt.py
             from .from_matlab import MatlabPythonGenerator
 

@@ -237,7 +237,7 @@ class SingleFileTests(unittest.TestCase):
         matrix = {(e["source"], e["target"]): e["status"] for e in create_default_registry().compatibility_matrix().to_list()}
         self.assertNotEqual(matrix[("java", "kotlin")], "unavailable")
         self.assertNotEqual(matrix[("python", "java")], "unavailable")
-        self.assertEqual(matrix[("java", "python")], "unavailable")
+        self.assertEqual(matrix[("java", "rust")], "unavailable")
         self.assertEqual(matrix[("kotlin", "java")], "unavailable")
 
     def test_kotlinc_messages_are_read(self) -> None:
