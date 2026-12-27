@@ -8,7 +8,7 @@ Point d'étape au **2026-12-26**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.20.0** (Java → Python), **pas encore commitée**. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.20.0** (Java → Python), commité (`c8b29e3`) et poussé, pas encore publié en préversion. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.19.0**, le 2026-12-26 (`v0.19.0` sur GitHub), avec `codetranslator_0.19.0_amd64.deb` (9,7 Mo) et `SHA256SUMS` : les **seize sens**, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`). Précédentes : 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours**. |
@@ -602,7 +602,7 @@ un couple l'exige.
     d'élément (catalogue : `rust_empty_list_argument`). Le projet de démonstration `01-calcul` (appel d'une fonction
     d'un autre module sans sa valeur par défaut, que rustc refusait) a conduit à la lecture des signatures entre
     modules. Projet et dossier d'essai supprimés.
-- **Java → Python (0.20.0, pas encore commité)** — deuxième cible depuis Java, sans installation ; le front Java
+- **Java → Python (0.20.0, commit `c8b29e3`)** — deuxième cible depuis Java, sans installation ; le front Java
   (`languages/java/source/`) est réutilisé tel quel (aucune ligne modifiée).
   - Générateur `languages/python/from_java.py` (`JavaPythonGenerator`), choisi par `PythonAdapter` quand
     `provenance.source_language == "java"`. Chaque classe Java → une classe Python ; les membres statiques de la
@@ -911,7 +911,7 @@ un couple l'exige.
     valeurs par défaut non littérales entre modules (qualifier les constantes : `crate::m::NOM`), variables de module
     calculées (`std::sync::LazyLock`), récursion profonde (`RecursionError` au lieu de l'arrêt par dépassement de
     pile), `print(..., end=...)`.
-17 nonies. **Java → Python : fait (0.20.0, pas encore commité)**, voir §2. Pistes pour l'étendre : tout ce que
+17 nonies. **Java → Python : fait (0.20.0, `c8b29e3`)**, voir §2. Pistes pour l'étendre : tout ce que
     l'extension du front Java apportera aussi à Kotlin (`null` → `None`, génériques → annotations, interfaces et
     héritage → classes Python, `Map`/`Set` → `dict`/`set` avec l'ordre de `HashMap` à reproduire ou à refuser, `enum`
     → `enum.Enum`, lambdas → `lambda` ou fonctions locales) ; enlever des enveloppes `_j_int` quand l'intervalle des
@@ -1096,7 +1096,7 @@ un couple l'exige.
 6. ✅ **Python → Rust** (0.19.0) fait, validé localement, commité (`6d92844`) et poussé.
 7. ✅ **Préversion 0.19.0 publiée** (seize sens, §5.1 point 1) et installée par l'utilisateur ; reste à essayer les
    cinq sens nouveaux sur le service installé.
-8. ✅ **Java → Python** (0.20.0) fait et validé localement ; 👤 **à commiter** quand l'utilisateur le demande.
+8. ✅ **Java → Python** (0.20.0) fait, validé localement, commité (`c8b29e3`) et poussé.
 9. 🟪 **C# → Python** proposé ensuite (aucune installation : le front C# produit une IR de même forme que le front
    Java, `from_java.py` en écrit déjà l'essentiel ; il faudra les règles de .NET 10 en Python, comme `DotNet.java` les
    donne à Java) ; puis les autres couples entre langages présents (§5.4, point 17 bis), et ceux qui demandent une

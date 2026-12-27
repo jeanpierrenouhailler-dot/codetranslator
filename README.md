@@ -1450,7 +1450,7 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 🧮 MATLAB → 🐍 Python | 0.17.0 | ✅ fait (`octave` 9.4 installé par apt) |
 | 🟪 C# → ☕ Java | 0.18.0 | ✅ fait (SDK .NET 10 installé depuis le dépôt de Microsoft) |
 | 🐍 Python → 🦀 Rust | 0.19.0 | ✅ fait, publié en préversion avec le paquet `.deb` |
-| ☕ Java → 🐍 Python | 0.20.0 | ✅ fait (aucune installation), pas encore publié |
+| ☕ Java → 🐍 Python | 0.20.0 | ✅ fait (aucune installation), commité, pas encore publié en préversion |
 
 ### 🔜 Prochains couples
 
