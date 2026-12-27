@@ -1,7 +1,7 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.21.0-blue)
-![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.21.0-orange)
+![Version](https://img.shields.io/badge/version-0.22.0-blue)
+![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.22.0-orange)
 ![Paquet](https://img.shields.io/badge/paquet-.deb%20amd64-A81D33?logo=debian&logoColor=white)
 ![Conformité](https://img.shields.io/badge/conformit%C3%A9-2095%2F2095%20cas-brightgreen)
 ![Sens](https://img.shields.io/badge/sens%20de%20traduction-18-blueviolet)
@@ -23,10 +23,10 @@ déterministe, sans IA obligatoire et sans service distant.
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.21.0** (C# → Python), **publiée en préversion** le 2026-12-27 avec un paquet Debian
-(`codetranslator_0.21.0_amd64.deb`) qui contient les **dix-huit sens** (Java → Python 0.20.0 et C# → Python 0.21.0 y
-entrent pour la première fois).
-Préversions précédentes : 0.19.0 (2026-12-26), 0.14.0 (2026-12-24), 0.5.1 (2026-12-21).
+📍 **Version 0.22.0**, **publiée en préversion** le 2026-12-27 avec un paquet Debian
+(`codetranslator_0.22.0_amd64.deb`) : les **dix-huit sens** de 0.21.0 et une interface refaite pour voir et comprendre
+ce que fait le moteur (atelier visuel, comparaison ligne par ligne, explorateur de l'IR, laboratoire, exploration des projets).
+Préversions précédentes : 0.21.0 et 0.19.0 (2026-12-27 et 2026-12-26), 0.14.0 (2026-12-24), 0.5.1 (2026-12-21).
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
@@ -1420,7 +1420,7 @@ les tests. Voir [l'assistance IA](docs/architecture/ai.md).
 ## 📦 Installation sous Debian (paquet .deb)
 
 Le paquet `codetranslator_<version>_amd64.deb` est joint aux
-[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : **0.21.0**, avec `SHA256SUMS`).
+[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : **0.22.0**, avec `SHA256SUMS`).
 Il demande **Node.js >= 22.18**, plus récent que celui de Debian 13 : installez-le d'abord, par exemple depuis NodeSource.
 
 ```bash
@@ -1428,11 +1428,11 @@ sha256sum -c SHA256SUMS
 ```
 
 ```bash
-sudo apt install ./codetranslator_0.21.0_amd64.deb
+sudo apt install ./codetranslator_0.22.0_amd64.deb
 ```
 
 > [!TIP]
-> ⬆️ **Mise à jour depuis 0.19.0, 0.14.0 ou 0.5.1** : arrêtez d'abord le serveur en marche (`codetranslator stop`), sinon il
+> ⬆️ **Mise à jour depuis 0.21.0, 0.19.0, 0.14.0 ou 0.5.1** : arrêtez d'abord le serveur en marche (`codetranslator stop`), sinon il
 > garde l'ancien code ; `sudo apt install` remplace ensuite la version installée. Vos projets sont conservés.
 
 Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un terminal :
@@ -1448,7 +1448,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 - 💾 Données : `~/.local/share/codetranslator`. `sudo apt remove codetranslator` ne les supprime pas.
 - 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
-- 🧰 Le paquet 0.21.0 contient les dix-huit sens, tous vérifiés depuis le paquet déballé avant publication. Chacun demande les outils de ses
+- 🧰 Le paquet 0.22.0 contient les dix-huit sens, tous vérifiés depuis le paquet déballé avant publication. Chacun demande les outils de ses
   deux langages, que le paquet ne fournit pas : JDK 21 (Java, Kotlin), `g++` et `gcc` (C, C++), `rustc` (Rust, par
   rustup), `ruby`, `perl`, `php` (paquet `php-cli`), `Rscript` (paquet `r-base-core`), `octave-cli` (paquet `octave`), `kotlinc` et le SDK .NET 10 (paquet `dotnet-sdk-10.0` du dépôt de Microsoft). Ils sont
   cherchés dans les dossiers du système, puis dans `~/.cargo/bin` et `~/.local/bin` ; `kotlinc` aussi dans

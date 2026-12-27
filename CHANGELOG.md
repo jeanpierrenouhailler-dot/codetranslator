@@ -1,12 +1,24 @@
 # Changelog
 
-## Non publié — Phase UI 2 : comprendre le code, de la traduction à la découverte
+## 0.22.0 — 2026-12-27, préversion (interface : Phases UI 1 et 2)
+
+Préversion publiée avec `codetranslator_0.22.0_amd64.deb` et `SHA256SUMS` : les dix-huit sens de 0.21.0 et la
+nouvelle interface (Phases UI 1 et 2 ci-dessous). Commits `13f4b76`, `76530e1`, version `b098646`.
+
+### Publication
+- Version 0.22.0, moteur `0.22.0-phase5` ; conformité réécrite : 2095/2095 cas conformes à l'attendu.
+- `npm run build:deb` : paquet de 9,8 Mo, déballé et lancé avec un dossier personnel vide (sandbox disponible) ; la route des correspondances répond ; dans chacun des dix-huit sens, un fichier est traduit, compilé et exécuté des deux côtés en sandbox : `no_difference` partout. `scripts/build_deb.py` vérifie désormais aussi `/api/v1/translation/mapping`.
+- Installation simulée par `apt-get -s` : mise à jour 0.21.0 → 0.22.0 acceptée.
+- `npm run validate` : VALIDÉ, 511 tests, aucun ignoré.
+- `SHA256SUMS` : `261e6dd535dc77adf23acae2218a696f878497c1ec3c104c555ee467cedd8d17`.
+
+### Phase UI 2 (commit `76530e1`) : comprendre le code, de la traduction à la découverte
 
 Interface surtout, plus un ajout au moteur, versionné et testé : le contrat `translation-mapping` 1.0.0, pour les
 correspondances source → cible que le moteur ne donnait pas. Moteur de traduction, IR, connecteurs, conformité,
 sandbox, validation, IA et historique inchangés ; aucune API existante modifiée ; aucune dépendance ajoutée.
 
-### Ajouté
+#### Ajouté
 - Contrat `translation-mapping` 1.0.0 (`engine/explain/mapping.py`, schéma `shared/schemas/translation-mapping.v1.0.0.schema.json`), action `translation_mapping` de `engine.cli` et route `POST /api/v1/translation/mapping` (mêmes contrôles que l'aperçu, rien n'est écrit dans l'historique).
   - Méthode : le moteur traduit normalement, puis refait l'analyse et la génération en observant les méthodes des générateurs. Pour chaque appel qui reçoit un nœud de l'IR, il note le texte produit et le retrouve mot pour mot dans le code final, à l'intérieur de la partie trouvée pour l'appel parent.
   - Un texte trouvé une seule fois donne une correspondance **exacte**. Trouvé à plusieurs endroits distincts, il donne **multiple**. Non retrouvé alors que son parent est situé, il donne **partielle** (la partie englobante). Sinon : **indisponible**.
@@ -53,19 +65,19 @@ sandbox, validation, IA et historique inchangés ; aucune API existante modifié
   - `tests/frontend/understanding.test.ts` (26 : correspondances sur les dix-huit sens, exactes, partielles, multiples, absentes, navigation ; IR réelle, vide, inconnue, grand arbre ; provenance des explications et IA ; laboratoire confronté au moteur pour chaque cible ; absence d'`eval` et de `new Function` ; impact direct, indirect, inconnu, grand projet ; parcours) ;
   - route ajoutée à `tests/server/access.test.ts`.
 
-### Modifié
+#### Modifié
 - `CodeSurface` : mises en évidence, position du curseur et défilement vers une ligne, tous facultatifs ; la molette fait défiler la page quand l'éditeur est au bout de son contenu.
 - Statuts de fichier de projet partagés (`src/lib/fileStatus.ts`).
 - Imports de `src/lib/understand.ts` avec extension `.ts`, comme le reste de `src/lib`.
 - `parseProgress` ne crée les champs `hidden` et `noticed` que s'ils ont été enregistrés : un état ancien se relit à l'identique.
 - Validation locale : `npm run validate` VALIDÉ, 511 tests (472 + 39), aucun ignoré, ruff et mypy sans signalement.
 
-## Non publié — Phase UI 1, commitée (`13f4b76`) : un atelier visuel et pédagogique
+### Phase UI 1 (commit `13f4b76`) : un atelier visuel et pédagogique
 
 Interface seulement : moteur, IR, connecteurs, conformité, sandbox, validation et IA inchangés ; aucune API modifiée,
 aucune dépendance ajoutée (graphiques en SVG natif). Pas de nouveau numéro de version.
 
-### Ajouté
+#### Ajouté
 - Identité visuelle : palette centralisée en variables CSS (`src/index.css`, clair et sombre ; indigo pour les actions, violet pour la transformation, teal pour le succès, ambre pour les avertissements, rouge pour les vraies erreurs), une couleur par langage (`src/lib/languages.ts`), focus visible, animations réduites sous `prefers-reduced-motion`.
 - Accueil : « Le code change de langage. Pas d'idée. », trois actions (traduire, explorer un projet, comprendre une traduction), schéma animé Source → Analyse → Transformation → Cible → Vérification, sens groupés par cible lus dans la matrice du moteur (plus de liste codée en dur), chaque sens ouvrant l'espace de traduction réglé.
 - Tableau de bord : compteurs tirés des API (sens, conformité réussis/cas avec date, connecteurs, projets et historique) ; graphe des langages (liens pointillés pour les sens expérimentaux, sélection, connecteurs sans sens) ; grille de compatibilité sources × cibles (cas identiques, avertis = cas − identiques − bloqués, bloqués ; détail par construction, résultats périmés signalés, « Essayer ce sens ») ; anneau des sens par cible ou par source (« pas une mesure d'usage ») ; activité des 14 derniers jours tirée de l'historique, état vide sinon. Chaque graphique a un titre, une légende, des infobulles, ses états vide/chargement/erreur et un tableau équivalent.
@@ -76,7 +88,7 @@ aucune dépendance ajoutée (graphiques en SVG natif). Pas de nouveau numéro de
 - État du moteur en cartes (moteur, conformité, sandbox, IA, données locales, réseau) et connecteurs ; « Détails techniques » garde toutes les informations précédentes (tableau, sandbox, matrice, limites).
 - Tests `tests/frontend/ui-logic.test.ts` (32, `node --test`, `npm run test:frontend`) : logique des écrans confrontée à la matrice réelle du moteur, aux couples de `languages/registry.py` et aux totaux de `conformance.json` ; ajoutés à `npm run validate` (« tests de l'interface »).
 
-### Modifié
+#### Modifié
 - Navigation en deux groupes (Atelier, Suivi), lien d'évitement, menu mobile fermé par Échap.
 - Import de projet : cibles proposées lues dans la matrice (étaient codées en dur).
 - Écrans sans débordement horizontal à 375 px (essayé en émulation).

@@ -8,15 +8,15 @@ Point d'étape au **2026-12-27**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.21.0** (C# → Python), commité (`70d0d6e`, doc `eca5b74`), poussé et **publié en préversion** (`v0.21.0`) ; puis interface de la Phase UI 1 (`13f4b76`, poussée, pas encore dans une préversion). 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`, poussés. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
-| **Dernière préversion publiée** | **0.21.0**, le 2026-12-27 (`v0.21.0` sur GitHub), avec `codetranslator_0.21.0_amd64.deb` (9,7 Mo) et `SHA256SUMS` : les **dix-huit sens**, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`). Précédentes : 0.19.0 (2026-12-26, seize sens), 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
+| **Version des sources** | **0.22.0** (interface des Phases UI 1 et 2, sans nouveau sens) : Phase UI 2 commitée (`76530e1`), version (`b098646`), poussées et **publiées en préversion** (`v0.22.0`). Phase UI 1 : `13f4b76`, doc `06d2a4e`. 0.21.0 (C# → Python) : `70d0d6e`, doc `eca5b74`, préversion `v0.21.0`. 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`. 0.19.0, préversion `v0.19.0` : Python → Rust (`6d92844`, doc `a85f7d2`, publication `7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
+| **Dernière préversion publiée** | **0.22.0**, le 2026-12-27 (`v0.22.0` sur GitHub, sur `b098646`), avec `codetranslator_0.22.0_amd64.deb` (9,8 Mo) et `SHA256SUMS` (`261e6dd535dc77adf23acae2218a696f878497c1ec3c104c555ee467cedd8d17`) : les dix-huit sens et l'interface des Phases UI 1 et 2, chaque sens vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`), route des correspondances comprise. Précédentes : 0.21.0 (2026-12-27, dix-huit sens), 0.19.0 (2026-12-26, seize sens), 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
-| **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours** ; **Phase UI 1** (interface visuelle et pédagogique) faite, commitée (`13f4b76`) et poussée ; **Phase UI 2** (comprendre le code : correspondances, IR, laboratoire, projets, parcours) faite, **pas encore commitée** (§2). |
-| **Moteur** | `0.21.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
+| **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours** ; **Phase UI 1** (interface visuelle et pédagogique) faite, commitée (`13f4b76`) et poussée ; **Phase UI 2** (comprendre le code : correspondances, IR, laboratoire, projets, parcours) faite, commitée (`76530e1`) et poussée ; les deux publiées dans la préversion 0.22.0 (§2). |
+| **Moteur** | `0.22.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 18, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java, C# → Python. |
-| **Conformité** | 2095/2095 cas conformes à l'attendu, 359,7 s, enregistrés le 2026-12-27 (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 511 tests en 413 s (2026-12-27, Phase UI 2 sur 0.21.0 ; 453 + 58 tests de l'interface ; un premier passage, machine chargée, avait dépassé des délais de sandbox en Python → C++, test repassé seul puis validation complète VALIDÉ), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
-| **Paquet installé sur la machine** | `codetranslator` **0.19.0** (installé le 2026-12-26 par l'utilisateur : `codetranslator stop`, `sudo apt install ./release/codetranslator_0.19.0_amd64.deb`, puis `codetranslator` ; service sur le port 3210, `/api/v1/health` : moteur `0.19.0-phase5`, sandbox disponible). Java → Python et C# → Python n'y sont pas : ils sont dans la préversion 0.21.0, à installer par l'utilisateur. |
+| **Conformité** | 2095/2095 cas conformes à l'attendu, 375,4 s, enregistrés le 2026-12-27 (version 0.22.0) (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 511 tests en 412 s (2026-12-27, version 0.22.0 ; 453 + 58 tests de l'interface ; pendant la Phase UI 2, un premier passage sur machine chargée avait dépassé des délais de sandbox en Python → C++, repassés ensuite), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
+| **Paquet installé sur la machine** | `codetranslator` **0.21.0** (`dpkg -s`, constaté le 2026-12-27 ; service sur le port 3210). La préversion 0.22.0 est à installer par l'utilisateur (`codetranslator stop`, puis `sudo apt install ./release/codetranslator_0.22.0_amd64.deb`) ; mise à jour 0.21.0 → 0.22.0 acceptée par `apt-get -s`. |
 
 ### Détail de la suite de conformité (dernière exécution)
 
@@ -694,7 +694,7 @@ un couple l'exige.
     ci-dessus (d'où `CsPythonLowerer`), ensuite 2/2 traduits, sandbox sans différence sur 8 cas (programme identique,
     code 134 compris). Projet et dossier d'essai supprimés ; `01-calcul` intact.
 
-### Phase UI 1 — Atelier visuel et pédagogique (2026-12-27, commit `13f4b76`, poussé)
+### Phase UI 1 — Atelier visuel et pédagogique (2026-12-27, commit `13f4b76`, poussé, publiée en 0.22.0)
 - Interface seulement (`src/`), moteur et API inchangés, aucune dépendance ajoutée : palette et couleurs de langages
   centralisées (`src/index.css`, `src/lib/languages.ts`), logique pure dans `src/lib/` (sens tirés de la matrice,
   étapes du pipeline, explications des diagnostics, filtres de l'historique, géométrie, parcours), graphiques SVG
@@ -711,7 +711,7 @@ un couple l'exige.
   `03-commerce` (supprimé ensuite ; `01-calcul` intact). Non essayé : vrais téléphones et tablettes, autres
   résolutions, lecteurs d'écran ; contrastes estimés, pas mesurés.
 
-### Phase UI 2 — Comprendre le code (2026-12-27, pas encore commitée)
+### Phase UI 2 — Comprendre le code (2026-12-27, commit `76530e1`, poussé, publiée en 0.22.0)
 - Ajout au moteur, versionné, hors des chemins de l'empreinte de conformité :
   - `engine/explain/mapping.py`, contrat `translation-mapping` 1.0.0 (schéma dans `shared/schemas/`) ;
   - action `translation_mapping` de `engine.cli` ;
@@ -856,7 +856,15 @@ un couple l'exige.
 
 ### 5.1 📦 Paquet et release (priorité)
 
-0. **Préversion 0.21.0 : publiée** le 2026-12-27 (`v0.21.0`, dix-huit sens). `npm run build:deb` a construit
+0. **Préversion 0.22.0 : publiée** le 2026-12-27 (`v0.22.0`, interface des Phases UI 1 et 2, dix-huit sens).
+   Version montée (`b098646`), conformité réécrite (2095/2095, 375,4 s), `npm run validate` VALIDÉ (511 tests).
+   `npm run build:deb` a construit `release/codetranslator_0.22.0_amd64.deb` (9,8 Mo), l'a déballé et lancé avec un
+   dossier personnel vide (moteur `0.22.0-phase5`, sandbox disponible, route `/translation/mapping` vérifiée — ajoutée
+   à `scripts/build_deb.py`), puis a traduit, compilé et exécuté un fichier par sens : `no_difference` dans les
+   dix-huit. `apt-get -s` : mise à jour 0.21.0 → 0.22.0 acceptée. `SHA256SUMS` de la release : `261e6dd535dc77adf23acae2218a696f878497c1ec3c104c555ee467cedd8d17`
+   (écrit à part, retéléchargé et vérifié ; le `release/SHA256SUMS` local n'a pas été modifié). À installer par
+   l'utilisateur, puis essayer la nouvelle interface sur le service installé.
+0 bis. **Préversion 0.21.0 : publiée** le 2026-12-27 (`v0.21.0`, dix-huit sens). `npm run build:deb` a construit
    `release/codetranslator_0.21.0_amd64.deb` (9,7 Mo, 59 s), l'a déballé et lancé avec un dossier personnel vide
    (moteur `0.21.0-phase5`, sandbox disponible), puis a traduit, compilé et exécuté des deux côtés en sandbox un
    fichier par sens : `no_difference` dans les dix-huit. Installation simulée par `apt-get -s` : mise à jour
