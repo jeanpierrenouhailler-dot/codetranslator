@@ -1,6 +1,6 @@
 # Changelog
 
-## Non publié — Phase UI 1 : un atelier visuel et pédagogique
+## Non publié — Phase UI 1, commitée (`13f4b76`) : un atelier visuel et pédagogique
 
 Interface seulement : moteur, IR, connecteurs, conformité, sandbox, validation et IA inchangés ; aucune API modifiée,
 aucune dépendance ajoutée (graphiques en SVG natif). Pas de nouveau numéro de version.

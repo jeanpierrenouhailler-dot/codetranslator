@@ -8,10 +8,10 @@ Point d'étape au **2026-12-27**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.21.0** (C# → Python), commité (`70d0d6e`, doc `eca5b74`), poussé et **publié en préversion** (`v0.21.0`). 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`, poussés. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.21.0** (C# → Python), commité (`70d0d6e`, doc `eca5b74`), poussé et **publié en préversion** (`v0.21.0`) ; puis interface de la Phase UI 1 (`13f4b76`, poussée, pas encore dans une préversion). 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`, poussés. 0.19.0, publiée en préversion (`v0.19.0`) : Python → Rust commité (`6d92844`, doc `a85f7d2`), puis README, CONTEXT et CHANGELOG de la publication (`7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.21.0**, le 2026-12-27 (`v0.21.0` sur GitHub), avec `codetranslator_0.21.0_amd64.deb` (9,7 Mo) et `SHA256SUMS` : les **dix-huit sens**, chacun vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`). Précédentes : 0.19.0 (2026-12-26, seize sens), 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21, Python ↔ TypeScript seulement). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
-| **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours** ; **Phase UI 1** (interface visuelle et pédagogique) faite, non commitée (§2). |
+| **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours** ; **Phase UI 1** (interface visuelle et pédagogique) faite, commitée (`13f4b76`) et poussée (§2). |
 | **Moteur** | `0.21.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 18, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java, C# → Python. |
 | **Conformité** | 2095/2095 cas conformes à l'attendu, 359,7 s, enregistrés le 2026-12-27 (`engine/conformance/results/conformance.json`). |
@@ -694,7 +694,7 @@ un couple l'exige.
     ci-dessus (d'où `CsPythonLowerer`), ensuite 2/2 traduits, sandbox sans différence sur 8 cas (programme identique,
     code 134 compris). Projet et dossier d'essai supprimés ; `01-calcul` intact.
 
-### Phase UI 1 — Atelier visuel et pédagogique (2026-12-27, non commitée)
+### Phase UI 1 — Atelier visuel et pédagogique (2026-12-27, commit `13f4b76`, poussé)
 - Interface seulement (`src/`), moteur et API inchangés, aucune dépendance ajoutée : palette et couleurs de langages
   centralisées (`src/index.css`, `src/lib/languages.ts`), logique pure dans `src/lib/` (sens tirés de la matrice,
   étapes du pipeline, explications des diagnostics, filtres de l'historique, géométrie, parcours), graphiques SVG
