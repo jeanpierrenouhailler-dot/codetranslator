@@ -513,6 +513,10 @@ def _target_name(model: ProjectModel, side: str, name: str, path: str = "") -> s
     function as Python does; Octave calls the function of a file by the name of the file."""
     if model.source_language == "matlab":
         return posixpath.splitext(posixpath.basename(path))[0] if side == "source" else name
+    if side == "target" and model.source_language == "csharp" and model.target_language == "python":  # names kept (escaped)
+        from languages.python.from_java import python_member_name
+
+        return python_member_name(name)
     if side == "target" and model.source_language == "csharp":  # Java's camelCase
         from languages.csharp.names import java_method
 
@@ -639,6 +643,11 @@ def _entry_commands(
         others = [f for f in _c_files(source_folder, without_main=True, language=language) if f != path] if source_folder else []
         target = ("program", "rust", f"src/bin/{command.split()[-1]}.rs") if command else None
         return ("program", language, path, *others), target
+    if model.source_language == "csharp" and model.target_language == "python":  # csharp.py runs Main; then python run.py key
+        script = next((s for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
+        program = model.linked[path].module.name if path in model.linked else ""
+        parts = (script["target_command"] or "").split(" ", 2) if script else []
+        return ("program", program), (parts[1], parts[2]) if len(parts) == 3 else None
     if model.source_language == "csharp":  # csharp.py compiles the project and runs its Main; then java -cp out pkg.Main
         command = next((s["target_command"] for s in translation["launch_scripts"] if s["name"] == path and s["target_command"]), None)
         main = command.split()[-1] if command else (model.linked[path].module.name if path in model.linked else "")

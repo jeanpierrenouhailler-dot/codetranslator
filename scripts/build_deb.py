@@ -39,10 +39,10 @@ Suggests: openjdk-21-jdk-headless, g++, gcc, ruby, perl, php-cli, r-base-core, o
 Section: devel
 Priority: optional
 Description: traduction de code entre langages, en local
- CodeTranslator traduit un sous-ensemble vérifié de dix-sept sens : Python
+ CodeTranslator traduit un sous-ensemble vérifié de dix-huit sens : Python
  vers et depuis TypeScript, Python vers JavaScript, Java, C++ et Rust,
- JavaScript vers TypeScript, C et C++ vers Rust, Ruby, Perl, PHP, R, MATLAB et
- Java vers Python, Java vers Kotlin, C# vers Java.
+ JavaScript vers TypeScript, C et C++ vers Rust, Ruby, Perl, PHP, R, MATLAB,
+ Java et C# vers Python, Java vers Kotlin, C# vers Java.
  Il migre des projets et compare le comportement des deux versions dans une
  sandbox. L'interface s'ouvre dans le navigateur ; le serveur n'écoute que
  sur cette machine.
@@ -154,6 +154,7 @@ SNIPPETS: dict[tuple[str, str], str] = {
     ("r", "python"): "twice <- function(n) {\n  n * 2\n}\n",
     ("matlab", "python"): "n = 21;\ntwice = n * 2\n",
     ("csharp", "java"): "public static class Program\n{\n    public static int Twice(int n) => n * 2;\n}\n",
+    ("csharp", "python"): "public static class Program\n{\n    public static int Twice(int n) => n * 2;\n}\n",
 }
 
 

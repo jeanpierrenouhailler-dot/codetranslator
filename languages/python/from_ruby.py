@@ -77,9 +77,15 @@ def _chunks(runtime: Path = _RUNTIME) -> tuple[list[str], dict[str, int], list[t
     return order, owner, chunks
 
 
-def runtime_code(needed: set[str], runtime: Path = _RUNTIME) -> str:
-    """The definitions of the runtime file that `needed` uses, directly or not, in the order of the file."""
-    order, owner, chunks = _chunks(runtime)
+def runtime_code(needed: set[str], runtime: Path | tuple[Path, ...] = _RUNTIME) -> str:
+    """The definitions of the runtime file that `needed` uses, directly or not, in the order of the file. Several
+    files (jrt.py, then dnrt.py which builds on it) are read as one, in their order."""
+    owner: dict[str, int] = {}
+    chunks: list[tuple[str, set[str]]] = []
+    for path in runtime if isinstance(runtime, tuple) else (runtime,):
+        _, own, parts = _chunks(path)
+        owner.update({name: index + len(chunks) for name, index in own.items()})
+        chunks += parts
     wanted: set[int] = set()
     todo = [owner[n] for n in needed if n in owner]
     while todo:

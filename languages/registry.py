@@ -40,7 +40,7 @@ TRANSLATION_PAIRS = frozenset({
     ("python", "typescript"), ("typescript", "python"), ("python", "javascript"), ("python", "java"), ("python", "cpp"), ("javascript", "typescript"),
     ("c", "rust"), ("cpp", "rust"), ("ruby", "python"), ("perl", "python"), ("java", "kotlin"),
     ("php", "python"), ("r", "python"), ("matlab", "python"), ("csharp", "java"), ("python", "rust"),
-    ("java", "python"),
+    ("java", "python"), ("csharp", "python"),
 })
 
 

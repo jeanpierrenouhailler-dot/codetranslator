@@ -23,7 +23,7 @@ from languages.java.source.parser import N, ParseFailure
 
 from .lexer import tokenize
 from .names import java_field, java_method
-from .lower import _REFUSED_EXCEPTIONS, CS_EXCEPTIONS, PARSER_LABEL, CsLowerer, cs_exception
+from .lower import _REFUSED_EXCEPTIONS, CS_EXCEPTIONS, PARSER_LABEL, CsLowerer, CsPythonLowerer, cs_exception
 from .parser import LIBRARY_NAMESPACES, CsParser
 
 # Names a class of the project may not take: the generated Java uses these classes of java.lang and java.util, and
@@ -175,7 +175,7 @@ def _check_members(ctx: FileContext, project: Project) -> None:
         raise Refused("PARSE_ERROR", "Plusieurs méthodes Main dans le fichier.", mains[1].node)
 
 
-def _build(sources: Mapping[str, str]) -> tuple[Project, dict[str, FileContext], dict[str, AnalysisResult]]:
+def _build(sources: Mapping[str, str], lowerer: type[CsLowerer] = CsLowerer) -> tuple[Project, dict[str, FileContext], dict[str, AnalysisResult]]:
     project = CsProject()
     contexts: dict[str, FileContext] = {}
     results: dict[str, AnalysisResult] = {}
@@ -195,7 +195,7 @@ def _build(sources: Mapping[str, str]) -> tuple[Project, dict[str, FileContext],
     for path, ctx in contexts.items():
         try:
             _check_usings(ctx, project)
-            _declare(ctx, project, CsLowerer)
+            _declare(ctx, project, lowerer)
             _check_members(ctx, project)
         except Refused as exc:
             results[path] = _refused(path, exc)
@@ -213,13 +213,15 @@ def parse_csharp_to_ir(file_path: str, source: str) -> AnalysisResult:
     return parse_csharp_project({file_path: source}, lambda importer, specifier: None)[file_path]
 
 
-def parse_csharp_project(sources: Mapping[str, str], resolve: Callable[[str, str], str | None]) -> dict[str, AnalysisResult]:
-    """The .cs files of a project, typed together: a class may use the classes of the other files."""
-    project, contexts, results = _build(sources)
+def parse_csharp_project(sources: Mapping[str, str], resolve: Callable[[str, str], str | None], target: str = "java") -> dict[str, AnalysisResult]:
+    """The .cs files of a project, typed together: a class may use the classes of the other files. Towards Python,
+    a class of another namespace may be any class of its file (towards Java, only the class that names the file)."""
+    lowerer = CsPythonLowerer if target == "python" else CsLowerer
+    project, contexts, results = _build(sources, lowerer)
     for path, ctx in contexts.items():
         if path in results:
             continue
-        results[path] = _as_csharp(_lower(ctx, project, CsLowerer))
+        results[path] = _as_csharp(_lower(ctx, project, lowerer))
     blocked = {p for p, r in results.items() if r.metadata.get("blocked")}
     changed = True
     while changed:  # a file that uses a class of a blocked file is blocked in its turn

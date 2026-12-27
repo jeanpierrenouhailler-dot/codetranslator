@@ -28,7 +28,7 @@ from .naming import TargetLayout, plan_layout
 TARGETS = {
     "python": ("typescript", "javascript", "java", "cpp", "rust"), "typescript": ("python",), "javascript": ("typescript",),
     "c": ("rust",), "cpp": ("rust",), "ruby": ("python",), "perl": ("python",), "java": ("kotlin", "python"),
-    "php": ("python",), "r": ("python",), "matlab": ("python",), "csharp": ("java",),
+    "php": ("python",), "r": ("python",), "matlab": ("python",), "csharp": ("java", "python"),
 }
 # Headers of C and C++: read with the files that include them, never translated on their own.
 HEADER_EXTENSIONS = {"c": (".h",), "cpp": (".h", ".hpp", ".hh")}
@@ -198,6 +198,8 @@ def build_model(
             return found.path if found.status == "internal" else None
         if source_language in ("c", "cpp"):
             model.analyses.update(together(analyzed, internal, headers=model.headers))
+        elif source_language == "csharp":  # the classes another namespace may use depend on the target language
+            model.analyses.update(together(analyzed, internal, target=target_language))
         else:
             model.analyses.update(together(analyzed, internal))
     for path, result in model.analyses.items():

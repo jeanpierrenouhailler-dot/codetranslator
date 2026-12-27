@@ -78,7 +78,8 @@ static class CtHarness
                 Console.SetOut(Stdout);
             }
             result["state"] = "done";
-            result["stdout"] = Truncate(printed.ToString());
+            // What the console would have written: UTF-8, where a lone surrogate becomes U+FFFD.
+            result["stdout"] = Truncate(Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(printed.ToString())));
             result["args_after"] = arguments.Select(a => (object)Encode(a, 0)).ToList();
             Emit(result);
         }

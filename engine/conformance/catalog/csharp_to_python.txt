@@ -1,0 +1,316 @@
+# C# -> Python : complète le catalogue csharp_to_java.txt, exécuté en entier vers Python.
+# Un en-tête sans code redéfinit l'attendu d'un cas de ce catalogue ; un en-tête suivi de code ajoute un cas.
+#
+# Ce que Python change, et qui a ses cas ci-dessous :
+# - Les noms : un nom C# qui est un mot-clé, une fonction native ou un nom du code généré de Python (def, pass, print,
+#   len, list, self, sys…) prend un _ final ; les autres noms C# sont gardés tels quels (Total, Add).
+# - Les entiers de Python sont sans limite : int et long sont ramenés à 32 et 64 bits après chaque calcul.
+# - Une chaîne Python est faite de caractères, une chaîne .NET d'unités UTF-16 : la traduction garde les unités, et
+#   la console écrit U+FFFD pour une moitié de paire isolée, comme .NET.
+# - Le texte d'un double (15 à 17 chiffres, notation E au-delà de 10^15), d'un float, d'un bool, et les formats
+#   standard (F, N, E, P, D, X) suivent .NET, pas Python.
+# - Une f-string ne peut pas tout contenir : accolades, guillemets et barres obliques inverses restent du texte.
+# - Python limite la profondeur des appels : la traduction la porte à 250 000 ; un débordement de pile arrête le
+#   programme (code 134), comme .NET, qui ne sait pas l'intercepter.
+# - Un champ statique dont la valeur n'est pas littérale est calculé après la définition des classes.
+# - Un module Python exporte toutes ses classes : la règle de Java (seule la classe qui nomme le fichier est publique)
+#   ne s'applique pas, toute classe d'un fichier est utilisable depuis un autre espace de noms.
+
+#### python_reserved_names | variables | same | | [["def", [3]], ["pass", [2, 5]], ["print", [4]]]
+public static class PythonReservedNames
+{
+    public static int def(int len)
+    {
+        int list = len * 2;
+        int str = list + 1;
+        int self = str - len;
+        return self + pass(list, str);
+    }
+
+    public static int pass(int sys, int math)
+    {
+        int None = sys + math;
+        int True = None * 2;
+        return True - sys;
+    }
+
+    public static string print(int lambda)
+    {
+        string from = "x" + lambda;
+        string with = from + from;
+        return with + len(with);
+    }
+
+    public static int len(string global)
+    {
+        return global.Length;
+    }
+}
+#### utf16_strings | chaines | same | |
+using System;
+using System.Text;
+public static class Utf16Strings
+{
+    public static void Run()
+    {
+        string s = "a😀é𐐨b";
+        Console.WriteLine(s.Length);
+        Console.WriteLine(s.Substring(1, 2));
+        Console.WriteLine(s.Substring(2, 1).Length);
+        Console.WriteLine((int)s[1] + " " + (int)s[2]);
+        Console.WriteLine(s.ToUpperInvariant());
+        Console.WriteLine(s.IndexOf("é") + " " + s.IndexOf('b'));
+        string lone = s.Substring(0, 2);
+        Console.WriteLine(lone + "|" + lone.Length);
+        var sb = new StringBuilder(s);
+        sb.Remove(1, 1);
+        Console.WriteLine(sb.Length + " " + sb.ToString());
+        char[] chars = s.ToCharArray();
+        Array.Reverse(chars);
+        Console.WriteLine(new string(chars).Length);
+        foreach (char c in "ß😀")
+        {
+            Console.WriteLine(char.IsLetter(c) + " " + (int)c);
+        }
+    }
+}
+#### number_texts | conversions | same | | [["Text", [1e15]], ["Text", [1e16]], ["Text", [1.2345678901234567e17]], ["Text", [0.1]], ["Text", [0.30000000000000004]], ["Text", [-0.0]], ["Text", [1e-5]], ["Text", [123456.789]], ["Text", [2.5]], ["Text", [-1234567.125]]]
+using System;
+public static class NumberTexts
+{
+    public static string Text(double x)
+    {
+        float f = (float)x;
+        return x + "|" + f + "|" + x.ToString("F2") + "|" + x.ToString("E3") + "|" + x.ToString("N1") + "|" + x.ToString("P0")
+            + "|" + Math.Round(x, 1) + "|" + Math.Round(x, MidpointRounding.AwayFromZero) + "|" + (x > 0) + "|" + $"{x,12:F1}|{f:E2}";
+    }
+
+    public static string Hex(int n, long l)
+    {
+        return n.ToString("X") + " " + n.ToString("x8") + " " + n.ToString("D6") + " " + l.ToString("X") + " " + l.ToString("N0");
+    }
+
+    public static void Run()
+    {
+        Console.WriteLine(Hex(-1, long.MinValue));
+        Console.WriteLine(Hex(255, 1234567890123L));
+        Console.WriteLine(1.0 / 3 + " " + 2f / 3 + " " + 1e300 * 1e10 + " " + -1e300 * 1e10 + " " + Math.Sqrt(-1));
+        Console.WriteLine(double.MaxValue + " " + double.Epsilon + " " + float.MaxValue + " " + int.MinValue);
+    }
+}
+#### exception_messages | exceptions | same | |
+using System;
+using System.Collections.Generic;
+using System.Text;
+public static class ExceptionMessages
+{
+    static void Show(int step)
+    {
+        try
+        {
+            var list = new List<int> { 1, 2, 3 };
+            var sb = new StringBuilder("abc");
+            int[] array = new int[2];
+            switch (step)
+            {
+                case 0: Console.WriteLine(list[3]); break;
+                case 1: list.RemoveAt(-1); break;
+                case 2: Console.WriteLine("abc".Substring(2, 5)); break;
+                case 3: Console.WriteLine(int.Parse("12x")); break;
+                case 4: Console.WriteLine(Convert.ToInt32(3e10)); break;
+                case 5: sb.Remove(1, 5); break;
+                case 6: Console.WriteLine(array[2]); break;
+                case 7: Console.WriteLine("abc"[-1]); break;
+                case 8: Console.WriteLine(Divide(1, 0)); break;
+                case 9: Console.WriteLine(Divide(int.MinValue, -1)); break;
+                case 10: Console.WriteLine("abc".Insert(4, "x")); break;
+                case 11: throw new InvalidOperationException();
+                case 12: throw new ArgumentOutOfRangeException("count", "trop grand");
+                case 13: throw new ArgumentException("mauvais", "name");
+                case 14: Console.WriteLine(double.Parse("1.2.3")); break;
+                case 15: Console.WriteLine(bool.Parse("oui")); break;
+                case 16: list.Insert(5, 0); break;
+                case 17: Console.WriteLine("abc".PadLeft(-1)); break;
+            }
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(step + " " + e.GetType().Name + ": " + e.Message);
+        }
+    }
+
+    static int Divide(int a, int b)
+    {
+        return a / b;
+    }
+
+    public static void Run()
+    {
+        for (int step = 0; step < 18; step++)
+        {
+            Show(step);
+        }
+    }
+}
+#### deep_recursion | fonctions | same | | [["Sum", [30000]], ["Depth", [50000]]]
+public static class DeepRecursion
+{
+    public static long Sum(int n)
+    {
+        if (n > 60000)
+        {
+            return -1;
+        }
+        return n <= 0 ? 0 : n + Sum(n - 1);
+    }
+
+    public static int Depth(int n)
+    {
+        if (n <= 0 || n > 60000)
+        {
+            return 0;
+        }
+        return 1 + Depth(n - 1);
+    }
+}
+#### braces_and_quotes | conversions | same | |
+using System;
+public static class BracesAndQuotes
+{
+    public static void Run()
+    {
+        int a = 7;
+        string name = "x\"y\\z";
+        Console.WriteLine($"{{a}} = {a} {{{a}}} \"{name}\" \\ {'\''}");
+        Console.WriteLine($@"C:\{name}\{{dir}}");
+        Console.WriteLine(string.Format("{0} {{1}} {1,-4}| {2:F3}", a, "ab", 1.0 / 3));
+        Console.WriteLine("tab\tnew\\n" + '\u00e9' + "\u20ac");
+    }
+}
+#### static_initialization | variables | same | |
+using System;
+using System.Collections.Generic;
+public static class StaticInitialization
+{
+    static readonly List<int> Squares = Build(5);
+    static readonly int Count = Squares.Count * 2;
+    static int calls;
+
+    static List<int> Build(int n)
+    {
+        calls++;
+        var result = new List<int>();
+        for (int i = 1; i <= n; i++)
+        {
+            result.Add(i * i);
+        }
+        return result;
+    }
+
+    public static void Run()
+    {
+        Console.WriteLine(string.Join(",", Squares) + " " + Count + " " + calls);
+    }
+}
+#### object_text_namespace | classes | same | |
+using System;
+namespace Shop.Models
+{
+    public static class ObjectTextNamespace
+    {
+        public static void Run()
+        {
+            var item = new Item(3);
+            Console.WriteLine(item);
+            Console.WriteLine("objet : " + item + " " + item.Price);
+        }
+    }
+
+    public class Item
+    {
+        public int Price;
+
+        public Item(int price)
+        {
+            Price = price;
+        }
+    }
+}
+#### stack_overflow | fonctions | same | |
+--- Main.cs
+using System;
+public static class StackOverflow
+{
+    public static void Main()
+    {
+        Console.WriteLine("avant");
+        try
+        {
+            Console.WriteLine(new Endless().Forever(0));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine("intercepté : " + e.Message);
+        }
+        Console.WriteLine("après");
+    }
+}
+--- Endless.cs
+public class Endless
+{
+    public int Forever(int n)
+    {
+        return Forever(n + 1) + 1;
+    }
+}
+#### secondary_classes | modules | same | |
+--- Geo/Shapes.cs
+using System;
+
+namespace Geo
+{
+    public class Square
+    {
+        public int Side;
+
+        public Square(int side)
+        {
+            Side = side;
+        }
+
+        public int Area() => Side * Side;
+    }
+
+    public class TooSmall : Exception
+    {
+        public TooSmall(string message) : base(message) { }
+    }
+
+    public static class Measures
+    {
+        public static int Perimeter(int side) => 4 * side;
+    }
+}
+--- Program.cs
+using System;
+using Geo;
+
+namespace App
+{
+    public static class Program
+    {
+        public static void Main()
+        {
+            var square = new Square(3);
+            Console.WriteLine(square.Area() + " " + Measures.Perimeter(square.Side) + " " + square);
+            try
+            {
+                throw new TooSmall("trop petit");
+            }
+            catch (TooSmall e)
+            {
+                Console.WriteLine(e.GetType().Name + " " + e.Message);
+            }
+        }
+    }
+}

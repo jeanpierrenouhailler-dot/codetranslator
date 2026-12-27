@@ -86,9 +86,11 @@ class CSharpAdapter(LanguageAdapter):
     def parse_to_ir(self, file_path: str, content: str) -> AnalysisResult:
         return parse_csharp_to_ir(file_path, content)
 
-    def parse_project_to_ir(self, sources: Mapping[str, str], resolve: Callable[[str, str], str | None]) -> dict[str, AnalysisResult]:
-        """The .cs files of one project, typed together: a class may use the classes of the other files."""
-        return parse_csharp_project(sources, resolve)
+    def parse_project_to_ir(self, sources: Mapping[str, str], resolve: Callable[[str, str], str | None],
+                            target: str = "java") -> dict[str, AnalysisResult]:
+        """The .cs files of one project, typed together: a class may use the classes of the other files (`target`: the
+        language of the translation, whose rules decide which classes another namespace can use)."""
+        return parse_csharp_project(sources, resolve, target)
 
     def analyze_semantics(self, module: IRModule) -> AnalysisResult:
         return AnalysisResult(

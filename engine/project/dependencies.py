@@ -44,6 +44,11 @@ DEMONSTRATED: dict[tuple[str, str], dict[str, dict[str, str]]] = {
         "System.Collections.Generic": {},
         "System.Text": {},
     },
+    ("csharp", "python"): {  # the namespaces of .NET the C# subset knows; any other class is refused by the front end
+        "System": {"Console": "_n_print (sortie UTF-8 comme .NET)", "Math": "math et fonctions de la traduction (_n_round, _n_log…) qui suivent .NET"},
+        "System.Collections.Generic": {"List": "list (contrôles et messages de .NET : _n_get, _n_remove_at…)"},
+        "System.Text": {"StringBuilder": "StringBuilder (classe de la traduction, unités UTF-16)"},
+    },
     ("java", "kotlin"): {  # the classes of java.util the Java subset knows; any other import is refused by the front end
         "java.util.List": {"List": "MutableList<T> (java.util.List sur la JVM)"},
         "java.util.ArrayList": {"ArrayList": "ArrayList<T> (java.util.ArrayList)"},

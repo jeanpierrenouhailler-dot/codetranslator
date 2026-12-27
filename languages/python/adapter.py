@@ -135,6 +135,10 @@ class PythonAdapter(LanguageAdapter):
             from .from_java import JavaPythonGenerator
 
             return JavaPythonGenerator().generate(module)
+        if module.provenance.source_language == "csharp":  # .NET 10's semantics: jrt.py and dnrt.py
+            from .from_csharp import CSharpPythonGenerator
+
+            return CSharpPythonGenerator().generate(module)
         if module.provenance.source_language == "matlab":  # Octave 9's semantics, reproduced by the helpers of mrt.py
             from .from_matlab import MatlabPythonGenerator
 

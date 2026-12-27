@@ -88,7 +88,7 @@ def plan_layout(
 
     directories = {d for p in paths for d in _ancestors(p) if d}
     for path in sorted(paths):
-        stem = re.sub(r"\.(ts|rb|pl|pm|php|R|r|m|java)$", "", path)  # TypeScript, Ruby, Perl, PHP, R, MATLAB or Java, towards Python
+        stem = re.sub(r"\.(ts|rb|pl|pm|php|R|r|m|java|cs)$", "", path)  # TypeScript, Ruby, Perl, PHP, R, MATLAB, Java or C#, towards Python
         original = stem.split("/")
         segments = [_python_identifier(s) for s in original]
         if segments[0] in sys.stdlib_module_names:

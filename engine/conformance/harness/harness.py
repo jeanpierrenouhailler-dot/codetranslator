@@ -215,6 +215,21 @@ def m_encode(value, depth=0):
 # names; a string is made of UTF-16 units; an array is a list (List.of a tuple, Arrays.asList a list); a
 # RecursionError is Java's StackOverflowError.
 JAVA = False
+# C# mode (translated from C#, plan "csharp"): Java mode, but an error has the name and the message .NET gives it (read
+# from the translation's runtime, dnrt.py), and a RecursionError aborts the process, as a stack overflow aborts .NET.
+CSHARP = False
+
+
+def net_error(exc):
+    if isinstance(exc, RecursionError):
+        sys.stdout.flush()
+        sys.stderr.write("Stack overflow.\n")
+        sys.stderr.flush()
+        os._exit(134)
+    shared = sys.modules.get("_java_lang")
+    if shared is None or not hasattr(shared, "net_name"):
+        return {"name": type(exc).__name__, "message": str(exc)[:LIMIT]}
+    return {"name": shared.net_name(exc), "message": shared.net_message(exc)[:LIMIT]}
 
 
 def java_owner(module, qualified):
@@ -296,6 +311,8 @@ def error(exc):
     if M:  # an error of MATLAB: only its message is compared (harness.m names every error "error")
         message = "max_recursion_depth exceeded" if isinstance(exc, RecursionError) else getattr(exc, "message", str(exc))
         return {"name": "error", "message": message[:LIMIT]}
+    if CSHARP:
+        return net_error(exc)
     if JAVA and isinstance(exc, RecursionError):
         return {"name": "StackOverflowError", "message": ""}
     shared = r_shared() if R else None
@@ -422,6 +439,7 @@ if __name__ == "__main__":
     PHP = bool(PLAN.get("php"))
     R = bool(PLAN.get("r"))
     M = bool(PLAN.get("matlab"))
-    JAVA = bool(PLAN.get("raw_names"))
+    CSHARP = bool(PLAN.get("csharp"))
+    JAVA = bool(PLAN.get("raw_names")) or CSHARP
     {"compile": compile_all, "calls": calls, "tests": tests}[sys.argv[1]](PLAN)
     emit(id="", state="end")

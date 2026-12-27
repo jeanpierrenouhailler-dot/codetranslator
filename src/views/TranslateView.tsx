@@ -251,7 +251,7 @@ catch err
 end
 `;
 
-const CSHARP_SAMPLE = `// Exemple : C# -> Java ; formats, divisions, listes et exceptions gardent la sémantique de .NET 10
+const CSHARP_SAMPLE = `// Exemple : C# -> Java ou Python ; formats, divisions, listes et exceptions gardent la sémantique de .NET 10
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -654,7 +654,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
             Espace de traduction
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python et C# → Java (sans IA), avec validation cible réelle.
+            Moteur déterministe Python ↔ IR v0.3.0 ↔ TypeScript, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java et C# → Python (sans IA), avec validation cible réelle.
           </p>
         </div>
         <div
@@ -743,7 +743,7 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
                 <option value="java" disabled={!['python', 'csharp'].includes(sourceLang)}>Java (depuis Python ou C#)</option>
                 <option value="cpp" disabled={sourceLang !== 'python'}>C++ (depuis Python)</option>
                 <option value="rust" disabled={!['c', 'cpp', 'python'].includes(sourceLang)}>Rust (depuis C, C++ ou Python)</option>
-                <option value="python" disabled={['javascript', 'c', 'cpp', 'csharp'].includes(sourceLang)}>Python (depuis TypeScript, Ruby, Perl, PHP, R, MATLAB ou Java)</option>
+                <option value="python" disabled={['javascript', 'c', 'cpp'].includes(sourceLang)}>Python (depuis TypeScript, Ruby, Perl, PHP, R, MATLAB, Java ou C#)</option>
                 <option value="kotlin" disabled={sourceLang !== 'java'}>Kotlin (depuis Java)</option>
                 <option value="demo-exp">demo-exp (indisponible)</option>
               </select>
@@ -1019,6 +1019,20 @@ export function TranslateView({ isDark }: { isDark: boolean }) {
               className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
             >
               C# → Java
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceLang('csharp');
+                setTargetLang('python');
+                setFilePath('examples/Notes.cs');
+                setSourceCode(CSHARP_SAMPLE);
+                setOutcome(null);
+              }}
+              className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+            >
+              C# → Python
             </button>
             <span aria-hidden="true">·</span>
             <button

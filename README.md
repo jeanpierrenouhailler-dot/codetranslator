@@ -1,10 +1,10 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.20.0-blue)
+![Version](https://img.shields.io/badge/version-0.21.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.19.0-orange)
 ![Paquet](https://img.shields.io/badge/paquet-.deb%20amd64-A81D33?logo=debian&logoColor=white)
-![Conformité](https://img.shields.io/badge/conformit%C3%A9-1995%2F1995%20cas-brightgreen)
-![Sens](https://img.shields.io/badge/sens%20de%20traduction-17-blueviolet)
+![Conformité](https://img.shields.io/badge/conformit%C3%A9-2095%2F2095%20cas-brightgreen)
+![Sens](https://img.shields.io/badge/sens%20de%20traduction-18-blueviolet)
 ![Validation locale](https://img.shields.io/badge/npm%20run%20validate-VALID%C3%89-success)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
@@ -16,15 +16,15 @@ déterministe, sans IA obligatoire et sans service distant.
 
 > [!IMPORTANT]
 > **Phase 5 en cours.** CodeTranslator traduit un **sous-ensemble** de chaque langage, défini et vérifié par une
-> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **1995 cas** exécutés en sandbox, dans **dix-sept sens**. Aucun langage n'est
+> [suite de conformité](docs/audit/phase-4.1-conformance.md) de **2095 cas** exécutés en sandbox, dans **dix-huit sens**. Aucun langage n'est
 > pris en charge dans son ensemble. Ce que le moteur ne sait pas traduire fidèlement est **bloqué et expliqué**,
 > jamais deviné.
 >
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.20.0** (Java → Python), **pas encore publiée**. Dernière préversion : **0.19.0**, publiée le 2026-12-26
-avec un paquet Debian (`codetranslator_0.19.0_amd64.deb`) qui contient **seize sens** (tous sauf Java → Python).
+📍 **Version 0.21.0** (C# → Python), **pas encore publiée** (0.20.0, Java → Python, commitée, pas publiée non plus). Dernière préversion : **0.19.0**, publiée le 2026-12-26
+avec un paquet Debian (`codetranslator_0.19.0_amd64.deb`) qui contient **seize sens** (tous sauf Java → Python et C# → Python).
 Préversions précédentes : 0.14.0 (2026-12-24), 0.5.1 (2026-12-21).
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
@@ -32,9 +32,9 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 
 | | |
 | --- | --- |
-| 🔀 **Sens de traduction** | 17, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++, Rust ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin, Python ; PHP → Python ; R → Python ; MATLAB → Python ; C# → Java |
-| 🧪 **Conformité** | 1995/1995 cas conformes à l'attendu, exécutés en sandbox (environ 260 s, dont l'essentiel pour `kotlinc`) |
-| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 419 tests, aucun ignoré (environ 5 min) |
+| 🔀 **Sens de traduction** | 18, tous expérimentaux : Python ↔ TypeScript, Python → JavaScript, Java, C++, Rust ; JavaScript → TypeScript ; C → Rust ; C++ → Rust ; Ruby → Python ; Perl → Python ; Java → Kotlin, Python ; PHP → Python ; R → Python ; MATLAB → Python ; C# → Java, Python |
+| 🧪 **Conformité** | 2095/2095 cas conformes à l'attendu, exécutés en sandbox (360 s à la dernière exécution, dont l'essentiel pour `kotlinc` et `csc`) |
+| ✅ **Dernière validation locale** | `npm run validate` : VALIDÉ, 440 tests, aucun ignoré (397 s) |
 | 🧠 **IA** | Facultative, désactivée par défaut, locale ; jamais à la place de l'analyseur, de l'IR, des générateurs ni des tests |
 | 🛡️ **Exécution** | Uniquement dans la sandbox Bubblewrap (Linux x86-64), sans réseau ni accès à vos fichiers |
 
@@ -52,6 +52,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 - [🧮 Exemple : MATLAB → Python](#-exemple--matlab--python)
 - [🟪 Exemple : C# → Java](#-exemple--c--java)
 - [☕ Exemple : Java → Python](#-exemple--java--python)
+- [🟪 Exemple : C# → Python](#-exemple--c--python)
 - [🧩 Ce qui est traduit, ce qui est bloqué](#-ce-qui-est-traduit-ce-qui-est-bloqué)
 - [🛡️ Sandbox et validation](#️-sandbox-et-validation)
 - [🤖 Assistance IA facultative](#-assistance-ia-facultative)
@@ -116,13 +117,13 @@ flowchart LR
 | 🐘 **PHP** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 📈 **R** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 🧮 **MATLAB** | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
-| 🟪 **C#** | ⛔ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ | ⛔ |
+| 🟪 **C#** | ✅ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ | ⛔ |
 
 ✅ disponible (expérimental, sous-ensemble) · ⛔ pas encore. Rust et Kotlin ne sont pas encore des langages source.
 
 ## 🔀 Sens de traduction
 
-Dix-sept sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
+Dix-huit sens, tous **expérimentaux**. Les chiffres viennent de la dernière exécution enregistrée de la suite
 (`engine/conformance/results/conformance.json`) : `same` = comportement identique attendu, `warned` = traduit avec un
 avertissement, `blocked` = refus attendu avec un diagnostic précis.
 
@@ -145,6 +146,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
 | 📈 R → 🐍 Python | Modules Python qui gardent la sémantique de R 4.5 (fonctions `_r_*`) | `ast.parse`, `compile` | 135 | 105 / 0 / 30 |
 | 🧮 MATLAB → 🐍 Python | Modules Python qui gardent la sémantique de MATLAB, comme GNU Octave 9 (fonctions `_m_*`) | `ast.parse`, `compile` | 110 | 91 / 0 / 19 |
 | 🟪 C# → ☕ Java | Java 21, un paquet par espace de noms, règles de .NET 10 gardées par la classe `dotnet.DotNet` | `csc` (source), `javac` | 90 | 59 / 2 / 29 |
+| 🟪 C# → 🐍 Python | Classes Python qui gardent les noms de C# et la sémantique de .NET 10 (fonctions `_j_*` et `_n_*`) | `csc` (source), `ast.parse`, `compile` | 100 | 69 / 2 / 29 |
 
 - **Java et C++** : les types viennent des annotations Python, obligatoires sur les paramètres. Des fonctions
   utilitaires générées (`__py*` en Java, bibliothèque `pyrt` en C++) reproduisent les règles de Python : division,
@@ -282,7 +284,7 @@ avertissement, `blocked` = refus attendu avec un diagnostic précis.
   expression constante qui déborde ou une division par la constante zéro sont refusées, comme `csc` les refuse.
 - Rust et Kotlin ne sont **pas encore des langages source** ; JavaScript l'est seulement vers TypeScript, C et C++
   le sont vers Rust (C++ l'est aussi comme cible depuis Python), Ruby, Perl, PHP, R et MATLAB vers Python, Java vers
-  Kotlin et vers Python, C# vers Java (Java l'est aussi comme cible depuis Python).
+  Kotlin et vers Python, C# vers Java et vers Python (Java l'est aussi comme cible depuis Python).
 
 ## 🔍 Exemple : C++ → Rust
 
@@ -1037,6 +1039,145 @@ refusé : For input string: "12x"
 puis, des deux côtés, `Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 2 out of bounds
 for length 2` sur la sortie d'erreur et le code de sortie 1 (Java y ajoute la pile d'appels, qui n'est pas comparée).
 
+## 🟪 Exemple : C# → Python
+
+Un programme C# et le Python que le moteur en tire (l'en-tête qui copie les fonctions `_j_` et `_n_` utilisées est
+abrégé ici). Les noms de C# sont gardés (`Ttc`, `Main`) ; les deux programmes écrivent exactement la même chose :
+alignement et format `N2` d'une chaîne interpolée, exception du projet rattrapée, `int` qui reboucle à 32 bits,
+division et reste tronqués, `1e16` et `0.1 + 0.2` écrits comme .NET, `float` sur 32 bits, `Math.Round` au pair,
+formats `X4`, `P1` et `N1`, `int.Parse` qui tolère les espaces, `True`, et pour finir un `int.Parse("12x")` que rien
+ne rattrape.
+
+<table>
+<tr><th>🟪 C# 12 (.NET 10)</th><th>🐍 Python généré</th></tr>
+<tr><td>
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace Boutique
+{
+    public class StockEpuise : Exception
+    {
+        public StockEpuise(string article) : base($"plus de {article} en stock") { }
+    }
+
+    public static class Facture
+    {
+        const int Tva = 20;
+        static int lignes;
+
+        static long Ttc(long centimes) => centimes + centimes * Tva / 100;
+
+        static string Ligne(string article, int quantite, long prix)
+        {
+            lignes++;
+            if (quantite == 0)
+            {
+                throw new StockEpuise(article);
+            }
+            return $"{article,-8}x{quantite} {Ttc(prix * quantite) / 100.0,9:N2} €";
+        }
+
+        public static int Main(string[] args)
+        {
+            var sb = new StringBuilder();
+            var articles = new List<string> { "pain", "café", "thé" };
+            int[] quantites = { 3, 0, 2 };
+            for (int i = 0; i < articles.Count; i++)
+            {
+                string article = articles[i];
+                try
+                {
+                    sb.AppendLine(Ligne(article, quantites[i], 1250));
+                }
+                catch (StockEpuise e)
+                {
+                    sb.AppendLine("refusé : " + e.Message);
+                }
+            }
+            Console.Write(sb.ToString());
+            int grand = int.MaxValue;
+            Console.WriteLine($"{lignes} lignes, {grand + 1}, {7 / 2}, {-7 % 3}, {1e16}, {0.1 + 0.2}, {2.5f / 3}, {Math.Round(2.5)}");
+            Console.WriteLine($"{255:X4} {0.256:P1} {1234567.891:N1} {int.Parse(" 42 ") * 2} {true}");
+            return int.Parse("12x");
+        }
+    }
+}
+```
+
+</td><td>
+
+```python
+# --- Sémantique de .NET 10, reproduite par la traduction (codetranslator) ---
+# (les fonctions _j_ et _n_ utilisées : _n_align, _n_format, _n_dstr, _n_parse_int, _n_run…)
+# --- Fin de la sémantique de .NET ---
+
+
+class Facture:
+    Tva = 20
+    lignes = 0
+
+    @staticmethod
+    def Ttc(centimes: int) -> int:
+        return _j_long(centimes + _j_ldiv(_j_long(centimes * Facture.Tva), 100))
+
+    @staticmethod
+    def Ligne(article: str, quantite: int, prix: int) -> str:
+        Facture.lignes = _j_int(Facture.lignes + 1)
+        if quantite == 0:
+            raise StockEpuise(article)
+        return _n_align(article, -8) + "x" + str(quantite) + " " + _n_align(_n_format(float(Facture.Ttc(_j_long(prix * quantite))) / 100.0, "N2", "double"), 9) + " €"
+
+    @staticmethod
+    def Main(args: list[str]) -> int:
+        sb = StringBuilder()
+        articles = ["pain", "café", "thé"]
+        quantites = [3, 0, 2]
+        i = 0
+        while i < len(articles):
+            article = _n_get(articles, i)
+            try:
+                _n_append_line(sb, Facture.Ligne(article, quantites[_j_ix(quantites, i)], 1250))
+            except StockEpuise as e:
+                _n_append_line(sb, f"refusé : {_n_message(e)}")
+            i = _j_int(i + 1)
+        _n_print(sb.toString(), end="")
+        grand = 2147483647
+        _n_print(f"{Facture.lignes} lignes, {_j_int(grand + 1)}, {_j_idiv(7, 2)}, {_j_rem(-7, 3)}, {_n_dstr(1e16)}, {_n_dstr(0.1 + 0.2)}, {_n_fstr(_j_f32(2.5 / 3.0))}, {_n_dstr(_j_rint(2.5))}")
+        _n_print(_n_format(255, "X4", 32) + " " + _n_format(0.256, "P1", "double") + " " + _n_format(1234567.891, "N1", "double") + " " + str(_j_int(_n_parse_int(" 42 ") * 2)) + " " + _n_bool(True))
+        return _n_parse_int("12x")
+
+
+class StockEpuise(RuntimeException):
+    _java_name = "Boutique.StockEpuise"
+
+    def __init__(self, article: str):
+        super().__init__(f"plus de {article} en stock")
+
+
+if __name__ == "__main__":
+    _n_run(Facture.Main, _n_args(sys.argv[1:]))
+```
+
+</td></tr>
+</table>
+
+Sortie des deux programmes (`dotnet Facture.dll` et `python3 facture.py`) :
+
+```text
+pain    x3     45.00 €
+refusé : plus de café en stock
+thé     x2     30.00 €
+3 lignes, -2147483648, 3, -1, 10000000000000000, 0.30000000000000004, 0.8333333, 2
+00FF 25.6 % 1,234,567.9 84 True
+```
+
+puis, des deux côtés, `Unhandled exception. System.FormatException: The input string '12x' was not in a correct
+format.` sur la sortie d'erreur et le code de sortie 134 (.NET y ajoute la pile d'appels, qui n'est pas comparée).
+
 ## 🧩 Ce qui est traduit, ce qui est bloqué
 
 Le détail par construction est dans l'onglet **État du moteur**, calculé à partir des résultats enregistrés de la suite.
@@ -1207,7 +1348,7 @@ nom calculé, `A \ b` et `b / A` par une matrice, `assert(observé, attendu)`, u
 d'un nombre ; une
 fonction de script dans un script (`SCRIPT_FUNCTIONS`), un cycle d'appels entre fichiers (`IMPORT_CYCLE`).
 
-### 🟪 Depuis C# 12, comme .NET 10 (vers Java)
+### 🟪 Depuis C# 12, comme .NET 10 (vers Java et vers Python)
 
 ✅ **Traduit** : espaces de noms (en bloc ou `namespace X;`) et `using` de `System`, `System.Collections.Generic`,
 `System.Text` et du projet ; instructions de premier niveau ; classes `static` et classes à instances (champs,
@@ -1234,8 +1375,23 @@ itérateurs (`yield`), `Dictionary`, `HashSet` et listes de listes, tuples, para
 motifs relationnels (`> 0`), filtres d'exception (`when`), `using` de ressources, comparaisons de chaînes selon la
 culture (`string.Compare`, `CompareTo`), expressions régulières, hasard et horloge, fichiers, entrée standard, threads,
 réflexion ; deux membres dont les noms Java seraient identiques (`count` et `Count` → `NAME_CONFLICT`) ; une classe
-utilisée depuis un autre espace de noms sans être dans son propre fichier ; une expression constante qui déborde
-(CS0220) ou une division par la constante zéro (CS0020), refusées comme `csc` les refuse.
+utilisée depuis un autre espace de noms sans être dans son propre fichier (vers Java seulement) ; une expression
+constante qui déborde (CS0220) ou une division par la constante zéro (CS0020), refusées comme `csc` les refuse.
+
+Vers Python, le même sous-ensemble devient des classes Python qui gardent les noms de C# (`Total`, `Add` ; un nom que
+Python réserve prend un `_` final) ; les fonctions copiées dans chaque module gardent les règles de .NET 10 : celles
+que C# partage avec Java (`int` et `long` sur 32 et 64 bits, division tronquée, conversions, chaînes en unités UTF-16)
+par les fonctions `_j_` de Java → Python, et ce que .NET définit par les fonctions `_n_` de `dnrt.py`, réponse Python
+de la classe `dotnet.DotNet` : affichage des nombres (`1E+17`, `0.30000000000000004`, `True`), formats standard et
+alignements, `int.Parse`/`double.Parse`/`bool.Parse`, `Convert`, `Math.Round` et ses modes, `int.MinValue / -1`,
+méthodes de `string`, `char` (catégories Unicode de .NET 10, Unicode 16), `StringBuilder` et `List<T>` avec les
+exceptions et les messages de .NET, console en UTF-8 (une moitié de paire isolée devient U+FFFD), exception non gérée
+→ `Unhandled exception. …` et code 134, débordement de pile → code 134. `dnrt.py` a été comparé au `dotnet` de la
+machine sur 1 977 opérations pendant sa mise au point ; les tests le comparent à chaque validation sur 1 532
+nombres (doubles et floats tirés au hasard, formats, analyses) et 28 opérations sur les chaînes, listes et caractères :
+aucune différence. Une
+méthode récursive porte la limite de récursion de Python à 250 000 appels (`RECURSION_DEPTH`). Toute classe d'un
+fichier peut servir depuis un autre espace de noms : un module Python les exporte toutes.
 
 ## 🛡️ Sandbox et validation
 
@@ -1312,7 +1468,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 | php | Sens PHP → Python (paquet `php-cli`, lancé avec `-n` : extensions du cœur seulement, sans `php.ini`) | 8.4.29 |
 | Rscript | Sens R → Python (paquet `r-base-core` sans les recommandés ; paquets de base seulement, lancé avec `--vanilla`, `LANG=C.UTF-8`, `LC_COLLATE=C`, `LANGUAGE=en`) | 4.5.0 |
 | octave-cli | Sens MATLAB → Python (paquet `octave` sans les recommandés ; lancé avec `--norc --quiet --no-history`, dans la sandbox avec ses bibliothèques BLAS et LAPACK) | 9.4.0 |
-| SDK .NET | Sens C# → Java (paquet `dotnet-sdk-10.0` du dépôt de Microsoft, dans `/usr/share/dotnet` ; `csc` de Roslyn lancé directement, puis `dotnet` ; télémétrie coupée par `DOTNET_CLI_TELEMETRY_OPTOUT=1`, culture invariante, messages en anglais) | 10.0.405 (runtime 10.0.16) |
+| SDK .NET | Sens C# → Java et C# → Python (paquet `dotnet-sdk-10.0` du dépôt de Microsoft, dans `/usr/share/dotnet` ; `csc` de Roslyn lancé directement, puis `dotnet` ; télémétrie coupée par `DOTNET_CLI_TELEMETRY_OPTOUT=1`, culture invariante, messages en anglais) | 10.0.405 (runtime 10.0.16) |
 | kotlinc | Sens Java → Kotlin (compilateur lancé par le `java` du système ; cherché dans `PATH`, `~/.local/opt/kotlinc`, `/usr/local/lib/kotlinc`, `/opt/kotlinc` ou `CODETRANSLATOR_KOTLIN_HOME`) | 2.5.0 |
 | ruff, mypy | Contrôles de `npm run validate` | 0.8.6, 2.5.0 (`uv tool install`) |
 
@@ -1329,7 +1485,7 @@ npm ci
 # Serveur de développement Web + API SQLite : http://localhost:3000, accessible depuis cette machine seulement
 npm run dev
 
-# ✅ Validation complète avant un commit : tous les contrôles en parallèle (environ 4 minutes).
+# ✅ Validation complète avant un commit : tous les contrôles en parallèle (environ 7 minutes).
 # Il n'y a pas de CI distante. ruff et mypy en font partie s'ils sont installés :
 #   uv tool install ruff==0.8.6 && uv tool install mypy==2.5.0
 npm run validate
@@ -1349,7 +1505,7 @@ npm run test:python
 # Tests de sécurité du serveur local (adresse, jeton, origines, fichiers servis)
 npm run test:server
 
-# Suite de conformité : dix-sept sens, 1995 cas, projets traduits en parallèle (environ 4 min, sandbox requise)
+# Suite de conformité : dix-huit sens, 2095 cas, projets traduits en parallèle (environ 6 min, sandbox requise)
 # --write enregistre les résultats ; obligatoire après tout changement du moteur, des langages ou du catalogue
 python3 -m engine.conformance.suite
 python3 -m engine.conformance.suite --write
@@ -1362,7 +1518,7 @@ uvicorn backend.api.main:app --reload --port 8000
 ```
 
 `npm run validate` rend un verdict : **VALIDÉ** (tout a tourné et réussi), **INCOMPLET** (des tests ont été ignorés)
-ou **ÉCHEC**. Dernier verdict : VALIDÉ, 419 tests, aucun ignoré, conformité 1995/1995 (Debian 13).
+ou **ÉCHEC**. Dernier verdict : VALIDÉ, 440 tests, aucun ignoré, conformité 2095/2095 (Debian 13).
 
 ## 🗂️ Architecture du monorepo
 
@@ -1451,13 +1607,13 @@ Même avec le jeton, l'import d'un dossier local et l'exécution restent réserv
 | 🟪 C# → ☕ Java | 0.18.0 | ✅ fait (SDK .NET 10 installé depuis le dépôt de Microsoft) |
 | 🐍 Python → 🦀 Rust | 0.19.0 | ✅ fait, publié en préversion avec le paquet `.deb` |
 | ☕ Java → 🐍 Python | 0.20.0 | ✅ fait (aucune installation), commité, pas encore publié en préversion |
+| 🟪 C# → 🐍 Python | 0.21.0 | ✅ fait (aucune installation), validé localement, pas encore commité ni publié en préversion |
 
 ### 🔜 Prochains couples
 
 | Couple | Ce qu'il faut | État |
 | --- | --- | --- |
-| 🟪 C# → 🐍 Python | Rien à installer : le front C# (sous-classe du front Java) produit une IR de même forme, que le générateur de Java → Python sait déjà écrire ; restent les règles de .NET 10 en Python (affichage des nombres, formats, messages des exceptions) | 👉 proposé ensuite |
-| 🟣 Kotlin → ☕ Java | Rien à installer (`kotlinc` présent) ; premier analyseur Kotlin | ⏳ à faire |
+| 🟣 Kotlin → ☕ Java | Rien à installer (`kotlinc` présent) ; premier analyseur Kotlin | 👉 proposé ensuite |
 | 🟦 TypeScript → 🟨 JavaScript | Rien à installer ; retrait des types | ⏳ à faire |
 | 🐍 Python → 🟣 Kotlin | Rien à installer | ⏳ à faire |
 | 🐹 Go → 🦀 Rust | 📥 `golang-go` | ⏳ à faire |

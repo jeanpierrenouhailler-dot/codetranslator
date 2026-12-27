@@ -413,7 +413,7 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
                 files[f"{directory}/__init__.py"] = ""
 
     suffix, tool = {"ruby": (".rb", "ruby"), "perl": (".pl", "perl"), "php": (".php", "php"), "r": (".R", "Rscript"), "matlab": (".m", "octave-cli"),
-                    "java": (".java", "java")}.get(model.source_language, (".ts", "node"))
+                    "java": (".java", "java"), "csharp": (".cs", "dotnet")}.get(model.source_language, (".ts", "node"))
     entries: dict[str, str] = {}
     for entry in model.graph.entry_points:
         path = entry["path"]
@@ -433,6 +433,8 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
             if model.source_language == "java":  # the whole project compiled, then the class of main run
                 main = _java_main_class(model, path) or posixpath.basename(path).removesuffix(".java")
                 command = f"javac -d out {' '.join(sorted(model.modules))} && java -cp out {main}"
+            if model.source_language == "csharp":  # the project compiled by the SDK, as C# -> Java says it
+                command = f"dotnet run ({path})"
             record = {"name": path, "origin": path, "command": command}
             launches.append(_launch_record(record, f"python {runner} {key}" if key in entries else None))
     if entries:
@@ -445,6 +447,7 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
             "    name = sys.argv[1] if len(sys.argv) > 1 else next(iter(ENTRY_POINTS))\n"
             "    if name not in ENTRY_POINTS:\n"
             '        raise SystemExit("Points d\'entrée : " + ", ".join(ENTRY_POINTS))\n'
+            "    sys.argv[1:2] = []  # the program sees its own arguments, not the name of its entry point\n"
             '    runpy.run_module(ENTRY_POINTS[name], run_name="__main__")\n'
         )
 
@@ -455,7 +458,7 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
             f'    ("{model.layout.paths[t].removesuffix(".py").replace("/", ".")}", "{_python_test_name(model, t, fn)}"),'
             for t in tests for fn in _test_functions(model, t)
         ]
-        java = model.source_language == "java"  # a test is a static method of the class: Class.testX
+        java = model.source_language in ("java", "csharp")  # a test is a static method of the class: Class.testX
         files[runner_path] = "\n".join([
             '"""Exécute les fonctions de test traduites ; une exception signale un échec."""', "",
             "import importlib", "import sys", "from pathlib import Path", "",
@@ -475,8 +478,8 @@ def _python(model: ProjectModel, ready: set[str], taken: set[str], name: str) ->
 
 
 def _python_test_name(model: ProjectModel, path: str, name: str) -> str:
-    """The name run_tests.py calls: from Java, the static method of the primary class (Class.testX)."""
-    if model.source_language != "java":
+    """The name run_tests.py calls: from Java or C#, the static method of the primary class (Class.testX)."""
+    if model.source_language not in ("java", "csharp"):
         return name
     from languages.python.from_java import python_member_name, python_name
 

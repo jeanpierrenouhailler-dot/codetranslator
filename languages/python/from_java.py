@@ -50,6 +50,9 @@ _LIBRARY_EXCEPTIONS = {
     "NoSuchElementException", "ConcurrentModificationException", "StackOverflowError",
 }
 _RENAMED_EXCEPTIONS = {"Exception": "JavaException", "AssertionError": "JavaAssertionError"}
+# Exceptions of .NET that languages/python/dnrt.py adds (C# -> Python): a class of the program does not take their names.
+_DOTNET_EXCEPTIONS = {"FormatException", "DotNetArithmeticException", "OverflowException", "ArgumentOutOfRangeException",
+                      "NotSupportedException"}
 _CONSTANTS = {
     "Integer.MAX_VALUE": "2147483647", "Integer.MIN_VALUE": "-2147483648", "Long.MAX_VALUE": "9223372036854775807",
     "Long.MIN_VALUE": "-9223372036854775808", "Short.MAX_VALUE": "32767", "Short.MIN_VALUE": "-32768", "Byte.MAX_VALUE": "127",
@@ -73,15 +76,16 @@ _FORMAT_TYPES = {
 
 def python_name(name: str) -> str:
     """A Java name that Python reserves (a keyword, a built-in function, a name of the runtime) gets a final _."""
-    if keyword.iskeyword(name) or name in dir(builtins) or name in _NAMES_USED or name.startswith("_j_") or \
-            name.startswith("__") or name in _RENAMED_EXCEPTIONS.values() or name in _LIBRARY_EXCEPTIONS or name == "StringBuilder":
+    if keyword.iskeyword(name) or name in dir(builtins) or name in _NAMES_USED or name.startswith(("_j_", "_n_")) or \
+            name.startswith("__") or name in _RENAMED_EXCEPTIONS.values() or name in _LIBRARY_EXCEPTIONS or name == "StringBuilder" or \
+            name in _DOTNET_EXCEPTIONS:
         return name + "_"
     return name
 
 
 def python_member_name(name: str) -> str:
     """The name of a method or a field: an attribute, which only a keyword or a name of the runtime would break."""
-    if keyword.iskeyword(name) or name.startswith("_j_") or name.startswith("__") or name in ("_java_name", "_message", "_cause"):
+    if keyword.iskeyword(name) or name.startswith(("_j_", "_n_")) or name.startswith("__") or name in ("_java_name", "_message", "_cause"):
         return name + "_"
     return name
 
@@ -130,6 +134,12 @@ class _Loop:
 
 
 class JavaPythonGenerator:
+    # The runtime files whose definitions the module carries, and the language whose rules they keep (the header of
+    # the copied block); C# -> Python (from_csharp.py) adds dnrt.py.
+    RUNTIME_FILES: tuple[str, ...] = (_RUNTIME_NAME,)
+    RUNTIME_TITLE = "Java 21"
+    RECURSION_LIMIT = RECURSION_LIMIT
+
     def __init__(self) -> None:
         self.diagnostics: list[Diagnostic] = []
         self.helpers: set[str] = set()
@@ -185,11 +195,12 @@ class JavaPythonGenerator:
         if main:
             std.add("sys")
         if self.helpers:
-            code = runtime_code(self.helpers, _runtime_path())
+            code = runtime_code(self.helpers, tuple(_runtime_path(name) for name in self.RUNTIME_FILES))
             imports = [line for line in code.splitlines() if line.startswith(("import ", "from "))]
             body = "\n".join(line for line in code.splitlines() if not line.startswith(("import ", "from "))).strip("\n")
-            runtime = ["", "", "# --- Sémantique de Java 21, reproduite par la traduction (codetranslator) ---", "", *imports, "", "",
-                       body, "", "", "# --- Fin de la sémantique de Java ---"]
+            title = self.RUNTIME_TITLE
+            runtime = ["", "", f"# --- Sémantique de {title}, reproduite par la traduction (codetranslator) ---", "", *imports, "", "",
+                       body, "", "", f"# --- Fin de la sémantique de {title.split()[0]} ---"]
         if self.recursive:
             std.add("sys")
         lines += ["", *[f"import {name}" for name in sorted(std)]] if std else []
@@ -197,7 +208,7 @@ class JavaPythonGenerator:
             lines.append("")
             lines += [f"from {spec} import {', '.join(sorted(names))}" for spec, names in sorted(self.imports.items())]
         if self.recursive:  # the stack of the JVM (option -Xss4m of the sandbox) holds about 100 000 simple calls
-            runtime += ["", "", f"sys.setrecursionlimit(max(sys.getrecursionlimit(), {RECURSION_LIMIT}))"]
+            runtime += ["", "", f"sys.setrecursionlimit(max(sys.getrecursionlimit(), {self.RECURSION_LIMIT}))"]
         text = "\n".join(lines + runtime + ["", ""] + "\n\n\n".join(blocks).split("\n"))
         if deferred:
             text += "\n\n\n# Import circulaire : placé après les définitions pour que le module soit initialisé.\n"
@@ -439,9 +450,12 @@ class JavaPythonGenerator:
         self.known_lists = _array_lists(list(m.body))
         if _calls_itself(m, self.owner):
             self.recursive = True
-            self.warn("RECURSION_DEPTH", f"{m.name} est récursive : la traduction porte la limite de profondeur de Python à "
-                      f"{RECURSION_LIMIT:_} appels (Java dépend de la taille de sa pile) ; une récursion très profonde peut échouer "
-                      "d'un seul côté (StackOverflowError en Java, RecursionError traduite en StackOverflowError en Python).", m)
+            self.warn("RECURSION_DEPTH", self.recursion_warning(m), m)
+
+    def recursion_warning(self, m: IRMethod | IRFunction) -> str:
+        return (f"{m.name} est récursive : la traduction porte la limite de profondeur de Python à {self.RECURSION_LIMIT:_} appels "
+                "(Java dépend de la taille de sa pile) ; une récursion très profonde peut échouer d'un seul côté "
+                "(StackOverflowError en Java, RecursionError traduite en StackOverflowError en Python).")
 
     # -- statements ---------------------------------------------------------------------------
     def block(self, statements: list[IRStatement]) -> list[str]:
@@ -810,13 +824,18 @@ class JavaPythonGenerator:
         for item in exc.catch_body:  # catch (A | B e): one handler per type, the same body
             handler = item.exception_stmt
             assert handler is not None and handler.error_type is not None
-            caught = self.class_name(_fqcn(handler.error_type) or "")
-            if (_fqcn(handler.error_type) or "").rsplit(".", 1)[-1] in ("StackOverflowError", "Error", "Throwable"):
-                caught = f"({caught}, RecursionError)"  # Python's StackOverflowError
+            caught = self.caught(handler.error_type)
             lines += [f"except {caught} as {python_name(handler.binding_name or 'e')}:", *self.branch(handler.catch_body)]
         if exc.finally_body:
             lines += ["finally:", *self.branch(exc.finally_body)]
         return lines
+
+    def caught(self, error_type: IRType) -> str:
+        """What an `except` names for one type of a catch."""
+        caught = self.class_name(_fqcn(error_type) or "")
+        if (_fqcn(error_type) or "").rsplit(".", 1)[-1] in ("StackOverflowError", "Error", "Throwable"):
+            caught = f"({caught}, RecursionError)"  # Python's StackOverflowError
+        return caught
 
     # -- expressions --------------------------------------------------------------------------
     def expr(self, e: IRExpression, parent: int = 0) -> str:
@@ -1569,10 +1588,10 @@ class JavaPythonGenerator:
 
 
 # -- helpers on the IR ------------------------------------------------------------------------------
-def _runtime_path():
+def _runtime_path(name: str = _RUNTIME_NAME):
     from pathlib import Path
 
-    return Path(__file__).with_name(_RUNTIME_NAME)
+    return Path(__file__).with_name(name)
 
 
 def _literal(e: IRExpression) -> bool:

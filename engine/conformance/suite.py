@@ -50,6 +50,8 @@ DIRECTIONS = {
     "java->kotlin": ("java", "kotlin", "java_to_kotlin.txt"),
     # Python: the Java catalogue, with the expectations and cases of java_to_python.txt on top.
     "java->python": ("java", "python", "java_to_kotlin.txt+java_to_python.txt"),
+    # Python: the C# catalogue of C# -> Java, with the expectations and cases of csharp_to_python.txt on top.
+    "csharp->python": ("csharp", "python", "csharp_to_java.txt+csharp_to_python.txt"),
     "php->python": ("php", "python", "php_to_python.txt"),
     "r->python": ("r", "python", "r_to_python.txt"),
     "matlab->python": ("matlab", "python", "matlab_to_python.txt"),

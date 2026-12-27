@@ -1741,3 +1741,12 @@ def _parse_composite(text: str) -> list[object] | None:
 
 
 __all__ = ["CS_EXCEPTIONS", "CsLowerer", "FieldInfo", "_integer", "_names_in", "cs_exception"]
+
+
+class CsPythonLowerer(CsLowerer):
+    """Towards Python: a module exports every class it declares, whatever its namespace, so the rule of Java (one
+    public class per file, none usable from a package if it is in the global namespace) does not apply."""
+
+    def check_access(self, found: ClassInfo, at: N | None) -> None:
+        return None
+

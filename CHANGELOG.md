@@ -1,6 +1,31 @@
 # Changelog
 
-## 0.20.0 — Non publiée (Phase 5 : Java → Python)
+## 0.21.0 — Non publiée (Phase 5 : C# → Python)
+
+### Ajouté
+- C# → Python, pour un fichier ou un projet, sans installation : le front C# de C# → Java est réutilisé. Générateur `languages/python/from_csharp.py` (`CSharpPythonGenerator`, sous-classe de `JavaPythonGenerator`), choisi par le connecteur Python quand l'IR vient de C#. Les noms de C# sont gardés (`Total`, `Add`, `Main`) ; un nom que Python réserve prend un `_` final.
+- Module `languages/python/dnrt.py` : les règles de .NET 10 en Python (préfixe `_n_`), copiées avec celles de `jrt.py` que C# partage avec Java (entiers sur 32 et 64 bits, division tronquée, conversions, chaînes en unités UTF-16), seulement les définitions utilisées : affichage des doubles et des floats (forme la plus courte, `1E+17`, `0.30000000000000004`, `True`), formats standard (`F`, `N`, `P`, `E`, `D`, `X`, `G`, `R`) et alignements des chaînes interpolées et de `string.Format`, `int.Parse`/`long.Parse`/`double.Parse`/`bool.Parse`, `Convert`, `Math.Round` et `MidpointRounding`, `int.MinValue / -1` → `OverflowException`, méthodes de `string`, de `char` (catégories et casse invariantes de .NET 10, Unicode 16, alors que Python 3.13 suit Unicode 15.1), `StringBuilder`, `List<T>`, `Array.Sort`, exceptions de .NET avec leurs noms et leurs messages (`ParamName` compris), exception non gérée → `Unhandled exception. Espace.Type: message` et code 134, débordement de pile → `Stack overflow.` et code 134. Mis au point contre le `dotnet` de la machine sur 1 977 opérations : aucune différence.
+- Classes : comme Java → Python (attributs de classe, `@staticmethod`, surcharges par arité) ; `Main` → `_n_run(Classe.Main, …)` ; un objet sans `ToString` s'écrit avec son nom qualifié, comme en .NET. Méthode récursive : limite de récursion portée à 250 000 appels (la pile de .NET en tient environ 260 000 pour une petite méthode), avertissement `RECURSION_DEPTH`.
+- Projets : chemins `Espace/Classe.py`, `run.py` (`python run.py Program`, lancé depuis `dotnet run (Program.cs)`), `run_tests.py`, `pyproject.toml` ; dépendances `("csharp", "python")` démontrées. Toute classe d'un fichier peut servir depuis un autre espace de noms : la règle de Java (une classe publique par fichier) ne s'applique pas vers Python (`CsPythonLowerer`).
+- Sandbox : mode C# du harnais Python (plan `csharp`) : mode Java, plus les noms et messages des exceptions de .NET, débordement de pile → code 134.
+- Suite de conformité : sens `csharp->python` = `csharp_to_java.txt` + `csharp_to_python.txt` (10 cas propres à Python : noms réservés, chaînes UTF-16, textes des nombres, messages des exceptions, récursion profonde, accolades et guillemets, initialisation statique, `ToString` par défaut avec espace de noms, débordement de pile, classes secondaires d'un autre espace de noms) : 100 cas (69 identiques attendus, 2 avertis, 29 bloqués ; 707 exécutions comparées, toutes identiques). 2095 cas en tout, conformes à l'attendu ; les autres sens n'ont pas changé.
+- Validation locale : `npm run validate` VALIDÉ, 440 tests, aucun ignoré, ruff et mypy sans signalement.
+- Interface : cible « Python (depuis TypeScript, Ruby, Perl, PHP, R, MATLAB, Java ou C#) » pour une source C#, bouton d'exemple C# → Python, ligne C# → Python sur l'accueil ; projets C# vers Java ou Python.
+- Tests `tests/test_phase5_csharp_to_python.py` (21) : exemple et programmes exécutés par `dotnet` et par Python (sortie et code), `dnrt` comparé à .NET sur 1 532 nombres (doubles et floats tirés au hasard, formats, analyses) et 28 opérations de chaînes, listes et caractères, noms, refus, récursion, projet (espaces de noms, `run.py`), sandbox, catalogue.
+- README : exemple C# → Python (code, Python produit, sortie commune), section « Depuis C# 12 » complétée, matrice et feuille de route.
+
+### Modifié
+- `JavaPythonGenerator` : points d'extension `RUNTIME_FILES`, `RUNTIME_TITLE`, `RECURSION_LIMIT`, `recursion_warning`, `caught` (sortie de Java → Python inchangée) ; `runtime_code` lit plusieurs fichiers de runtime.
+- Front C# : `parse_csharp_project(…, target)` et `CSharpAdapter.parse_project_to_ir(…, target)` choisissent les règles de la cible ; un fichier traduit seul garde celles de Java.
+- Paquet Debian : exemple C# → Python ajouté aux vérifications de `npm run build:deb`, description à dix-huit sens (paquet pas encore construit en 0.21.0).
+- Moteur `0.21.0-phase5`.
+
+### Corrigé
+- Projets traduits vers Python (tous les sens) : `run.py` laissait le nom du point d'entrée dans `sys.argv`, que le programme voyait comme son premier argument ; il est retiré avant de lancer le module.
+- Harnais C# : la sortie capturée passe par UTF-8 comme sur une vraie console (une moitié de paire de substitution isolée devient U+FFFD) ; avant, le rapport de la suite ne pouvait pas s'écrire.
+- Essai dans l'application (avant commit) : un projet `Geo/Compte.cs` + `Program.cs` était refusé par la règle des espaces de noms propre à Java ; ajouté au catalogue (`secondary_classes`).
+
+## 0.20.0 — 2026-12-27, commitée (`c8b29e3`), non publiée (Phase 5 : Java → Python)
 
 ### Ajouté
 - Java → Python, pour un fichier ou un projet, sans installation : le front Java de Java → Kotlin (`languages/java/source/`) est réutilisé tel quel. Générateur `languages/python/from_java.py` (`JavaPythonGenerator`), choisi par le connecteur Python quand l'IR vient de Java.
