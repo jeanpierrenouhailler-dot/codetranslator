@@ -77,6 +77,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 | 📊 | **État du moteur** | Matrice des constructions fondée uniquement sur les résultats enregistrés de la suite de conformité. |
 | 🤖 | **Assistance IA** | Facultative, désactivée par défaut, locale (Ollama) ; chaque proposition est vérifiée puis acceptée ou refusée par vous. |
 | 💾 | **Local-first** | Projets, réglages et historiques dans SQLite, sur votre machine. |
+| 🔔 | **Mises à jour** | Paramètres › Version : version installée et sa date de sortie, dernière vérification, bouton « Vérifier les mises à jour » ; vérification automatique une fois par jour, **désactivée par défaut**. Une seule requête aux publications publiques de [swinux-Linux](https://github.com/nouhailler/swinux-Linux/releases), sans aucune donnée ; rien n'est téléchargé ni installé. |
 | 🎓 | **Atelier visuel** | Accueil, espace de traduction en cinq étapes (analyse, IR, génération, vérification, résultat), explications tirées des seuls diagnostics du moteur, parcours « Découvrir » sans points ni classement. |
 | 🔎 | **Comprendre la transformation** | Comparaison ligne par ligne synchronisée, fondée sur les correspondances que le moteur observe pendant la génération (exactes, partielles, multiples ou absentes, jamais déduites d'un numéro de ligne) ; explorateur de l'IR réelle en trois niveaux ; panneau « Comprendre cette partie » où chaque phrase dit sa provenance. Contrat `translation-mapping` 1.0.0, `POST /api/v1/translation/mapping`. |
 | 🧫 | **Laboratoire** | Quatorze petites démonstrations à modifier et traduire avec le vrai moteur (deux refus voulus) ; résultats attendus revérifiés par les tests ; comparaison des comportements par la sandbox seulement. |
@@ -1446,7 +1447,9 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
 
 - ⚙️ Réglages : `~/.config/codetranslator/env`, une ligne `NOM=valeur` par variable, par exemple `PORT=3300`.
 - 💾 Données : `~/.local/share/codetranslator`. `sudo apt remove codetranslator` ne les supprime pas.
-- 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version.
+- 🔄 Mise à jour : arrêtez le serveur (`codetranslator stop`) avant d'installer la nouvelle version. Paramètres › Version dit si une
+  version plus récente est publiée sur [swinux-Linux](https://github.com/nouhailler/swinux-Linux/releases) (à la demande, ou une fois par
+  jour si vous l'activez) ; l'application ne télécharge ni n'installe rien elle-même.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
 - 🧰 Le paquet 0.22.0 contient les dix-huit sens, tous vérifiés depuis le paquet déballé avant publication. Chacun demande les outils de ses
   deux langages, que le paquet ne fournit pas : JDK 21 (Java, Kotlin), `g++` et `gcc` (C, C++), `rustc` (Rust, par

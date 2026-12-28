@@ -119,6 +119,12 @@ def assemble(tree: Path, work: Path, version: str) -> None:
     copy(ROOT / "deb/codetranslator.service", tree / "usr/lib/systemd/user/codetranslator.service")
     copy(ROOT / "deb/codetranslator.desktop", tree / "usr/share/applications/codetranslator.desktop")
     copy(ROOT / "deb/codetranslator.svg", tree / "usr/share/icons/hicolor/scalable/apps/codetranslator.svg")
+    # The installed version and its release date, for the update check (server/updates.ts): taken from the
+    # dated heading of CHANGELOG.md, never invented.
+    released = re.search(rf"^## {re.escape(version)} — (\d{{4}}-\d{{2}}-\d{{2}})\b", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
+    if not released:
+        raise SystemExit(f"CHANGELOG.md n'a pas de titre daté « ## {version} — AAAA-MM-JJ » : date de sortie inconnue.")
+    (app / "release.json").write_text(json.dumps({"name": "codetranslator", "version": version, "released_on": released[1]}) + "\n", encoding="utf-8")
     documentation = tree / "usr/share/doc/codetranslator"
     for name in ("README.md", "SECURITY.md"):
         copy(ROOT / name, documentation / name)
@@ -211,6 +217,9 @@ def check(package: Path, work: Path) -> None:
             "source_language": "python", "target_language": "typescript", "file_path": "a.py", "content": code,
         })
         assert mapping.get("contract") == "translation-mapping" and mapping.get("status") == "available", mapping
+        about = ask(f"{url}/api/v1/updates")
+        assert about["installed"]["source"] == "package" and about["installed"]["released_on"], about
+        assert about["automatic"] is False and about["last_check"] is None, "vérification automatique active par défaut"
         matrix = json.dumps(ask(f"{url}/api/v1/languages/compatibility"), ensure_ascii=False)
         assert "SUPPORTED" in matrix and "périmés" not in matrix, "matrice de conformité absente ou périmée"
         assert (home / ".local/share/codetranslator/codetranslator.sqlite").is_file(), "données hors du dossier de l'utilisateur"

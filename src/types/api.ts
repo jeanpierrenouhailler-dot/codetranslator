@@ -195,6 +195,26 @@ export interface AppSettings {
   ai_timeout_seconds: number;
   allow_remote_ai: boolean;
   locale: 'fr' | 'en';
+  /** Daily check of the published versions (off by default). */
+  update_check_automatic?: boolean;
+}
+
+/** GET /api/v1/updates (server/updates.ts). */
+export interface UpdateCheckResult {
+  checked_at: string;
+  status: 'up_to_date' | 'update_available' | 'not_published' | 'error';
+  installed_version: string;
+  latest: { version: string; asset_name: string; published_at: string | null; release_url: string } | null;
+  message: string;
+  automatic: boolean;
+}
+
+export interface UpdateState {
+  installed: { version: string; released_on: string | null; source: 'package' | 'sources' };
+  automatic: boolean;
+  interval_hours: number;
+  releases_page: string;
+  last_check: UpdateCheckResult | null;
 }
 
 export interface IRValidationResult {

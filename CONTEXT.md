@@ -15,7 +15,7 @@ Point d'étape au **2026-12-27**, pour reprendre le travail sans rien perdre. À
 | **Moteur** | `0.22.0-phase5`, IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 18, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java, C# → Python. |
 | **Conformité** | 2095/2095 cas conformes à l'attendu, 375,4 s, enregistrés le 2026-12-27 (version 0.22.0) (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 511 tests en 412 s (2026-12-27, version 0.22.0 ; 453 + 58 tests de l'interface ; pendant la Phase UI 2, un premier passage sur machine chargée avait dépassé des délais de sandbox en Python → C++, repassés ensuite), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 526 tests en 321 s (2026-12-28, 0.22.0 plus la vérification des mises à jour ; avant elle, 511 tests en 412 s ; 453 + 58 tests de l'interface ; pendant la Phase UI 2, un premier passage sur machine chargée avait dépassé des délais de sandbox en Python → C++, repassés ensuite), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
 | **Paquet installé sur la machine** | `codetranslator` **0.21.0** (`dpkg -s`, constaté le 2026-12-27 ; service sur le port 3210). La préversion 0.22.0 est à installer par l'utilisateur (`codetranslator stop`, puis `sudo apt install ./release/codetranslator_0.22.0_amd64.deb`) ; mise à jour 0.21.0 → 0.22.0 acceptée par `apt-get -s`. |
 
 ### Détail de la suite de conformité (dernière exécution)
@@ -738,6 +738,25 @@ un couple l'exige.
   - graphe du projet de démonstration `04-dependances` ;
   - mode sombre et 375 px (aucun débordement).
 
+### Paramètres › Version et mises à jour (2026-12-28, pas encore commité)
+- Demande de l'utilisateur : dans Paramètres, la date de sortie de la version, la date de la dernière vérification,
+  un bouton « Vérifier les mises à jour », et une vérification régulière.
+- Décisions de l'utilisateur :
+  - source des versions : les publications de `github.com/nouhailler/swinux-Linux` (public), où il met toutes ses applications de bureau ;
+  - vérification automatique **désactivée par défaut**.
+  CodeTranslator n'y est pas encore publié : en attendant, le résultat dit « Pas encore publié ».
+- `server/updates.ts` et les routes `/api/v1/updates` et `/api/v1/updates/check` font une seule requête GET à
+  `api.github.com`, sans donnée, avec un User-Agent générique. L'application ne télécharge ni n'installe rien.
+- La date de sortie vient du titre daté de `CHANGELOG.md`, recopié dans le paquet (`release.json`) par `build_deb.py`.
+  **Chaque publication doit donc avoir son titre `## <version> — AAAA-MM-JJ`**, faute de quoi le paquet ne se construit pas.
+- Pour publier sur swinux-Linux : joindre `codetranslator_<version>_amd64.deb` à une publication de ce dépôt (par exemple le tag
+  `codetranslator`). Le nom du fichier porte la version.
+- Essayé dans le navigateur intégré, sur une instance à part (port 3311) :
+  - vraie requête à GitHub : « Pas encore publié » ;
+  - case automatique cochée puis décochée, sans que « Enregistrer » l'écrase ;
+  - sombre et 375 px.
+- `npm run validate` : VALIDÉ, 526 tests en 321 s, aucun ignoré.
+
 ---
 
 ## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java, Python → Rust, Java → Python et C# → Python)
@@ -1225,6 +1244,11 @@ un couple l'exige.
     - Le laboratoire n'a que des exemples Python, JavaScript et C. Ses traductions entrent dans l'historique.
     - L'impact dans un projet ne suit que les imports.
     - À essayer avec un lecteur d'écran et sur de vrais appareils.
+
+29. **Mises à jour** :
+    - Publier CodeTranslator sur swinux-Linux pour que la vérification ait une version à comparer.
+    - La référence FastAPI (`backend/`) n'a pas les routes `/updates`.
+    - Seule une notification dans Paramètres et dans le journal du serveur signale une nouvelle version : pas de notification du bureau.
 
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 

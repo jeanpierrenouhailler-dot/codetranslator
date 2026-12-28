@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { ErrorState, LoadingState, NoticeBanner } from '../components/StatusView';
 import { AiSettings } from '../components/AiSettings';
+import { VersionSettings } from '../components/VersionSettings';
 import { fetchSettings, updateSettings } from '../lib/api';
 import type { AppSettings, ThemeMode } from '../types/api';
 
@@ -123,6 +124,8 @@ export function SettingsView({ themeMode, onThemeChange }: SettingsViewProps) {
           </button>
         </div>
       </form>
+
+      <VersionSettings onSettings={(next) => setSettings((current) => (current ? { ...current, update_check_automatic: next.update_check_automatic } : next))} />
     </div>
   );
 }

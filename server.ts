@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
 import { accessGuard, developmentFiles, isLocalRequest, readAccessConfig } from './server/access.ts';
+import { RELEASES_PAGE, checkForUpdates, installedRelease, isDue, type UpdateCheck } from './server/updates.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -253,6 +254,8 @@ function runMigrations(): void {
     ai_timeout_seconds: 300,
     allow_remote_ai: false,
     locale: 'fr',
+    // Off by default: the only outgoing call besides a remote AI, and only once the user turns it on.
+    update_check_automatic: false,
   };
   const insertDefault = db.prepare(`
     INSERT OR IGNORE INTO application_settings (key, value_json, updated_at)
@@ -331,12 +334,15 @@ const settingsUpdateSchema = z.object({
   ai_timeout_seconds: z.number().int().min(10).max(3600).optional(),
   allow_remote_ai: z.boolean().optional(),
   locale: z.enum(['fr', 'en']).optional(),
+  update_check_automatic: z.boolean().optional(),
 });
 
 function readSettings(): Record<string, unknown> {
   const rows = db.prepare('SELECT key, value_json FROM application_settings').all();
   const result: Record<string, unknown> = {};
   for (const row of rows) {
+    // The result of the last update check is state, not a preference: it has its own route.
+    if (row.key === 'update_last_check') continue;
     result[String(row.key)] = JSON.parse(String(row.value_json));
   }
   // Placeholder providers of earlier versions never worked: they mean "disabled".
@@ -386,7 +392,7 @@ api.get('/health', async (_req: Request, res: Response, next: NextFunction) => {
       ai_enabled: Boolean(settings.ai_enabled),
       ai_provider: String(settings.ai_provider ?? 'disabled'),
       sandbox_isolation_available: caps.supports_sandbox_execution === true,
-      network_calls_allowed: settings.ai_enabled === true && settings.allow_remote_ai === true,
+      network_calls_allowed: (settings.ai_enabled === true && settings.allow_remote_ai === true) || settings.update_check_automatic === true,
     });
   } catch (err) {
     next(err);
@@ -1205,6 +1211,11 @@ api.put('/settings', (req: Request, res: Response) => {
     refuseAi(res);
     return;
   }
+  const changesUpdates = parsed.data.update_check_automatic !== undefined && parsed.data.update_check_automatic !== current.update_check_automatic;
+  if (changesUpdates && !isLocalRequest(req)) {
+    res.status(403).json({ error: 'La vérification automatique se règle depuis l’ordinateur qui exécute CodeTranslator.', code: 'LOCAL_ONLY' });
+    return;
+  }
 
   const upsert = db.prepare(`
     INSERT INTO application_settings (key, value_json, updated_at)
@@ -1220,7 +1231,69 @@ api.put('/settings', (req: Request, res: Response) => {
     }
   }
 
+  if (changesUpdates && parsed.data.update_check_automatic === true) setImmediate(() => void automaticUpdateCheck());
   res.json({ settings: readSettings() });
+});
+
+// ---------------------------------------------------------------------------
+// Update check (server/updates.ts): one request to the public releases of swinux-Linux, nothing downloaded.
+// ---------------------------------------------------------------------------
+const UPDATE_URL = process.env.CODETRANSLATOR_UPDATE_URL || undefined;
+let updateRun: Promise<UpdateCheck> | null = null;
+
+function lastUpdateCheck(): UpdateCheck | null {
+  const row = db.prepare("SELECT value_json FROM application_settings WHERE key = 'update_last_check'").get();
+  if (!row) return null;
+  try {
+    return JSON.parse(String(row.value_json)) as UpdateCheck;
+  } catch {
+    return null;
+  }
+}
+
+function updateState() {
+  return {
+    installed: installedRelease(__dirname),
+    automatic: readSettings().update_check_automatic === true,
+    interval_hours: 24,
+    releases_page: RELEASES_PAGE,
+    last_check: lastUpdateCheck(),
+  };
+}
+
+function runUpdateCheck(automatic: boolean): Promise<UpdateCheck> {
+  updateRun ??= checkForUpdates(installedRelease(__dirname), { url: UPDATE_URL, automatic })
+    .then((result) => {
+      db.prepare(`
+        INSERT INTO application_settings (key, value_json, updated_at) VALUES ('update_last_check', ?, ?)
+        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at
+      `).run(JSON.stringify(result), utcNowIso());
+      return result;
+    })
+    .finally(() => {
+      updateRun = null;
+    });
+  return updateRun;
+}
+
+async function automaticUpdateCheck(): Promise<void> {
+  if (readSettings().update_check_automatic !== true) return;
+  if (!isDue(lastUpdateCheck()?.checked_at, Date.now())) return;
+  const result = await runUpdateCheck(true);
+  if (result.status === 'update_available') console.log(`Mise à jour disponible : CodeTranslator ${result.latest?.version} (${result.latest?.release_url}).`);
+}
+
+api.get('/updates', (_req: Request, res: Response) => {
+  res.json(updateState());
+});
+
+api.post('/updates/check', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    await runUpdateCheck(false);
+    res.json(updateState());
+  } catch (err) {
+    next(err);
+  }
 });
 
 api.get('/ir/example', (_req: Request, res: Response) => {
@@ -1286,6 +1359,11 @@ async function start(): Promise<void> {
 
   server.listen(PORT, ACCESS.host, () => {
     console.log(`CodeTranslator : http://localhost:${PORT}`);
+    // Automatic update check: only when turned on, at most once a day; a minute after start, then every hour
+    // the server looks whether a day has passed. Timers never keep the process alive.
+    const firstDelay = Number(process.env.CODETRANSLATOR_UPDATE_FIRST_CHECK_MS || 60_000);
+    setTimeout(() => void automaticUpdateCheck(), firstDelay).unref();
+    setInterval(() => void automaticUpdateCheck(), 60 * 60 * 1000).unref();
     if (ACCESS.token !== null) {
       console.warn(
         [

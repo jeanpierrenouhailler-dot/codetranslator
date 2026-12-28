@@ -228,3 +228,101 @@ describe('explicit exposure', { skip: lanAddress ? false : 'aucune interface ré
     assert.equal(run.status, 403);
   });
 });
+
+describe('update check (fake GitHub on this computer)', () => {
+  let port = 0;
+  let stop = async () => {};
+  const asked: Array<{ url: string; headers: http.IncomingHttpHeaders }> = [];
+  const github = http.createServer((req, res) => {
+    asked.push({ url: req.url ?? '', headers: req.headers });
+    res.setHeader('Content-Type', 'application/json');
+    res.end(
+      JSON.stringify([
+        { tag_name: 'githor', html_url: 'https://github.com/nouhailler/swinux-Linux/releases/tag/githor', assets: [{ name: 'githor_0.16.0_amd64.deb' }] },
+        { tag_name: 'codetranslator', html_url: 'https://github.com/nouhailler/swinux-Linux/releases/tag/codetranslator', published_at: '2027-01-05T10:00:00Z', assets: [{ name: 'codetranslator_99.0.0_amd64.deb' }] },
+      ])
+    );
+  });
+  const json = { 'Content-Type': 'application/json' };
+  const get = async (target: string) => JSON.parse((await request(port, target)).body);
+
+  before(async () => {
+    await new Promise<void>((resolve) => github.listen(0, '127.0.0.1', resolve));
+    const address = github.address() as net.AddressInfo;
+    ({ port, stop } = await startServer({ CODETRANSLATOR_UPDATE_URL: `http://127.0.0.1:${address.port}/releases`, CODETRANSLATOR_UPDATE_FIRST_CHECK_MS: '100' }));
+  });
+  after(async () => {
+    await stop();
+    await new Promise((resolve) => github.close(resolve));
+  });
+
+  test('off by default: nothing is asked, and the network stays closed', async () => {
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(asked.length, 0, 'aucune requête sans accord');
+    const state = await get('/api/v1/updates');
+    assert.equal(state.automatic, false);
+    assert.equal(state.last_check, null);
+    assert.equal(state.installed.source, 'sources');
+    assert.match(state.installed.released_on, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal((await get('/api/v1/health')).network_calls_allowed, false);
+    assert.equal((await get('/api/v1/settings')).settings.update_check_automatic, false);
+  });
+
+  test('the button checks once, and only reports', async () => {
+    const reply = await request(port, '/api/v1/updates/check', { method: 'POST', headers: json, body: '{}' });
+    assert.equal(reply.status, 200);
+    const state = JSON.parse(reply.body);
+    assert.deepEqual([state.last_check.status, state.last_check.latest.version, state.last_check.automatic], ['update_available', '99.0.0', false]);
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0].headers['user-agent'], 'CodeTranslator-update-check');
+    assert.equal(asked[0].headers.cookie, undefined);
+    assert.equal(asked[0].headers.authorization, undefined);
+    assert.deepEqual((await get('/api/v1/updates')).last_check, state.last_check, 'résultat gardé');
+    assert.equal((await get('/api/v1/settings')).settings.update_last_check, undefined);
+  });
+
+  test('turned on, the automatic check waits a day after the last one', async () => {
+    const put = await request(port, '/api/v1/settings', { method: 'PUT', headers: json, body: JSON.stringify({ update_check_automatic: true }) });
+    assert.equal(put.status, 200);
+    assert.equal((await get('/api/v1/health')).network_calls_allowed, true);
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(asked.length, 1, 'la vérification de tout à l’heure suffit pour la journée');
+    const refused = await request(port, '/api/v1/settings', { method: 'PUT', headers: json, body: JSON.stringify({ update_check_automatic: 'oui' }) });
+    assert.equal(refused.status, 422);
+    await request(port, '/api/v1/settings', { method: 'PUT', headers: json, body: JSON.stringify({ update_check_automatic: false }) });
+    assert.equal((await get('/api/v1/updates')).automatic, false);
+  });
+});
+
+describe('automatic update check on a fresh install, once turned on', () => {
+  let port = 0;
+  let stop = async () => {};
+  let asked = 0;
+  const github = http.createServer((_req, res) => {
+    asked++;
+    res.setHeader('Content-Type', 'application/json');
+    res.end('[]');
+  });
+
+  before(async () => {
+    await new Promise<void>((resolve) => github.listen(0, '127.0.0.1', resolve));
+    const address = github.address() as net.AddressInfo;
+    ({ port, stop } = await startServer({ CODETRANSLATOR_UPDATE_URL: `http://127.0.0.1:${address.port}/releases`, CODETRANSLATOR_UPDATE_FIRST_CHECK_MS: '100' }));
+  });
+  after(async () => {
+    await stop();
+    await new Promise((resolve) => github.close(resolve));
+  });
+
+  test('checks at once, says it was automatic, and that nothing is published yet', async () => {
+    await request(port, '/api/v1/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ update_check_automatic: true }) });
+    for (let i = 0; i < 100 && asked === 0; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(asked, 1);
+    let state = JSON.parse((await request(port, '/api/v1/updates')).body);
+    for (let i = 0; i < 50 && !state.last_check; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      state = JSON.parse((await request(port, '/api/v1/updates')).body);
+    }
+    assert.deepEqual([state.last_check.status, state.last_check.automatic], ['not_published', true]);
+  });
+});

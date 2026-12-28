@@ -1,5 +1,29 @@
 # Changelog
 
+## Non publié — Paramètres : version et mises à jour
+
+### Ajouté
+- Paramètres › « Version » : version installée et sa **date de sortie**, date de la **dernière vérification**, bouton « Vérifier les mises à jour », dernière version publiée avec un lien vers sa publication, et commandes d'installation quand une version plus récente existe.
+- Vérification automatique **une fois par jour**, **désactivée par défaut**. On l'active dans Paramètres, depuis l'ordinateur qui exécute CodeTranslator seulement (403 `LOCAL_ONLY` sinon). Le serveur regarde une minute après son démarrage, puis toutes les heures, si un jour s'est écoulé depuis la dernière vérification.
+- Source des versions : les publications publiques de `github.com/nouhailler/swinux-Linux`, où chaque application a sa publication.
+  - On y cherche un paquet `codetranslator_<version>_*.deb` ; les brouillons sont ignorés.
+  - Une seule requête GET à `api.github.com`, avec un User-Agent générique (`CodeTranslator-update-check`), sans cookie, jeton ni donnée de l'utilisateur ou de ses projets.
+  - Délai de 10 s ; hors ligne, le résultat dit « Vérification impossible » sans rien bloquer.
+  - Rien n'est téléchargé ni installé.
+  - Tant que CodeTranslator n'est pas publié sur swinux-Linux, le résultat dit « Pas encore publié ».
+- Date de sortie : le titre daté de `CHANGELOG.md` (`## <version> — AAAA-MM-JJ`).
+  - `scripts/build_deb.py` la recopie dans le paquet (`release.json`) et refuse de construire sans elle ; il vérifie aussi `/api/v1/updates` sur le paquet déballé.
+  - Depuis les sources, elle est lue dans `CHANGELOG.md` ; une version sans titre daté est dite « non publiée ».
+- `server/updates.ts` ; routes `GET /api/v1/updates` et `POST /api/v1/updates/check` ; réglage `update_check_automatic`. Variables de test `CODETRANSLATOR_UPDATE_URL` et `CODETRANSLATOR_UPDATE_FIRST_CHECK_MS`.
+- Tests :
+  - `tests/server/updates.test.ts` (8, faux `fetch`) ;
+  - deux suites dans `tests/server/access.test.ts`, avec le vrai serveur et un faux GitHub local : rien n'est demandé tant que c'est désactivé ; le bouton fait une requête sans cookie ni jeton ; la vérification automatique se fait une fois par jour ;
+  - `tests/frontend/updates.test.ts` (3).
+
+### Modifié
+- `/api/v1/health` : `network_calls_allowed` vaut aussi `true` quand la vérification automatique est activée.
+- Validation locale : `npm run validate` VALIDÉ, 526 tests (511 + 15), aucun ignoré.
+
 ## 0.22.0 — 2026-12-27, préversion (interface : Phases UI 1 et 2)
 
 Préversion publiée avec `codetranslator_0.22.0_amd64.deb` et `SHA256SUMS` : les dix-huit sens de 0.21.0 et la

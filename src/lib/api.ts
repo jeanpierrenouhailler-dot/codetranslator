@@ -8,6 +8,7 @@ import type {
   ProjectRecord,
   TranslationJobRecord,
   TranslationOutcome,
+  UpdateState,
 } from '../types/api';
 import type {
   ComparisonResult,
@@ -113,6 +114,15 @@ export async function updateSettings(partial: Partial<AppSettings>): Promise<{ s
     method: 'PUT',
     body: JSON.stringify(partial),
   });
+}
+
+export async function fetchUpdates(): Promise<UpdateState> {
+  return requestJson('/updates');
+}
+
+/** Asks the server to look for a newer published version now; nothing is downloaded. */
+export async function checkUpdates(): Promise<UpdateState> {
+  return requestJson('/updates/check', { method: 'POST' });
 }
 
 export async function requestAnalysis(input: {
