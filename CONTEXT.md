@@ -8,7 +8,7 @@ Point d'étape au **2026-12-27**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.22.0** (interface des Phases UI 1 et 2, sans nouveau sens) : Phase UI 2 commitée (`76530e1`), version (`b098646`), poussées et **publiées en préversion** (`v0.22.0`). Phase UI 1 : `13f4b76`, doc `06d2a4e`. 0.21.0 (C# → Python) : `70d0d6e`, doc `eca5b74`, préversion `v0.21.0`. 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`. 0.19.0, préversion `v0.19.0` : Python → Rust (`6d92844`, doc `a85f7d2`, publication `7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
+| **Version des sources** | **0.22.0** (interface des Phases UI 1 et 2, sans nouveau sens) : Phase UI 2 commitée (`76530e1`), version (`b098646`), poussées et **publiées en préversion** (`v0.22.0`) ; puis Paramètres › Version et vérification des mises à jour (`953ddb2`, poussé, pas encore dans une préversion). Phase UI 1 : `13f4b76`, doc `06d2a4e`. 0.21.0 (C# → Python) : `70d0d6e`, doc `eca5b74`, préversion `v0.21.0`. 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`. 0.19.0, préversion `v0.19.0` : Python → Rust (`6d92844`, doc `a85f7d2`, publication `7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.22.0**, le 2026-12-27 (`v0.22.0` sur GitHub, sur `b098646`), avec `codetranslator_0.22.0_amd64.deb` (9,8 Mo) et `SHA256SUMS` (`261e6dd535dc77adf23acae2218a696f878497c1ec3c104c555ee467cedd8d17`) : les dix-huit sens et l'interface des Phases UI 1 et 2, chaque sens vérifié depuis le paquet déballé (traduit, compilé, exécuté des deux côtés en sandbox, `no_difference`), route des correspondances comprise. Précédentes : 0.21.0 (2026-12-27, dix-huit sens), 0.19.0 (2026-12-26, seize sens), 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21). |
 | **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours** ; **Phase UI 1** (interface visuelle et pédagogique) faite, commitée (`13f4b76`) et poussée ; **Phase UI 2** (comprendre le code : correspondances, IR, laboratoire, projets, parcours) faite, commitée (`76530e1`) et poussée ; les deux publiées dans la préversion 0.22.0 (§2). |
@@ -738,7 +738,7 @@ un couple l'exige.
   - graphe du projet de démonstration `04-dependances` ;
   - mode sombre et 375 px (aucun débordement).
 
-### Paramètres › Version et mises à jour (2026-12-28, pas encore commité)
+### Paramètres › Version et mises à jour (2026-12-28, commit `953ddb2`, poussé, pas encore dans un paquet)
 - Demande de l'utilisateur : dans Paramètres, la date de sortie de la version, la date de la dernière vérification,
   un bouton « Vérifier les mises à jour », et une vérification régulière.
 - Décisions de l'utilisateur :

@@ -1,6 +1,6 @@
 # Changelog
 
-## Non publié — Paramètres : version et mises à jour
+## Non publié — Paramètres : version et mises à jour, commité (`953ddb2`)
 
 ### Ajouté
 - Paramètres › « Version » : version installée et sa **date de sortie**, date de la **dernière vérification**, bouton « Vérifier les mises à jour », dernière version publiée avec un lien vers sa publication, et commandes d'installation quand une version plus récente existe.
