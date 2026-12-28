@@ -1,7 +1,7 @@
 # 🔁 CodeTranslator
 
-![Version](https://img.shields.io/badge/version-0.22.0-blue)
-![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.22.0-orange)
+![Version](https://img.shields.io/badge/version-0.23.0-blue)
+![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.23.0-orange)
 ![Paquet](https://img.shields.io/badge/paquet-.deb%20amd64-A81D33?logo=debian&logoColor=white)
 ![Conformité](https://img.shields.io/badge/conformit%C3%A9-2095%2F2095%20cas-brightgreen)
 ![Sens](https://img.shields.io/badge/sens%20de%20traduction-18-blueviolet)
@@ -23,10 +23,10 @@ déterministe, sans IA obligatoire et sans service distant.
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.22.0**, **publiée en préversion** le 2026-12-27 avec un paquet Debian
-(`codetranslator_0.22.0_amd64.deb`) : les **dix-huit sens** de 0.21.0 et une interface refaite pour voir et comprendre
-ce que fait le moteur (atelier visuel, comparaison ligne par ligne, explorateur de l'IR, laboratoire, exploration des projets).
-Préversions précédentes : 0.21.0 et 0.19.0 (2026-12-27 et 2026-12-26), 0.14.0 (2026-12-24), 0.5.1 (2026-12-21).
+📍 **Version 0.23.0**, **publiée en préversion** le 2026-12-28 avec un paquet Debian
+(`codetranslator_0.23.0_amd64.deb`) : les **dix-huit sens** et l'interface de 0.22.0, avec dans Paramètres la version
+installée, sa date de sortie et la vérification des mises à jour.
+Préversions précédentes : 0.22.0 et 0.21.0 (2026-12-27), 0.19.0 (2026-12-26), 0.14.0 (2026-12-24), 0.5.1 (2026-12-21).
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
@@ -1421,7 +1421,7 @@ les tests. Voir [l'assistance IA](docs/architecture/ai.md).
 ## 📦 Installation sous Debian (paquet .deb)
 
 Le paquet `codetranslator_<version>_amd64.deb` est joint aux
-[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : **0.22.0**, avec `SHA256SUMS`).
+[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : **0.23.0**, avec `SHA256SUMS`).
 Il demande **Node.js >= 22.18**, plus récent que celui de Debian 13 : installez-le d'abord, par exemple depuis NodeSource.
 
 ```bash
@@ -1429,7 +1429,7 @@ sha256sum -c SHA256SUMS
 ```
 
 ```bash
-sudo apt install ./codetranslator_0.22.0_amd64.deb
+sudo apt install ./codetranslator_0.23.0_amd64.deb
 ```
 
 > [!TIP]
@@ -1451,7 +1451,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
   version plus récente est publiée sur [swinux-Linux](https://github.com/nouhailler/swinux-Linux/releases) (à la demande, ou une fois par
   jour si vous l'activez) ; l'application ne télécharge ni n'installe rien elle-même.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
-- 🧰 Le paquet 0.22.0 contient les dix-huit sens, tous vérifiés depuis le paquet déballé avant publication. Chacun demande les outils de ses
+- 🧰 Le paquet 0.23.0 contient les dix-huit sens, ceux de 0.22.0, vérifiés depuis le paquet déballé avant la publication de 0.22.0. Chacun demande les outils de ses
   deux langages, que le paquet ne fournit pas : JDK 21 (Java, Kotlin), `g++` et `gcc` (C, C++), `rustc` (Rust, par
   rustup), `ruby`, `perl`, `php` (paquet `php-cli`), `Rscript` (paquet `r-base-core`), `octave-cli` (paquet `octave`), `kotlinc` et le SDK .NET 10 (paquet `dotnet-sdk-10.0` du dépôt de Microsoft). Ils sont
   cherchés dans les dossiers du système, puis dans `~/.cargo/bin` et `~/.local/bin` ; `kotlinc` aussi dans

@@ -1,6 +1,16 @@
 # Changelog
 
-## Non publié — Paramètres : version et mises à jour, commité (`953ddb2`)
+## 0.23.0 — 2026-12-28, préversion (Paramètres : version et mises à jour)
+
+Préversion publiée avec `codetranslator_0.23.0_amd64.deb` et `SHA256SUMS` : les dix-huit sens et l'interface de 0.22.0,
+avec la section Version des paramètres et la vérification des mises à jour (commit `953ddb2`).
+
+### Publication
+- Version 0.23.0, moteur `0.23.0-phase5` : seul le numéro change, le moteur de traduction est celui de 0.22.0.
+- Conformité réécrite (la version du moteur fait partie de l'empreinte) : 2095/2095 cas conformes à l'attendu, 293,7 s.
+- `npm run build:deb` : paquet de 9,8 Mo, déballé et lancé avec un dossier personnel vide. `/api/v1/updates` y renvoie la version 0.23.0, sortie le 2026-12-28, source `package`, vérification automatique désactivée ; une traduction Python → TypeScript passe la vérification.
+- **Non relancés pour cette version**, à la demande de l'utilisateur, puisque le moteur ne change pas : `npm run validate` complet (arrêté après ses premiers contrôles, tous réussis) et les dix-huit sens dans la sandbox depuis le paquet. La dernière validation complète (VALIDÉ, 526 tests) porte sur le commit `953ddb2`, avant le changement de numéro.
+
 
 ### Ajouté
 - Paramètres › « Version » : version installée et sa **date de sortie**, date de la **dernière vérification**, bouton « Vérifier les mises à jour », dernière version publiée avec un lien vers sa publication, et commandes d'installation quand une version plus récente existe.

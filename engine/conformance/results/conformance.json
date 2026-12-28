@@ -1,8 +1,8 @@
 {
  "format": "codetranslator-conformance-suite/1",
- "fingerprint": "ea8f158e4def359bd618146ccc5a2d33754803c22eaa57e1f67bd9014663b97d",
- "created_at": "2026-12-27T21:13:39+00:00",
- "duration_s": 375.4,
+ "fingerprint": "ff29647881d9f4f1e21d73a0c2b4b27396afb52396668a0af65c6a645e03b1fb",
+ "created_at": "2026-12-28T20:26:42+00:00",
+ "duration_s": 293.7,
  "command": "python3 -m engine.conformance.suite --write",
  "environment": {
   "platform": "Linux-6.12.122+deb13-amd64-x86_64-with-glibc2.41",
