@@ -22,7 +22,7 @@
 
 set -eu
 
-DEFAULT_VERSION="0.23.0"
+DEFAULT_VERSION="0.24.0"
 REPOSITORY="https://github.com/jeanpierrenouhailler-dot/codetranslator"
 
 say() { printf '%s\n' "$*"; }

@@ -15,7 +15,7 @@ from engine.validation.semantics import check_module_semantics
 from sandbox import select_runner
 from languages.registry import LanguageRegistry
 
-ENGINE_VERSION = "0.23.0-phase5"
+ENGINE_VERSION = "0.24.0-phase5"
 
 
 @dataclass(frozen=True)

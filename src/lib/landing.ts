@@ -7,9 +7,9 @@
 import type { CompatibilityEntry, LanguageAdapterInfo } from '../types/api';
 import { availableDirections, languagesInPlay } from './compat.ts';
 
-/** A Python file and the TypeScript the engine wrote for it (engine 0.23.0, tsc --noEmit --strict passed). */
+/** A Python file and the TypeScript the engine wrote for it (engine 0.24.0, tsc --noEmit --strict passed). */
 export const HERO_EXAMPLE = {
-  engineVersion: '0.23.0',
+  engineVersion: '0.24.0',
   source: {
     language: 'python',
     file: 'moyenne.py',

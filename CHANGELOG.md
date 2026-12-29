@@ -1,6 +1,13 @@
 # Changelog
 
-## Non publié (accueil : nouvelle page d'entrée)
+## 0.24.0 — 2026-12-29, préversion (nouvel accueil et installation curl)
+
+Préversion publiée avec `codetranslator_0.24.0_amd64.deb` et `SHA256SUMS` : les dix-huit sens de 0.23.0, un nouvel accueil
+et l'installation depuis les sources en une commande (commits `1dc4e3f` et `96a5f73`).
+
+### Publication
+- Version 0.24.0, moteur `0.24.0-phase5` : seul le numéro change, le moteur de traduction est celui de 0.22.0.
+- `install.sh` installe 0.24.0 par défaut (tag `v0.24.0`) ; l'exemple du hero est donné comme sortie du moteur 0.24.0, revérifiée par les tests.
 
 ### Ajouté
 - **Nouvel accueil**, à la place de l'ancien (même écran `home`, navigation et autres vues inchangées), dans `src/components/landing/` :
