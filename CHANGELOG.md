@@ -1,5 +1,21 @@
 # Changelog
 
+## Non publié (accueil : nouvelle page d'entrée)
+
+### Ajouté
+- **Nouvel accueil**, à la place de l'ancien (même écran `home`, navigation et autres vues inchangées), dans `src/components/landing/` :
+  - hero « Le code change de langage. Pas d'idée. », bouton « Essayer CodeTranslator » (ouvre la traduction) et « Découvrir comment ça marche » (défile jusqu'au fonctionnement et y place le focus) ;
+  - illustration source/cible : une **vraie traduction du moteur** (`moyenne.py` → `moyenne.ts`, acceptée par `tsc --noEmit --strict`, avec l'avertissement `ZERO_DIVISION_MESSAGE`), figée dans `src/lib/landing.ts`, avec ses cinq correspondances lues dans `translation_mapping` ; un seul passage automatique, puis au choix du visiteur ; la fonction `__pyDivisor` ajoutée par le moteur s'affiche à la demande ;
+  - fonctionnement en cinq étapes (horizontal si la place le permet, vertical sinon, détails techniques repliés), quatre expériences (Traduire, Comprendre, Expérimenter, Explorer) qui ouvrent chacune leur écran, trois engagements, langages, publics, open source et local-first, FAQ de sept questions, pied de page avec la version lue dans `/api/v1/updates` ;
+  - langages : sens, langages et statut **lus dans la matrice du moteur** (courbes sources → cibles, un bouton par sens qui ouvre la traduction avec ce sens), avec états de chargement et « Moteur indisponible » sans chiffre de remplacement ;
+  - liens officiels : dépôt, installation (README), `docs/`, licence MIT, publication swinux-Linux ;
+  - apparitions au défilement une seule fois, rien en boucle ; tout est désactivé avec `prefers-reduced-motion`.
+- `tests/frontend/landing.test.ts` (23 tests) : l'exemple retraduit par le moteur doit donner exactement le code affiché, ses correspondances doivent être celles du moteur ; rendu HTML de la page (esbuild + `react-dom/server`) : titres, actions et écran ouvert par chacune, liens, FAQ, états chargement et indisponible, accessibilité du balisage, couleurs liées au thème, mouvement réduit.
+
+### Modifié
+- `src/index.css` : classes de l'accueil (`ct-reveal`, `ct-step-link`, `ct-tok-*`, `ct-hero-glow`, `ct-grid-dots`), toutes sur les variables du thème.
+- Le bundle passe de 540,6 à 582,8 kB (l'avertissement de Vite au-delà de 500 kB existait déjà).
+
 ## 0.23.0 — 2026-12-28, préversion (Paramètres : version et mises à jour)
 
 Préversion publiée avec `codetranslator_0.23.0_amd64.deb` et `SHA256SUMS` : les dix-huit sens et l'interface de 0.22.0,

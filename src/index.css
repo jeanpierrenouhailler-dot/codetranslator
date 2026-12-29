@@ -121,6 +121,85 @@
   }
 }
 
+/*
+ * Home page (src/components/landing). A section fades in once, the first time it enters the
+ * screen; nothing loops. With reduced motion, or without IntersectionObserver, everything is shown at once.
+ */
+.ct-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.6s ease-out,
+    transform 0.6s ease-out;
+}
+.ct-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Steps of the pipeline: the link between two steps fills once, top to bottom while the steps are
+   stacked, left to right once their container is wide enough to set them in a row. */
+.ct-step-link {
+  transform-origin: center top;
+  transform: scaleY(0);
+  transition: transform 0.5s ease-out;
+}
+.is-visible .ct-step-link {
+  transform: scaleY(1);
+}
+@container (min-width: 52rem) {
+  .ct-step-link {
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
+  .is-visible .ct-step-link {
+    transform: scaleX(1);
+  }
+}
+
+/* Colours of the example code: the accents of the palette, so that both themes read well. */
+.ct-tok-keyword {
+  color: var(--ct-transform);
+  font-weight: 600;
+}
+.ct-tok-type {
+  color: var(--ct-accent);
+}
+.ct-tok-function {
+  color: var(--ct-accent);
+  font-weight: 600;
+}
+.ct-tok-string {
+  color: var(--ct-success);
+}
+.ct-tok-number {
+  color: var(--ct-warn);
+}
+.ct-tok-comment {
+  color: var(--ct-muted);
+  font-style: italic;
+}
+
+/* Soft colour fields behind the hero; theme-aware through the accent variables. */
+.ct-hero-glow {
+  background:
+    radial-gradient(40rem 22rem at 12% -10%, color-mix(in srgb, var(--ct-accent) 16%, transparent), transparent 70%),
+    radial-gradient(34rem 20rem at 95% 10%, color-mix(in srgb, var(--ct-transform) 16%, transparent), transparent 70%),
+    radial-gradient(30rem 18rem at 70% 110%, color-mix(in srgb, var(--ct-success) 10%, transparent), transparent 70%);
+}
+.ct-grid-dots {
+  background-image: radial-gradient(color-mix(in srgb, var(--ct-ink) 12%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-reveal,
+  .ct-step-link {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

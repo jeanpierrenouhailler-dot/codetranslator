@@ -10,7 +10,7 @@ Point d'étape au **2026-12-27**, pour reprendre le travail sans rien perdre. À
 | --- | --- |
 | **Version des sources** | **0.23.0** (Paramètres › Version et vérification des mises à jour, sans nouveau sens) : `953ddb2`, doc `b2cd73f`, version `d6d12cc`, poussés et **publiés en préversion** (`v0.23.0`). 0.22.0 (interface des Phases UI 1 et 2) : `76530e1`, version `b098646`, préversion `v0.22.0`. Phase UI 1 : `13f4b76`, doc `06d2a4e`. 0.21.0 (C# → Python) : `70d0d6e`, doc `eca5b74`, préversion `v0.21.0`. 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`. 0.19.0, préversion `v0.19.0` : Python → Rust (`6d92844`, doc `a85f7d2`, publication `7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
 | **Dernière préversion publiée** | **0.23.0**, le 2026-12-28 (`v0.23.0` sur GitHub, sur `d6d12cc`), avec `codetranslator_0.23.0_amd64.deb` (9,8 Mo) et `SHA256SUMS` (voir §5.1) : les dix-huit sens et l'interface de 0.22.0, plus la section Version des paramètres. Depuis le paquet déballé : `/api/v1/updates` renvoie 0.23.0, sortie le 2026-12-28 ; une traduction Python → TypeScript passe. Les dix-huit sens n'ont pas été relancés depuis le paquet (moteur inchangé). Précédentes : 0.22.0 (2026-12-27, nouvelle interface), 0.21.0 (2026-12-27, dix-huit sens), 0.19.0 (2026-12-26, seize sens), 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21). |
-| **Dépôt** | Privé : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
+| **Dépôt** | Public (depuis le 2026-12-29) : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours** ; **Phase UI 1** (interface visuelle et pédagogique) faite, commitée (`13f4b76`) et poussée ; **Phase UI 2** (comprendre le code : correspondances, IR, laboratoire, projets, parcours) faite, commitée (`76530e1`) et poussée ; les deux publiées dans la préversion 0.22.0 (§2). |
 | **Moteur** | `0.23.0-phase5` (seul le numéro change depuis 0.22.0), IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 18, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java, C# → Python. |
@@ -764,6 +764,22 @@ un couple l'exige.
   - case automatique cochée puis décochée, sans que « Enregistrer » l'écrase ;
   - sombre et 375 px.
 - `npm run validate` : VALIDÉ, 526 tests en 321 s, aucun ignoré.
+
+### Accueil : nouvelle page d'entrée (2026-12-29, non commité)
+- Demande de l'utilisateur : une landing page « premium » à la place de l'accueil, accessible aux débutants, sans rien
+  promettre que le moteur ne fasse, intégrée à la navigation existante (pas de routeur ni d'application à part).
+- `src/views/HomeView.tsx` compose `src/components/landing/` ; données dans `src/lib/landing.ts`. Les actions de l'ancien
+  accueil (traduire, projets, découvrir, un bouton par sens) sont toutes conservées.
+- **L'exemple du hero est une vraie sortie du moteur**, figée : si le moteur change cette traduction, `landing.test.ts`
+  échoue ; recopier alors la nouvelle sortie (`python3 -m engine.cli translate`) et revoir les correspondances.
+- Aucun chiffre du moteur n'est écrit dans les composants (un test le vérifie) : tout vient de `useEngine`.
+- Vérifié dans Chromium sans interface (CDP) : aucun débordement horizontal à 320, 375, 768, 1280, 1440 et 1920 px, clair,
+  sombre et mouvement réduit ; ordre de tabulation, focus visible, « Découvrir comment ça marche » qui place le focus sur la
+  section, et chaque bouton qui ouvre le bon écran.
+- Liens externes : dépôt, installation (ancre du README), documentation, licence et publication swinux-Linux répondent tous
+  200 sans connexion depuis que le dépôt est public (2026-12-29).
+- Limites : pas de logos de langages (aucune ressource fiable dans le
+  dépôt : monogrammes colorés) ; le bundle dépasse toujours 500 kB.
 
 ---
 
