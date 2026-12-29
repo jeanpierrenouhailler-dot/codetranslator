@@ -1421,7 +1421,8 @@ les tests. Voir [l'assistance IA](docs/architecture/ai.md).
 ## 📦 Installation sous Debian (paquet .deb)
 
 Le paquet `codetranslator_<version>_amd64.deb` est joint aux
-[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : **0.23.0**, avec `SHA256SUMS`).
+[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : **0.23.0**, avec `SHA256SUMS`) et à la
+publication [`codetranslator` de swinux-Linux](https://github.com/nouhailler/swinux-Linux/releases/tag/codetranslator).
 Il demande **Node.js >= 22.18**, plus récent que celui de Debian 13 : installez-le d'abord, par exemple depuis NodeSource.
 
 ```bash

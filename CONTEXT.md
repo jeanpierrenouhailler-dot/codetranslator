@@ -749,8 +749,16 @@ un couple l'exige.
   `api.github.com`, sans donnée, avec un User-Agent générique. L'application ne télécharge ni n'installe rien.
 - La date de sortie vient du titre daté de `CHANGELOG.md`, recopié dans le paquet (`release.json`) par `build_deb.py`.
   **Chaque publication doit donc avoir son titre `## <version> — AAAA-MM-JJ`**, faute de quoi le paquet ne se construit pas.
-- Pour publier sur swinux-Linux : joindre `codetranslator_<version>_amd64.deb` à une publication de ce dépôt (par exemple le tag
-  `codetranslator`). Le nom du fichier porte la version.
+- **Publié sur swinux-Linux** le 2026-12-28 : publication `codetranslator`
+  (https://github.com/nouhailler/swinux-Linux/releases/tag/codetranslator), créée à la main avec le compte `nouhailler`,
+  non marquée « Latest », un seul fichier : `codetranslator_0.23.0_amd64.deb` (même empreinte que la release d'origine).
+  - Vérifié avec `server/updates.ts` : une installation en 0.23.0 est « à jour », une en 0.22.0 se voit proposer 0.23.0.
+  - **À chaque nouvelle version, le faire à la main** : remplacer le `.deb` de cette publication
+    (`gh release upload codetranslator <deb> -R nouhailler/swinux-Linux`, puis supprimer l'ancien fichier).
+  - L'index du dépôt (`index.json`, `index.tsv`, lus par swinux.ch et son script d'installation) n'a pas été touché : l'action
+    nocturne `scripts/sync.sh` le réécrit à partir de `www.swinux.ch/linux/candidates.json`, où CodeTranslator n'est pas.
+  - Même ajouté à cette liste, la synchronisation ne le trouverait pas : son jeton (`SOURCE_TOKEN`) ne lit que les dépôts de
+    `nouhailler`, et elle lit `releases/latest`, qui ignore les préversions (toutes celles de CodeTranslator).
 - Essayé dans le navigateur intégré, sur une instance à part (port 3311) :
   - vraie requête à GitHub : « Pas encore publié » ;
   - case automatique cochée puis décochée, sans que « Enregistrer » l'écrase ;
@@ -880,7 +888,7 @@ un couple l'exige.
    dossier personnel vide ; `/api/v1/updates` y renvoie 0.23.0, sortie le 2026-12-28, source `package`, vérification
    automatique désactivée. À la demande de l'utilisateur, ni `npm run validate` complet ni les dix-huit sens depuis le paquet
    n'ont été relancés : le moteur ne change pas (règle : tests proportionnés au changement). `SHA256SUMS` de la release : `37919540040fc124079b3b14f15f15afd7852465c339fa301f57d93fe4a4212e` (retéléchargé et vérifié). Release sur `d6d12cc`.
-   Pas encore publié sur swinux-Linux : la vérification des mises à jour y dit donc « Pas encore publié ».
+   Publié aussi sur swinux-Linux (publication `codetranslator`, à la main, 2026-12-28) : la vérification des mises à jour le trouve.
 0 ter. **Préversion 0.22.0 : publiée** le 2026-12-27 (`v0.22.0`, interface des Phases UI 1 et 2, dix-huit sens).
    Version montée (`b098646`), conformité réécrite (2095/2095, 375,4 s), `npm run validate` VALIDÉ (511 tests).
    `npm run build:deb` a construit `release/codetranslator_0.22.0_amd64.deb` (9,8 Mo), l'a déballé et lancé avec un
@@ -1252,7 +1260,9 @@ un couple l'exige.
     - À essayer avec un lecteur d'écran et sur de vrais appareils.
 
 29. **Mises à jour** :
-    - Publier CodeTranslator sur swinux-Linux pour que la vérification ait une version à comparer.
+    - Publié sur swinux-Linux (0.23.0), mais à la main : pour que la synchronisation nocturne le reprenne et que swinux.ch le
+      propose, il faudrait l'ajouter aux candidates de swinux.ch, donner au jeton `SOURCE_TOKEN` l'accès au dépôt
+      `jeanpierrenouhailler-dot/codetranslator` et publier une version qui ne soit pas une préversion (ou adapter `sync.sh`).
     - La référence FastAPI (`backend/`) n'a pas les routes `/updates`.
     - Seule une notification dans Paramètres et dans le journal du serveur signale une nouvelle version : pas de notification du bureau.
 
