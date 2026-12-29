@@ -118,7 +118,7 @@ def assemble(tree: Path, work: Path, version: str) -> None:
     copy(ROOT / "deb/launcher.py", tree / "usr/bin/codetranslator", 0o755)
     copy(ROOT / "deb/codetranslator.service", tree / "usr/lib/systemd/user/codetranslator.service")
     copy(ROOT / "deb/codetranslator.desktop", tree / "usr/share/applications/codetranslator.desktop")
-    copy(ROOT / "deb/codetranslator.svg", tree / "usr/share/icons/hicolor/scalable/apps/codetranslator.svg")
+    copy(ROOT / "src/assets/logo.svg", tree / "usr/share/icons/hicolor/scalable/apps/codetranslator.svg")
     # The installed version and its release date, for the update check (server/updates.ts): taken from the
     # dated heading of CHANGELOG.md, never invented.
     released = re.search(rf"^## {re.escape(version)} — (\d{{4}}-\d{{2}}-\d{{2}})\b", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)

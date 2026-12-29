@@ -1,4 +1,11 @@
-# 🔁 CodeTranslator
+<div align="center">
+
+<img src="src/assets/logo.svg" alt="Logo de CodeTranslator : deux chevrons de code encadrant deux flèches d'échange" width="120" height="120">
+
+# CodeTranslator
+
+**Le code change de langage. Pas d'idée.**<br>
+Traduisez votre code, explorez ses transformations et comprenez ce qui se passe réellement derrière chaque ligne.
 
 ![Version](https://img.shields.io/badge/version-0.24.0-blue)
 ![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.24.0-orange)
@@ -10,6 +17,10 @@
 ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.18-339933?logo=nodedotjs&logoColor=white)
 ![Plateforme](https://img.shields.io/badge/sandbox-Linux%20x86--64-FCC624?logo=linux&logoColor=black)
 ![Licence](https://img.shields.io/badge/licence-MIT-green)
+
+[📸 Aperçu](#-aperçu) · [📦 Installer le paquet .deb](#-installation-sous-debian-paquet-deb) · [🌀 Installer avec curl](#-installation-depuis-les-sources-curl) · [🔀 Sens de traduction](#-sens-de-traduction) · [🗺️ Feuille de route](#️-feuille-de-route)
+
+</div>
 
 Plateforme open source **local-first** qui traduit du code d'un langage de programmation vers un autre, avec un moteur
 déterministe, sans IA obligatoire et sans service distant.
@@ -41,8 +52,68 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 
 ---
 
+## 📸 Aperçu
+
+Captures de la version **0.24.0**, prises dans l'application réelle : moteur `0.24.0-phase5`, sandbox active, IA désactivée,
+écran de 1440 × 900. Le code et les rapports affichés sont ceux que le moteur a produits, sans retouche.
+
+### 🏠 Accueil, en mode clair ou sombre
+
+L'accueil présente le projet sur une vraie traduction du moteur, commentée ligne à ligne. Cette image suit le thème
+clair ou sombre de votre GitHub.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/accueil-sombre.webp">
+  <img src="docs/assets/screenshots/accueil-clair.webp" alt="Accueil de CodeTranslator dans le thème de GitHub : titre, appels à l'action et exemple de traduction Python vers TypeScript" width="100%">
+</picture>
+
+### 📝 Traduire un fichier
+
+Python → Rust, sur l'exemple fourni : les cinq étapes (analyse, IR, génération, validation par `rustc`, résultat), puis
+la source et la cible côte à côte. Une construction que le moteur ne sait pas traduire fidèlement serait **bloquée et
+expliquée**, jamais devinée.
+
+<img src="docs/assets/screenshots/traduction.webp" alt="Espace de traduction : les cinq étapes réussies, le code Python à gauche, le code Rust produit et accepté par rustc à droite" width="100%">
+
+### 🔎 Comprendre la transformation, ligne par ligne
+
+Une instruction choisie dans la source s'allume dans la cible. Le panneau dit ce que fait le code, ce que le moteur a
+réellement écrit et pourquoi, chaque phrase avec sa provenance : **donnée du moteur** ou **explication pédagogique**.
+
+<img src="docs/assets/screenshots/ligne-par-ligne.webp" alt="Comparaison ligne par ligne : raise ValueError en Python et pyrt::raise en Rust surlignés, avec le panneau Gestion d'exception, correspondance exacte" width="100%">
+
+### 🛡️ Comparer les comportements en sandbox
+
+Avec votre accord, la source et la cible s'exécutent dans Bubblewrap, sans réseau ni accès à vos fichiers, avec les
+mêmes appels. Ici, 15 cas identiques ; le rapport rappelle qu'il **ne prouve pas l'équivalence** sur toutes les entrées.
+
+<img src="docs/assets/screenshots/validation-sandbox.webp" alt="Rapport de la sandbox : aucune différence observée sur 15 cas comparés, contrôles de syntaxe et de compilation réussis pour la source et la cible" width="100%">
+
+### 🗺️ Tableau de bord
+
+Tout vient de l'API locale : la matrice du moteur, la suite de conformité et la base SQLite. Le graphe montre les
+dix-huit sens entre quatorze langages ; ici, Python est sélectionné.
+
+<img src="docs/assets/screenshots/tableau-de-bord.webp" alt="Tableau de bord : moteur prêt, 18 sens de traduction, 2095 cas de conformité sur 2095, 15 connecteurs, et le graphe des langages centré sur Python" width="100%">
+
+### 🕸️ Explorer un projet
+
+Un projet importé (ici la démonstration « Application métier ») montre son graphe de dépendances avant toute
+traduction.
+
+<img src="docs/assets/screenshots/projet-dependances.webp" alt="Graphe des dépendances d'un projet Python de démonstration : app/__main__.py importe app/orders.py, qui importe app/invoices.py puis le catalogue" width="100%">
+
+### 📱 Sur téléphone
+
+<p align="center">
+  <img src="docs/assets/screenshots/mobile.webp" alt="Accueil sur un téléphone de 390 pixels de large, en mode clair et en mode sombre" width="520">
+</p>
+
+---
+
 ## 📑 Sommaire
 
+- [📸 Aperçu](#-aperçu)
 - [✨ Fonctionnalités](#-fonctionnalités)
 - [⚙️ Comment ça marche](#️-comment-ça-marche)
 - [🔀 Sens de traduction](#-sens-de-traduction)

@@ -800,6 +800,21 @@ un couple l'exige.
   `src/lib/landing.ts`), bouton Copier (repli si le presse-papiers est refusé), script à lire d'abord, état par système.
   Vérifié dans Chromium sans interface à 320, 375 et 1440 px, clair et sombre, sans débordement.
 
+### Logo et captures du README (2026-12-29, poussé, non publié)
+- Demande de l'utilisateur : des captures d'écran dans le README, de la mise en forme et des icônes, et un logo s'il
+  n'existait pas.
+- **Logo unique** : `src/assets/logo.svg`. Il reprend l'ancienne icône du menu Debian (`deb/codetranslator.svg`, supprimée), avec
+  le dégradé indigo → violet de l'interface. Il sert de favicon (`index.html`), de marque dans la barre latérale (`App.tsx`,
+  importé par Vite) et d'icône du paquet (`build_deb.py` le copie). Le serveur de développement ne sert que `src/` : ne pas
+  le mettre dans `public/`.
+- **Captures** : `docs/assets/screenshots/*.webp`, en WebP à 2×, 1,3 Mo au total, hors du paquet (`docs/` n'est pas livré).
+  Prises dans Chromium sans interface piloté par CDP, sur un serveur lancé avec une base et un espace de travail
+  temporaires, à 1440 × 900 et 390 px : accueil clair et sombre (`<picture>` qui suit le thème de GitHub), traduction
+  Python → Rust, ligne par ligne, rapport de sandbox, tableau de bord, graphe d'un projet de démonstration, téléphone.
+  Le chemin absolu d'un projet importé apparaît sous son titre : la capture du graphe est cadrée en dessous.
+  À refaire quand l'interface change beaucoup.
+- README : en-tête centré (logo, devise, badges, liens rapides), section « 📸 Aperçu » avec une légende par capture.
+
 ---
 
 ## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java, Python → Rust, Java → Python et C# → Python)
@@ -1304,6 +1319,9 @@ un couple l'exige.
     - Le panneau « Comprendre » n'appelle jamais l'IA ; l'assistance reste dans l'onglet « Assistance » d'un projet. Brancher une explication par IA, avec accord explicite, reste à faire.
     - Le laboratoire n'a que des exemples Python, JavaScript et C. Ses traductions entrent dans l'historique.
     - L'impact dans un projet ne suit que les imports.
+    - Graphe d'un projet : quand le module choisi a des diagnostics, leur texte s'écrit une syllabe par ligne dans le
+      panneau latéral (le badge et le bouton « Comprendre » écrasent la colonne du message). Vu le 2026-12-29 sur la
+      démonstration « Application métier », `app/__main__.py`.
     - À essayer avec un lecteur d'écran et sur de vrais appareils.
 
 29. **Mises à jour** :

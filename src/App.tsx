@@ -4,9 +4,9 @@
  */
 
 import { useEffect, useState } from 'react';
+import logoUrl from './assets/logo.svg';
 import {
   Activity,
-  ArrowRightLeft,
   Beaker,
   Code2,
   Compass,
@@ -66,9 +66,7 @@ function resolveDark(mode: ThemeMode): boolean {
 function Brand({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="flex items-center gap-2.5 rounded-lg text-left">
-      <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm" aria-hidden="true">
-        <ArrowRightLeft className="h-4 w-4" />
-      </span>
+      <img src={logoUrl} alt="" width={32} height={32} className="h-8 w-8 rounded-xl shadow-sm" />
       <span className="text-base font-semibold tracking-tight text-ink">CodeTranslator</span>
     </button>
   );

@@ -1,5 +1,15 @@
 # Changelog
 
+## Non publié
+
+### Ajouté
+- Logo de l'application (`src/assets/logo.svg`) : chevrons de code et flèches d'échange sur le dégradé indigo → violet de
+  l'interface. Il sert de favicon, de marque dans la barre latérale et d'icône du paquet Debian, à la place de
+  `deb/codetranslator.svg`.
+- README : en-tête centré avec le logo, et une section « 📸 Aperçu » : huit captures de l'application réelle, en WebP
+  dans `docs/assets/screenshots/`. On y voit l'accueil clair et sombre, une traduction Python → Rust, la comparaison
+  ligne par ligne, le rapport de sandbox, le tableau de bord, le graphe d'un projet et l'accueil sur téléphone.
+
 ## 0.24.0 — 2026-12-29, préversion (nouvel accueil et installation curl)
 
 Préversion publiée avec `codetranslator_0.24.0_amd64.deb` et `SHA256SUMS` : les dix-huit sens de 0.23.0, un nouvel accueil
