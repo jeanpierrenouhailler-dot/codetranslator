@@ -3,11 +3,17 @@
 ## 0.24.0 — 2026-12-29, préversion (nouvel accueil et installation curl)
 
 Préversion publiée avec `codetranslator_0.24.0_amd64.deb` et `SHA256SUMS` : les dix-huit sens de 0.23.0, un nouvel accueil
-et l'installation depuis les sources en une commande (commits `1dc4e3f` et `96a5f73`).
+et l'installation depuis les sources en une commande (commits `1dc4e3f` et `96a5f73`, version `6413cc6`).
 
 ### Publication
 - Version 0.24.0, moteur `0.24.0-phase5` : seul le numéro change, le moteur de traduction est celui de 0.22.0.
 - `install.sh` installe 0.24.0 par défaut (tag `v0.24.0`) ; l'exemple du hero est donné comme sortie du moteur 0.24.0, revérifiée par les tests.
+- Conformité réécrite (la version du moteur fait partie de l'empreinte) : 2095/2095 cas conformes à l'attendu, 328,4 s.
+- `npm run build:deb` : paquet de 9,8 Mo, déballé et lancé avec un dossier personnel vide : moteur `0.24.0-phase5`, sandbox disponible, un fichier par sens traduit, compilé et exécuté des deux côtés, `no_difference` dans les dix-huit sens ; `release.json` : 0.24.0, 2026-12-29.
+- `npm run validate` complet : VALIDÉ (549 tests) sur le nouvel accueil ; ensuite, pour l'installation curl et le numéro de version, lint, tests de l'interface (89) et du serveur (23).
+- Installation simulée par `apt-get -s` : mise à jour 0.23.0 → 0.24.0 acceptée.
+- `SHA256SUMS` : `81170fc5dbdffa312dca59b8a26afb23acf2693c77a8b042a335fe93b9f1958d`.
+- Publié aussi sur swinux-Linux (publication `codetranslator`, le `.deb` de 0.23.0 remplacé) : la vérification des mises à jour d'une installation 0.23.0 propose 0.24.0.
 
 ### Ajouté
 - **Nouvel accueil**, à la place de l'ancien (même écran `home`, navigation et autres vues inchangées), dans `src/components/landing/` :
