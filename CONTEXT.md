@@ -781,7 +781,7 @@ un couple l'exige.
 - Limites : pas de logos de langages (aucune ressource fiable dans le
   dépôt : monogrammes colorés) ; le bundle dépasse toujours 500 kB.
 
-### Installation curl : `install.sh` (2026-12-29, non publié)
+### Installation curl : `install.sh` (2026-12-29, commit `96a5f73`, non publié)
 - Demande de l'utilisateur : un mode d'installation « universel » avec curl, proposé sur l'accueil, en vue d'un portage
   futur vers Windows et macOS.
 - `install.sh` (racine, POSIX sh) installe le **tag publié** `v$DEFAULT_VERSION` depuis les sources : `npm ci`,
