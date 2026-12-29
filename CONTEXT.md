@@ -765,7 +765,7 @@ un couple l'exige.
   - sombre et 375 px.
 - `npm run validate` : VALIDÉ, 526 tests en 321 s, aucun ignoré.
 
-### Accueil : nouvelle page d'entrée (2026-12-29, non commité)
+### Accueil : nouvelle page d'entrée (2026-12-29, commit `1dc4e3f`, non publié)
 - Demande de l'utilisateur : une landing page « premium » à la place de l'accueil, accessible aux débutants, sans rien
   promettre que le moteur ne fasse, intégrée à la navigation existante (pas de routeur ni d'application à part).
 - `src/views/HomeView.tsx` compose `src/components/landing/` ; données dans `src/lib/landing.ts`. Les actions de l'ancien
