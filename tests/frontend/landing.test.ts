@@ -17,7 +17,7 @@ import { after, describe, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import type { CompatibilityEntry, LanguageAdapterInfo } from '../../src/types/api.ts';
-import { FAQ, HERO_CORRESPONDENCES, HERO_EXAMPLE, LINKS, codeLines, correspondenceAt, landingStats, tokenize } from '../../src/lib/landing.ts';
+import { FAQ, HERO_CORRESPONDENCES, HERO_EXAMPLE, INSTALL, LINKS, codeLines, correspondenceAt, landingStats, tokenize } from '../../src/lib/landing.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const LANDING = path.join(ROOT, 'src/components/landing');
@@ -161,6 +161,54 @@ describe('official links', () => {
   });
 });
 
+describe('installation with curl', () => {
+  const script = path.join(ROOT, 'install.sh');
+  const source = fs.readFileSync(script, 'utf-8');
+
+  test('the command fetches install.sh of this repository, on main', () => {
+    const repo = new URL(LINKS.repository).pathname;
+    assert.equal(INSTALL.url, `https://raw.githubusercontent.com${repo}/main/install.sh`);
+    assert.equal(INSTALL.command, `curl -fsSL ${INSTALL.url} | sh`);
+    assert.equal(LINKS.installScript, `${LINKS.repository}/blob/main/install.sh`);
+    assert.ok(source.includes(INSTALL.command), 'the script gives the same command in its header');
+    assert.ok(source.includes(`REPOSITORY="${LINKS.repository}"`), 'the script downloads from this repository');
+  });
+
+  test('the script is valid POSIX sh, and installs the published version, which has its tag', () => {
+    const check = spawnSync('sh', ['-n', script], { encoding: 'utf-8' });
+    assert.equal(check.status, 0, check.stderr);
+    const version = /^DEFAULT_VERSION="([^"]+)"$/m.exec(source)?.[1];
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8')) as { version: string };
+    assert.equal(version, pkg.version, 'install.sh installs the version of package.json');
+    const tag = spawnSync('git', ['tag', '-l', `v${version}`], { cwd: ROOT, encoding: 'utf-8' });
+    assert.equal(tag.stdout.trim(), `v${version}`, `tag v${version} is missing: the download would fail`);
+  });
+
+  test('on Windows the script stops before anything is downloaded, as the page says', () => {
+    const shim = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-install-'));
+    try {
+      fs.writeFileSync(path.join(shim, 'uname'), '#!/bin/sh\n[ "$1" = -s ] && echo MINGW64_NT-10.0 || echo x86_64\n', { mode: 0o755 });
+      const run = spawnSync('sh', [script], {
+        encoding: 'utf-8',
+        env: { ...process.env, PATH: `${shim}:${process.env.PATH}`, HOME: shim },
+      });
+      assert.equal(run.status, 1);
+      assert.match(run.stderr, /Windows n'est pas encore pris en charge/);
+      assert.doesNotMatch(run.stdout, /Téléchargement/);
+      assert.deepEqual(fs.readdirSync(shim), ['uname'], 'nothing written in HOME');
+    } finally {
+      fs.rmSync(shim, { recursive: true, force: true });
+    }
+    assert.equal(INSTALL.platforms.find((p) => p.id === 'windows')?.status, 'unsupported');
+  });
+
+  test('only Linux is said to be tried, as the script says', () => {
+    assert.deepEqual(INSTALL.platforms.filter((p) => p.status === 'tried').map((p) => p.id), ['linux']);
+    assert.match(source, /Essayé sous Linux x86-64/);
+    assert.match(source, /macOS : non essayé/);
+  });
+});
+
 // ------------------------------------------------------------------------------------------------
 // Rendering, without a browser: the page is bundled with esbuild and rendered to HTML.
 
@@ -264,7 +312,7 @@ describe('the home page, rendered', () => {
     const html = await home();
     const links = tags(html, 'a').filter((a) => attr(a.attrs, 'href')?.startsWith('http'));
     const hrefs = new Set(links.map((a) => attr(a.attrs, 'href')));
-    for (const href of [LINKS.repository, LINKS.documentation, LINKS.installation, LINKS.license, LINKS.releases]) assert.ok(hrefs.has(href), `missing ${href}`);
+    for (const href of [LINKS.repository, LINKS.documentation, LINKS.installation, LINKS.license, LINKS.releases, LINKS.installScript]) assert.ok(hrefs.has(href), `missing ${href}`);
     for (const href of hrefs) assert.ok(Object.values(LINKS).includes(href as never), `unknown link ${href}`);
     for (const a of links) {
       assert.equal(attr(a.attrs, 'target'), '_blank');
@@ -273,6 +321,16 @@ describe('the home page, rendered', () => {
     }
     const github = links.find((a) => text(a.inner).includes('Voir le code source GitHub'));
     assert.equal(attr(github!.attrs, 'href'), LINKS.repository);
+  });
+
+  test('the curl command is shown with a copy button, how to read the script first, and the status of each system', async () => {
+    const html = await home();
+    const all = text(html);
+    assert.ok(all.includes(INSTALL.command));
+    for (const line of INSTALL.readFirst) assert.ok(all.includes(line), `missing ${line}`);
+    assert.ok(tags(html, 'button').some((b) => attr(b.attrs, 'aria-label') === 'Copier la commande d’installation'));
+    for (const p of INSTALL.platforms) assert.ok(all.includes(p.note), `missing the note for ${p.name}`);
+    assert.ok(all.includes('Non essayé') && all.includes('Pas encore'));
   });
 
   test('the FAQ asks its seven questions, each one a native disclosure', async () => {

@@ -10,11 +10,12 @@
   - langages : sens, langages et statut **lus dans la matrice du moteur** (courbes sources → cibles, un bouton par sens qui ouvre la traduction avec ce sens), avec états de chargement et « Moteur indisponible » sans chiffre de remplacement ;
   - liens officiels : dépôt, installation (README), `docs/`, licence MIT, publication swinux-Linux ;
   - apparitions au défilement une seule fois, rien en boucle ; tout est désactivé avec `prefers-reduced-motion`.
-- `tests/frontend/landing.test.ts` (23 tests) : l'exemple retraduit par le moteur doit donner exactement le code affiché, ses correspondances doivent être celles du moteur ; rendu HTML de la page (esbuild + `react-dom/server`) : titres, actions et écran ouvert par chacune, liens, FAQ, états chargement et indisponible, accessibilité du balisage, couleurs liées au thème, mouvement réduit.
+- **Installation depuis les sources en une commande** : `curl -fsSL https://raw.githubusercontent.com/jeanpierrenouhailler-dot/codetranslator/main/install.sh | sh`. `install.sh` (POSIX sh, sans droits d'administrateur) vérifie Node.js >= 22.18 et Python >= 3.11, télécharge l'archive du tag publié, lance `npm ci` et `npm run build`, installe l'application dans `~/.local/opt/codetranslator/app` et une commande `codetranslator` (`stop`, `status`, `serve`) dans `~/.local/bin`, avec les réglages et données du paquet. Essayé sous Linux x86-64 ; macOS pas encore essayé (sans Bubblewrap, traductions non vérifiées) ; Windows refusé (WSL 2, piste non essayée) ; refusé aussi si le paquet Debian est installé. Présenté sur l'accueil (section open source) avec un bouton Copier, la façon de lire le script d'abord et l'état de chaque système ; README, section « Installation depuis les sources (curl) ».
+- `tests/frontend/landing.test.ts` (28 tests) : l'exemple retraduit par le moteur doit donner exactement le code affiché, ses correspondances doivent être celles du moteur ; rendu HTML de la page (esbuild + `react-dom/server`) : titres, actions et écran ouvert par chacune, liens, FAQ, états chargement et indisponible, accessibilité du balisage, couleurs liées au thème, mouvement réduit ; `install.sh` : même commande que la page, sh valide, version de `package.json` dont le tag existe, arrêt sous Windows avant tout téléchargement.
 
 ### Modifié
 - `src/index.css` : classes de l'accueil (`ct-reveal`, `ct-step-link`, `ct-tok-*`, `ct-hero-glow`, `ct-grid-dots`), toutes sur les variables du thème.
-- Le bundle passe de 540,6 à 582,8 kB (l'avertissement de Vite au-delà de 500 kB existait déjà).
+- Le bundle passe de 540,6 à 587,6 kB (l'avertissement de Vite au-delà de 500 kB existait déjà).
 
 ## 0.23.0 — 2026-12-28, préversion (Paramètres : version et mises à jour)
 

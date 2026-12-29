@@ -58,6 +58,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 - [🛡️ Sandbox et validation](#️-sandbox-et-validation)
 - [🤖 Assistance IA facultative](#-assistance-ia-facultative)
 - [📦 Installation sous Debian](#-installation-sous-debian-paquet-deb)
+- [🌀 Installation depuis les sources (curl)](#-installation-depuis-les-sources-curl)
 - [🧑‍💻 Développement](#-développement)
 - [🗂️ Architecture du monorepo](#️-architecture-du-monorepo)
 - [🔐 Accès au serveur](#-accès-au-serveur)
@@ -1458,6 +1459,39 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
   cherchés dans les dossiers du système, puis dans `~/.cargo/bin` et `~/.local/bin` ; `kotlinc` aussi dans
   `~/.local/opt/kotlinc`. Le SDK .NET (C#) est cherché dans `/usr/share/dotnet`. Sans eux, la traduction reste
   possible mais n'est pas vérifiée, et le résultat le dit.
+
+## 🌀 Installation depuis les sources (curl)
+
+Sans paquet ni droits d'administrateur, une commande installe la dernière version publiée depuis ses sources :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jeanpierrenouhailler-dot/codetranslator/main/install.sh | sh
+```
+
+Pour lire le script avant de l'exécuter :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jeanpierrenouhailler-dot/codetranslator/main/install.sh -o install.sh
+```
+
+```bash
+sh install.sh
+```
+
+[`install.sh`](install.sh) demande **Node.js >= 22.18**, **Python >= 3.11**, `curl` et `tar`. Il télécharge l'archive du tag
+publié (`v0.23.0`), lance `npm ci` (versions exactes de `package-lock.json`) et `npm run build`, installe l'application dans
+`~/.local/opt/codetranslator/app` et la commande `codetranslator` dans `~/.local/bin` (`codetranslator`, `stop`, `status`,
+`serve`, comme le paquet, mais sans service systemd). Réglages et données sont ceux du paquet : `~/.config/codetranslator/env`,
+`~/.local/share/codetranslator`. Variables facultatives : `CODETRANSLATOR_VERSION`, `CODETRANSLATOR_HOME`, `CODETRANSLATOR_BIN`.
+
+| Système | État |
+| --- | --- |
+| 🐧 Linux x86-64 | ✅ Essayé sous Debian 13 : installation, traduction validée par `tsc` dans la sandbox Bubblewrap, arrêt. |
+| 🍎 macOS | 🧪 Pas encore essayé. Bubblewrap n'existe que sous Linux : sans sandbox, les traductions ne sont pas vérifiées, et le résultat le dit. |
+| 🪟 Windows | ⛔ Pas encore pris en charge : le script s'arrête. WSL 2 est une piste, non essayée. |
+
+Si le paquet Debian est installé, le script s'arrête : mettez à jour par `apt`. Désinstallation : `codetranslator stop`, puis
+supprimez `~/.local/opt/codetranslator` et `~/.local/bin/codetranslator` (vos projets restent).
 
 ## 🧑‍💻 Développement
 

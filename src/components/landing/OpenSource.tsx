@@ -1,6 +1,94 @@
-import { ArrowRightLeft, BookOpen, Cpu, Database, Github, Package, Scale, Sparkles } from 'lucide-react';
-import { FAQ, LINKS } from '../../lib/landing';
+import { useState } from 'react';
+import { ArrowRightLeft, BookOpen, Check, CircleSlash, Copy, Cpu, Database, FlaskConical, Github, Package, Scale, Sparkles, Terminal } from 'lucide-react';
+import { FAQ, INSTALL, LINKS, type PlatformStatus } from '../../lib/landing';
 import { LandingSection, SectionHeading } from './shared';
+
+const PLATFORM_LABEL: Record<PlatformStatus, { label: string; icon: typeof Check; className: string }> = {
+  tried: { label: 'Essayé', icon: Check, className: 'bg-emerald-400/20 text-emerald-50 ring-emerald-300/40' },
+  untried: { label: 'Non essayé', icon: FlaskConical, className: 'bg-amber-400/20 text-amber-50 ring-amber-300/40' },
+  unsupported: { label: 'Pas encore', icon: CircleSlash, className: 'bg-indigo-950/40 text-indigo-100 ring-white/20' },
+};
+
+/** Installation with curl: the command, how to read the script first, and where it was tried. */
+export function InstallCommand() {
+  const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(INSTALL.command);
+      setCopied('done');
+    } catch {
+      setCopied('failed');
+    }
+  };
+  return (
+    <div className="relative mt-10 rounded-2xl border border-white/20 bg-indigo-950/30 p-5 sm:p-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4">
+          <h3 className="flex items-center gap-2 text-lg font-semibold">
+            <Terminal className="h-5 w-5" aria-hidden="true" />
+            Installation en une commande
+          </h3>
+          <p className="text-sm leading-relaxed text-indigo-50">
+            Sans droits d’administrateur : le script télécharge les sources de la dernière version publiée, installe les dépendances npm aux
+            versions exactes du dépôt, construit l’interface et ajoute la commande <code className="font-mono">codetranslator</code>. Il demande{' '}
+            {INSTALL.requirements}
+          </p>
+          <div className="flex items-start gap-2">
+            <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-xl bg-indigo-950/60 px-4 py-3 font-mono text-[13px] leading-relaxed text-indigo-50">
+              <code>{INSTALL.command}</code>
+            </pre>
+            <button
+              type="button"
+              onClick={copy}
+              aria-label="Copier la commande d’installation"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-white px-3 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50"
+            >
+              {copied === 'done' ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+              <span className="hidden sm:inline">{copied === 'done' ? 'Copié' : 'Copier'}</span>
+            </button>
+          </div>
+          <p role="status" className="-mt-2 text-xs text-indigo-100">
+            {copied === 'done' ? 'Commande copiée.' : copied === 'failed' ? 'Copie impossible : sélectionnez la commande à la main.' : ''}
+          </p>
+          <details className="group rounded-xl border border-white/15 px-4 py-3 text-sm">
+            <summary className="cursor-pointer font-semibold">Lire le script avant de l’exécuter</summary>
+            <pre className="mt-3 whitespace-pre-wrap break-all rounded-lg bg-indigo-950/60 px-3 py-2 font-mono text-[13px] leading-relaxed text-indigo-50">
+              <code>{INSTALL.readFirst.join('\n')}</code>
+            </pre>
+            <p className="mt-2 text-xs text-indigo-100">
+              Ou sur GitHub :{' '}
+              <a href={LINKS.installScript} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2 hover:text-white">
+                install.sh
+                <span className="sr-only"> (nouvel onglet)</span>
+              </a>
+              .
+            </p>
+          </details>
+        </div>
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold uppercase tracking-[0.12em] text-indigo-100">Systèmes</h4>
+          <ul className="space-y-3">
+            {INSTALL.platforms.map((p) => {
+              const { label, icon: Icon, className } = PLATFORM_LABEL[p.status];
+              return (
+                <li key={p.id} className="rounded-xl border border-white/15 p-4">
+                  <p className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold">{p.name}</span>
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${className}`}>
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      {label}
+                    </span>
+                  </p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-indigo-50">{p.note}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const FACTS = [
   { icon: Scale, title: 'Open source, licence MIT', text: 'Le code se lit, se modifie et se redistribue librement.' },
@@ -24,8 +112,8 @@ export function OpenSource() {
             Votre code reste à vous. Le nôtre est ouvert.
           </h2>
           <p className="max-w-xl text-base leading-relaxed text-indigo-50">
-            CodeTranslator s’utilise dans votre navigateur, servi par un serveur local. Il est distribué en paquet Debian pour Linux amd64 ; la sandbox
-            d’exécution repose sur Bubblewrap, sous Linux x86-64.
+            CodeTranslator s’utilise dans votre navigateur, servi par un serveur local. Il est distribué en paquet Debian pour Linux amd64, et
+            s’installe aussi depuis les sources avec une commande curl ; la sandbox d’exécution repose sur Bubblewrap, sous Linux x86-64.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <a
@@ -78,6 +166,7 @@ export function OpenSource() {
           ))}
         </ul>
       </div>
+      <InstallCommand />
     </LandingSection>
   );
 }

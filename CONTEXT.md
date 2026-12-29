@@ -781,6 +781,24 @@ un couple l'exige.
 - Limites : pas de logos de langages (aucune ressource fiable dans le
   dépôt : monogrammes colorés) ; le bundle dépasse toujours 500 kB.
 
+### Installation curl : `install.sh` (2026-12-29, non publié)
+- Demande de l'utilisateur : un mode d'installation « universel » avec curl, proposé sur l'accueil, en vue d'un portage
+  futur vers Windows et macOS.
+- `install.sh` (racine, POSIX sh) installe le **tag publié** `v$DEFAULT_VERSION` depuis les sources : `npm ci`,
+  `npm run build`, application dans `~/.local/opt/codetranslator/app`, commande `~/.local/bin/codetranslator` (serveur
+  `tsx server.ts` en `NODE_ENV=production`, en arrière-plan par `nohup`, PID dans `~/.local/state/codetranslator`, pas de
+  systemd). Mêmes réglages et données que le paquet. **`DEFAULT_VERSION` doit suivre `package.json`** et son tag doit
+  exister : `landing.test.ts` le vérifie, donc à chaque publication, changer la version du script avec celle du paquet.
+- Essayé ici (2026-12-29) sous `dash`, `HOME` temporaire, port 3310, avec une copie du script dont seul le contrôle du
+  paquet installé pointait ailleurs (le paquet est installé sur cette machine) : installation en ~10 s, l'exemple du hero
+  traduit et validé par `tsc --noEmit --strict` dans Bubblewrap, `status`, `stop` sans processus restant ; refus sous
+  Windows (uname simulé), Node.js trop ancien et paquet présent.
+- **Non essayé** : macOS (aucune machine ; `npm ci` doit y prendre la variante darwin du compilateur TypeScript natif) et
+  WSL 2. La page et le README le disent ; ne pas les annoncer comme pris en charge avant un essai réel.
+- Accueil : bloc « Installation en une commande » dans la section open source (`InstallCommand`, données `INSTALL` de
+  `src/lib/landing.ts`), bouton Copier (repli si le presse-papiers est refusé), script à lire d'abord, état par système.
+  Vérifié dans Chromium sans interface à 320, 375 et 1440 px, clair et sombre, sans débordement.
+
 ---
 
 ## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java, Python → Rust, Java → Python et C# → Python)

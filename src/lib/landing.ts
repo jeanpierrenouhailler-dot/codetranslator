@@ -210,6 +210,33 @@ export const LINKS = {
   license: `${REPO}/blob/main/LICENSE`,
   /** Public page where the Debian package is published (README, "Installation sous Debian"). */
   releases: 'https://github.com/nouhailler/swinux-Linux/releases/tag/codetranslator',
+  /** install.sh, to read before running it. */
+  installScript: `${REPO}/blob/main/install.sh`,
+} as const;
+
+// ---------------------------------------------------------------------------------------------
+// Installation from the sources with curl (install.sh at the root of the repository).
+
+const INSTALL_URL = 'https://raw.githubusercontent.com/jeanpierrenouhailler-dot/codetranslator/main/install.sh';
+
+export type PlatformStatus = 'tried' | 'untried' | 'unsupported';
+
+export const INSTALL = {
+  url: INSTALL_URL,
+  command: `curl -fsSL ${INSTALL_URL} | sh`,
+  /** The same, in three steps, for those who read a script before running it. */
+  readFirst: [`curl -fsSL ${INSTALL_URL} -o install.sh`, 'less install.sh', 'sh install.sh'],
+  requirements: 'Node.js 22.18 ou plus récent, Python 3.11 ou plus récent, curl et tar.',
+  platforms: [
+    { id: 'linux', name: 'Linux x86-64', status: 'tried', note: 'Essayé sous Debian 13, sandbox Bubblewrap comprise.' },
+    {
+      id: 'macos',
+      name: 'macOS',
+      status: 'untried',
+      note: 'Pas encore essayé. Sans Bubblewrap, la sandbox manque : les traductions ne sont pas vérifiées, et le résultat le dit.',
+    },
+    { id: 'windows', name: 'Windows', status: 'unsupported', note: 'Pas encore pris en charge : le script s’arrête. WSL 2 est une piste, non essayée.' },
+  ] as const satisfies readonly { id: string; name: string; status: PlatformStatus; note: string }[],
 } as const;
 
 // ---------------------------------------------------------------------------------------------
