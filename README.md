@@ -7,8 +7,8 @@
 **Le code change de langage. Pas d'idée.**<br>
 Traduisez votre code, explorez ses transformations et comprenez ce qui se passe réellement derrière chaque ligne.
 
-![Version](https://img.shields.io/badge/version-0.24.0-blue)
-![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.24.0-orange)
+![Version](https://img.shields.io/badge/version-0.24.1-blue)
+![Préversion publiée](https://img.shields.io/badge/pr%C3%A9version-0.24.1-orange)
 ![Paquet](https://img.shields.io/badge/paquet-.deb%20amd64-A81D33?logo=debian&logoColor=white)
 ![Conformité](https://img.shields.io/badge/conformit%C3%A9-2095%2F2095%20cas-brightgreen)
 ![Sens](https://img.shields.io/badge/sens%20de%20traduction-18-blueviolet)
@@ -34,10 +34,10 @@ déterministe, sans IA obligatoire et sans service distant.
 > **Un projet exporté n'est pas prouvé équivalent : testez-le.** La comparaison en sandbox décrit ce qui a été observé
 > sur les cas exécutés ; elle ne démontre pas l'équivalence.
 
-📍 **Version 0.24.0**, **publiée en préversion** le 2026-12-29 avec un paquet Debian
-(`codetranslator_0.24.0_amd64.deb`) : les **dix-huit sens** de 0.23.0, un **nouvel accueil** qui présente le projet et
-explique son fonctionnement, et une **installation depuis les sources en une commande** (`curl … | sh`).
-Préversions précédentes : 0.23.0 (2026-12-28), 0.22.0 et 0.21.0 (2026-12-27), 0.19.0 (2026-12-26), 0.14.0 (2026-12-24), 0.5.1 (2026-12-21).
+📍 **Version 0.24.1**, **publiée en préversion** le 2026-12-30 avec un paquet Debian
+(`codetranslator_0.24.1_amd64.deb`) : le **logo** de l'application et un correctif d'affichage (diagnostics lisibles
+dans le graphe d'un projet), sur les **dix-huit sens**, le nouvel accueil et l'installation `curl … | sh` de 0.24.0.
+Préversions précédentes : 0.24.0 (2026-12-29), 0.23.0 (2026-12-28), 0.22.0 et 0.21.0 (2026-12-27), 0.19.0 (2026-12-26), 0.14.0 (2026-12-24), 0.5.1 (2026-12-21).
 Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'historique dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 🚀 En bref
@@ -54,7 +54,7 @@ Ce qu'il reste à faire est détaillé dans [CONTEXT.md](CONTEXT.md) ; l'histori
 
 ## 📸 Aperçu
 
-Captures de la version **0.24.0**, prises dans l'application réelle : moteur `0.24.0-phase5`, sandbox active, IA désactivée,
+Captures prises le 2026-12-29 dans l'application réelle, juste après 0.24.0 (logo compris) : moteur `0.24.0-phase5`, sandbox active, IA désactivée,
 écran de 1440 × 900. Le code et les rapports affichés sont ceux que le moteur a produits, sans retouche.
 
 ### 🏠 Accueil, en mode clair ou sombre
@@ -1493,7 +1493,7 @@ les tests. Voir [l'assistance IA](docs/architecture/ai.md).
 ## 📦 Installation sous Debian (paquet .deb)
 
 Le paquet `codetranslator_<version>_amd64.deb` est joint aux
-[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : **0.24.0**, avec `SHA256SUMS`) et à la
+[releases](https://github.com/jeanpierrenouhailler-dot/codetranslator/releases) (dernière : **0.24.1**, avec `SHA256SUMS`) et à la
 publication [`codetranslator` de swinux-Linux](https://github.com/nouhailler/swinux-Linux/releases/tag/codetranslator).
 Il demande **Node.js >= 22.18**, plus récent que celui de Debian 13 : installez-le d'abord, par exemple depuis NodeSource.
 
@@ -1502,11 +1502,11 @@ sha256sum -c SHA256SUMS
 ```
 
 ```bash
-sudo apt install ./codetranslator_0.24.0_amd64.deb
+sudo apt install ./codetranslator_0.24.1_amd64.deb
 ```
 
 > [!TIP]
-> ⬆️ **Mise à jour depuis une préversion précédente (0.23.0, 0.22.0, 0.21.0…)** : arrêtez d'abord le serveur en marche (`codetranslator stop`), sinon il
+> ⬆️ **Mise à jour depuis une préversion précédente (0.24.0, 0.23.0, 0.22.0…)** : arrêtez d'abord le serveur en marche (`codetranslator stop`), sinon il
 > garde l'ancien code ; `sudo apt install` remplace ensuite la version installée. Vos projets sont conservés.
 
 Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un terminal :
@@ -1524,7 +1524,7 @@ Lancez ensuite CodeTranslator depuis le menu des applications, ou dans un termin
   version plus récente est publiée sur [swinux-Linux](https://github.com/nouhailler/swinux-Linux/releases) (à la demande, ou une fois par
   jour si vous l'activez) ; l'application ne télécharge ni n'installe rien elle-même.
 - 🌐 L'éditeur de code et les polices sont chargés depuis Internet ; sans réseau, une zone de texte simple remplace l'éditeur.
-- 🧰 Le paquet 0.24.0 contient les dix-huit sens, ceux de 0.22.0, vérifiés depuis le paquet déballé avant la publication de 0.22.0. Chacun demande les outils de ses
+- 🧰 Le paquet 0.24.1 contient les dix-huit sens, ceux de 0.22.0, vérifiés depuis le paquet déballé avant la publication de 0.22.0. Chacun demande les outils de ses
   deux langages, que le paquet ne fournit pas : JDK 21 (Java, Kotlin), `g++` et `gcc` (C, C++), `rustc` (Rust, par
   rustup), `ruby`, `perl`, `php` (paquet `php-cli`), `Rscript` (paquet `r-base-core`), `octave-cli` (paquet `octave`), `kotlinc` et le SDK .NET 10 (paquet `dotnet-sdk-10.0` du dépôt de Microsoft). Ils sont
   cherchés dans les dossiers du système, puis dans `~/.cargo/bin` et `~/.local/bin` ; `kotlinc` aussi dans
@@ -1550,7 +1550,7 @@ sh install.sh
 ```
 
 [`install.sh`](install.sh) demande **Node.js >= 22.18**, **Python >= 3.11**, `curl` et `tar`. Il télécharge l'archive du tag
-publié (`v0.24.0`), lance `npm ci` (versions exactes de `package-lock.json`) et `npm run build`, installe l'application dans
+publié (`v0.24.1`), lance `npm ci` (versions exactes de `package-lock.json`) et `npm run build`, installe l'application dans
 `~/.local/opt/codetranslator/app` et la commande `codetranslator` dans `~/.local/bin` (`codetranslator`, `stop`, `status`,
 `serve`, comme le paquet, mais sans service systemd). Réglages et données sont ceux du paquet : `~/.config/codetranslator/env`,
 `~/.local/share/codetranslator`. Variables facultatives : `CODETRANSLATOR_VERSION`, `CODETRANSLATOR_HOME`, `CODETRANSLATOR_BIN`.

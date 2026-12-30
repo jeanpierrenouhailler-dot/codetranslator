@@ -1,6 +1,14 @@
 # Changelog
 
-## Non publié
+## 0.24.1 — 2026-12-30, préversion (logo et diagnostics lisibles)
+
+Préversion publiée avec `codetranslator_0.24.1_amd64.deb` et `SHA256SUMS` : les dix-huit sens et l'accueil de 0.24.0,
+avec le logo de l'application et un correctif d'affichage (commits `33ee035` et `90e7a7e`).
+
+### Publication
+- Version 0.24.1, moteur `0.24.1-phase5` : seul le numéro change, le moteur de traduction est celui de 0.22.0.
+- `install.sh` installe 0.24.1 par défaut (tag `v0.24.1`) ; l'exemple du hero est donné comme sortie du moteur 0.24.1, revérifiée par les tests.
+- Conformité réécrite (la version du moteur fait partie de l'empreinte) : 2095/2095 cas conformes à l'attendu, 285,3 s.
 
 ### Corrigé
 - Graphe d'un projet : dans le panneau latéral, les messages de diagnostic d'un module s'écrivaient une syllabe par
