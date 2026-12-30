@@ -1319,9 +1319,8 @@ un couple l'exige.
     - Le panneau « Comprendre » n'appelle jamais l'IA ; l'assistance reste dans l'onglet « Assistance » d'un projet. Brancher une explication par IA, avec accord explicite, reste à faire.
     - Le laboratoire n'a que des exemples Python, JavaScript et C. Ses traductions entrent dans l'historique.
     - L'impact dans un projet ne suit que les imports.
-    - Graphe d'un projet : quand le module choisi a des diagnostics, leur texte s'écrit une syllabe par ligne dans le
-      panneau latéral (le badge et le bouton « Comprendre » écrasent la colonne du message). Vu le 2026-12-29 sur la
-      démonstration « Application métier », `app/__main__.py`.
+    - 🐞 **Graphe d'un projet, diagnostics illisibles** (vu le 2026-12-29, **à corriger en premier**, voir §5.7 point 0) :
+      quand le module choisi a des diagnostics, leur texte s'écrit une syllabe par ligne dans le panneau latéral.
     - À essayer avec un lecteur d'écran et sur de vrais appareils.
 
 29. **Mises à jour** :
@@ -1333,6 +1332,21 @@ un couple l'exige.
 
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 
+0. 🐞 **À reprendre en premier (session du 2026-12-30)** : diagnostics illisibles dans le panneau latéral du graphe
+   d'un projet.
+   - **Reproduire** : Projets › Importer un projet › Démonstration › « Application métier » (`03-commerce`) ›
+     Importer et analyser › onglet Dépendances › cliquer sur `app/__main__.py`. Sous « Diagnostics (2) », chaque
+     message (« Le texte d'un nombre flottant… », « Le bloc __main__ est traduit… ») tient sur une colonne de
+     2 à 4 caractères, sur des dizaines de lignes.
+   - **Cause probable** : `src/components/ProjectFileInsight.tsx`, liste des diagnostics (vers la ligne 179). Chaque `<li>` est
+     `flex flex-wrap` avec le badge, le message en `min-w-0 flex-1 break-words`, et le bouton « Comprendre ».
+     Dans ce panneau étroit (`aside` de `DependencyGraph.tsx`), `flex-1` (base 0) et `min-w-0` laissent le message
+     rétrécir presque à rien au lieu de passer à la ligne, et `break-words` le coupe alors lettre à lettre.
+   - **Piste** : mettre le message sur sa propre ligne (`basis-full`, ou badge et bouton sur une ligne, message
+     dessous), ou lui donner une largeur minimale (`min-w-[12rem]`). Vérifier aussi les autres endroits qui
+     affichent `ProjectFileInsight` en largeur normale, pour ne pas les dégrader.
+   - **Vérifier** : un test ciblé dans `tests/frontend/` si possible, et une capture dans Chromium à 1440 px et en
+     mobile, clair et sombre. Changement hors moteur : pas de `npm run validate` complet.
 1. ✅ **Java → Kotlin** (0.14.0) fait, commité (`2b62871`) et poussé ; préversion 0.14.0 publiée et essayée.
 2. ✅ **PHP → Python** (0.15.0) fait, commité (`cc81a41`, puis correctif des affectations enchaînées) et poussé.
 3. ✅ **R → Python** (0.16.0) fait, validé localement, commité (`af9e4b1`) et poussé.
