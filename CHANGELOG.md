@@ -9,6 +9,12 @@ avec le logo de l'application et un correctif d'affichage (commits `33ee035` et 
 - Version 0.24.1, moteur `0.24.1-phase5` : seul le numéro change, le moteur de traduction est celui de 0.22.0.
 - `install.sh` installe 0.24.1 par défaut (tag `v0.24.1`) ; l'exemple du hero est donné comme sortie du moteur 0.24.1, revérifiée par les tests.
 - Conformité réécrite (la version du moteur fait partie de l'empreinte) : 2095/2095 cas conformes à l'attendu, 285,3 s.
+- `npm run build:deb` : paquet de 9,8 Mo, déballé et lancé avec un dossier personnel vide : moteur `0.24.1-phase5`, sandbox disponible, un fichier par sens traduit, compilé et exécuté des deux côtés, `no_difference` dans les dix-huit sens ; `release.json` : 0.24.1, 2026-12-30 ; icône du paquet : `src/assets/logo.svg`.
+- Lint, tests de l'interface (91) et du serveur (23) ; `npm run validate` complet non relancé depuis le nouvel accueil (VALIDÉ, 549 tests).
+- Installation simulée par `apt-get -s` : mise à jour 0.24.0 → 0.24.1 acceptée.
+- Empreinte du `.deb` (`SHA256SUMS`) : `a6542211b17b205c21ce1788c26a1ea38b56243a52016b1c944d8bdb41e10107`.
+- Publié aussi sur swinux-Linux (publication `codetranslator`, le `.deb` de 0.24.0 remplacé) : la vérification des mises à jour d'une installation 0.24.0 propose 0.24.1.
+- Installation curl de `v0.24.1` essayée depuis le dépôt public : moteur `0.24.1-phase5`, exemple du hero validé par `tsc` dans Bubblewrap.
 
 ### Corrigé
 - Graphe d'un projet : dans le panneau latéral, les messages de diagnostic d'un module s'écrivaient une syllabe par

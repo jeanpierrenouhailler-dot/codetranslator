@@ -1,6 +1,6 @@
 # 📌 Contexte du projet et reste à faire
 
-Point d'étape au **2026-12-29**, pour reprendre le travail sans rien perdre. À tenir à jour en fin de session.
+Point d'étape au **2026-12-30**, pour reprendre le travail sans rien perdre. À tenir à jour en fin de session.
 
 ---
 
@@ -8,15 +8,15 @@ Point d'étape au **2026-12-29**, pour reprendre le travail sans rien perdre. À
 
 | Élément | État |
 | --- | --- |
-| **Version des sources** | **0.24.0** (nouvel accueil et installation curl, sans nouveau sens) : accueil `1dc4e3f`, installation `96a5f73`, version `6413cc6`, poussés et **publiés en préversion** (`v0.24.0`). 0.23.0 (Paramètres › Version et vérification des mises à jour) : `953ddb2`, doc `b2cd73f`, version `d6d12cc`, préversion `v0.23.0`. 0.22.0 (interface des Phases UI 1 et 2) : `76530e1`, version `b098646`, préversion `v0.22.0`. Phase UI 1 : `13f4b76`, doc `06d2a4e`. 0.21.0 (C# → Python) : `70d0d6e`, doc `eca5b74`, préversion `v0.21.0`. 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`. 0.19.0, préversion `v0.19.0` : Python → Rust (`6d92844`, doc `a85f7d2`, publication `7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
-| **Dernière préversion publiée** | **0.24.0**, le 2026-12-29 (`v0.24.0` sur GitHub, sur `6413cc6`), avec `codetranslator_0.24.0_amd64.deb` (9,8 Mo) et `SHA256SUMS` (voir §5.1) : les dix-huit sens, le nouvel accueil et l'installation curl. Depuis le paquet déballé : moteur `0.24.0-phase5`, sandbox disponible, **les dix-huit sens en `no_difference`**, `release.json` 0.24.0 du 2026-12-29. Publiée aussi sur swinux-Linux. Précédentes : 0.23.0 (2026-12-28, version et mises à jour), 0.22.0 (2026-12-27, nouvelle interface), 0.21.0 (2026-12-27, dix-huit sens), 0.19.0 (2026-12-26, seize sens), 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21). |
+| **Version des sources** | **0.24.1** (logo et diagnostics lisibles, sans nouveau sens) : logo et captures `33ee035`, correctif `90e7a7e`, version `a916fb6`, poussés et **publiés en préversion** (`v0.24.1`). 0.24.0 (nouvel accueil et installation curl) : accueil `1dc4e3f`, installation `96a5f73`, version `6413cc6`, poussés et **publiés en préversion** (`v0.24.0`). 0.23.0 (Paramètres › Version et vérification des mises à jour) : `953ddb2`, doc `b2cd73f`, version `d6d12cc`, préversion `v0.23.0`. 0.22.0 (interface des Phases UI 1 et 2) : `76530e1`, version `b098646`, préversion `v0.22.0`. Phase UI 1 : `13f4b76`, doc `06d2a4e`. 0.21.0 (C# → Python) : `70d0d6e`, doc `eca5b74`, préversion `v0.21.0`. 0.20.0 (Java → Python) : `c8b29e3`, doc `166e382`. 0.19.0, préversion `v0.19.0` : Python → Rust (`6d92844`, doc `a85f7d2`, publication `7edefde`). 0.18.0 (C# → Java) : `b9a68c1`, `5f32ed2`. 0.17.0 (MATLAB → Python) : `20edb63`, `2488127`. 0.16.0 (R → Python) : `af9e4b1`, `83afd5e`. 0.15.0 (PHP → Python) : `cc81a41`, `47d03bf`. `.claude/` n'est jamais commité. |
+| **Dernière préversion publiée** | **0.24.1**, le 2026-12-30 (`v0.24.1` sur GitHub, sur `a916fb6`), avec `codetranslator_0.24.1_amd64.deb` (9,8 Mo) et `SHA256SUMS` (voir §5.1) : le logo et les diagnostics lisibles, sur les dix-huit sens et l'accueil de 0.24.0. Depuis le paquet déballé : moteur `0.24.1-phase5`, sandbox disponible, **les dix-huit sens en `no_difference`**, `release.json` 0.24.1 du 2026-12-30. Publiée aussi sur swinux-Linux. Précédentes : 0.24.0 (2026-12-29, nouvel accueil et installation curl), 0.23.0 (2026-12-28, version et mises à jour), 0.22.0 (2026-12-27, nouvelle interface), 0.21.0 (2026-12-27, dix-huit sens), 0.19.0 (2026-12-26, seize sens), 0.14.0 (2026-12-24, onze sens), 0.5.1 (2026-12-21). |
 | **Dépôt** | Public (depuis le 2026-12-29) : `jeanpierrenouhailler-dot/codetranslator`, branche unique `main` (on travaille directement dessus). |
 | **Phases** | 0 à 4 terminées ; 4.1 terminée, **validée sous réserve** (points ouverts en §5.2) ; **Phase 5 en cours** ; **Phase UI 1** (interface visuelle et pédagogique) faite, commitée (`13f4b76`) et poussée ; **Phase UI 2** (comprendre le code : correspondances, IR, laboratoire, projets, parcours) faite, commitée (`76530e1`) et poussée ; les deux publiées dans la préversion 0.22.0 (§2). |
-| **Moteur** | `0.24.0-phase5` (seul le numéro change depuis 0.22.0), IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
+| **Moteur** | `0.24.1-phase5` (seul le numéro change depuis 0.22.0), IR v0.3.0 (expressions `conditional` ajoutées en 0.10.0). Moteur Python, bibliothèque standard seule. |
 | **Sens disponibles** | 18, tous `experimental` : Python → TypeScript, TypeScript → Python, Python → JavaScript, Python → Java, Python → C++, Python → Rust, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, Java → Python, PHP → Python, R → Python, MATLAB → Python, C# → Java, C# → Python. |
-| **Conformité** | 2095/2095 cas conformes à l'attendu, 328,4 s, enregistrés le 2026-12-29 (version 0.24.0) (`engine/conformance/results/conformance.json`). |
-| **Dernière validation** | `npm run validate` : **VALIDÉ**, 549 tests en 352 s (2026-12-29, nouvel accueil, avant l'installation curl et le numéro 0.24.0 ; ensuite seulement lint, tests de l'interface et du serveur, conformité et `build:deb`) ; avant : 526 tests en 321 s (2026-12-28, 0.22.0 plus la vérification des mises à jour ; avant elle, 511 tests en 412 s ; 453 + 58 tests de l'interface ; pendant la Phase UI 2, un premier passage sur machine chargée avait dépassé des délais de sandbox en Python → C++, repassés ensuite), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
-| **Paquet installé sur la machine** | `codetranslator` **0.23.0** (`dpkg -s`, constaté le 2026-12-29). La préversion 0.24.0 est à installer par l'utilisateur (`codetranslator stop`, puis `sudo apt install ./release/codetranslator_0.24.0_amd64.deb`) ; `apt-get -s` accepte la mise à jour. |
+| **Conformité** | 2095/2095 cas conformes à l'attendu, 285,3 s, enregistrés le 2026-12-30 (version 0.24.1) (`engine/conformance/results/conformance.json`). |
+| **Dernière validation** | `npm run validate` : **VALIDÉ**, 549 tests en 352 s (2026-12-29, nouvel accueil, avant l'installation curl et les numéros 0.24.0 et 0.24.1 ; ensuite seulement lint, tests de l'interface (91) et du serveur (23), conformité et `build:deb`) ; avant : 526 tests en 321 s (2026-12-28, 0.22.0 plus la vérification des mises à jour ; avant elle, 511 tests en 412 s ; 453 + 58 tests de l'interface ; pendant la Phase UI 2, un premier passage sur machine chargée avait dépassé des délais de sandbox en Python → C++, repassés ensuite), aucun ignoré, ruff et mypy sans signalement (Debian 13, Python 3.13.5, Node 22.24.0, OpenJDK 21.0.13, gcc et g++ 14.2, rustc 1.100.1, ruby 3.3.14, perl 5.40.1, kotlinc 2.5.0, PHP 8.4.29, R 4.5.0, GNU Octave 9.4.0, SDK .NET 10.0.405 (runtime 10.0.16), Bubblewrap 0.12.0). |
+| **Paquet installé sur la machine** | `codetranslator` **0.24.0** (`dpkg -s`, constaté le 2026-12-30). La préversion 0.24.1 est à installer par l'utilisateur (`codetranslator stop`, puis `sudo apt install ./release/codetranslator_0.24.1_amd64.deb`) ; `apt-get -s` accepte la mise à jour. |
 
 ### Détail de la suite de conformité (dernière exécution)
 
@@ -752,7 +752,7 @@ un couple l'exige.
 - **Publié sur swinux-Linux** le 2026-12-28 : publication `codetranslator`
   (https://github.com/nouhailler/swinux-Linux/releases/tag/codetranslator), créée à la main avec le compte `nouhailler`,
   non marquée « Latest », un seul fichier : `codetranslator_0.23.0_amd64.deb` (même empreinte que la release d'origine),
-  remplacé le 2026-12-29 par `codetranslator_0.24.0_amd64.deb` (§5.1).
+  remplacé le 2026-12-29 par `codetranslator_0.24.0_amd64.deb`, puis le 2026-12-30 par `codetranslator_0.24.1_amd64.deb` (§5.1).
   - Vérifié avec `server/updates.ts` : une installation en 0.23.0 est « à jour », une en 0.22.0 se voit proposer 0.23.0.
   - **À chaque nouvelle version, le faire à la main** : remplacer le `.deb` de cette publication
     (`gh release upload codetranslator <deb> -R nouhailler/swinux-Linux`, puis supprimer l'ancien fichier).
@@ -800,7 +800,7 @@ un couple l'exige.
   `src/lib/landing.ts`), bouton Copier (repli si le presse-papiers est refusé), script à lire d'abord, état par système.
   Vérifié dans Chromium sans interface à 320, 375 et 1440 px, clair et sombre, sans débordement.
 
-### Logo et captures du README (2026-12-29, poussé, non publié)
+### Logo et captures du README (2026-12-29, commit `33ee035`, poussé, publié en 0.24.1)
 - Demande de l'utilisateur : des captures d'écran dans le README, de la mise en forme et des icônes, et un logo s'il
   n'existait pas.
 - **Logo unique** : `src/assets/logo.svg`. Il reprend l'ancienne icône du menu Debian (`deb/codetranslator.svg`, supprimée), avec
@@ -815,7 +815,7 @@ un couple l'exige.
   À refaire quand l'interface change beaucoup.
 - README : en-tête centré (logo, devise, badges, liens rapides), section « 📸 Aperçu » avec une légende par capture.
 
-### Graphe d'un projet : diagnostics lisibles (2026-12-30, poussé, non publié)
+### Graphe d'un projet : diagnostics lisibles (2026-12-30, commit `90e7a7e`, poussé, publié en 0.24.1)
 - Le défaut, vu le 2026-12-29 sur la démonstration « Application métier » (`app/__main__.py`, onglet Dépendances) :
   dans le panneau latéral, chaque message de diagnostic s'écrivait une syllabe par ligne.
 - Cause : la ligne (badge, message, bouton « Comprendre ») est un `flex flex-wrap`, et le message était en
@@ -950,7 +950,22 @@ un couple l'exige.
 
 ### 5.1 📦 Paquet et release (priorité)
 
-0. **Préversion 0.24.0 : publiée** le 2026-12-29 (`v0.24.0`, nouvel accueil et installation curl).
+0. **Préversion 0.24.1 : publiée** le 2026-12-30 (`v0.24.1` sur `a916fb6`, logo et diagnostics lisibles).
+   Conformité réécrite : 2095/2095 en 285,3 s. Lint (hors `video/`, voir plus bas), tests de l'interface 91/91 et du
+   serveur 23/23. `npm run build:deb` : 9,8 Mo, déballé et lancé avec un dossier personnel vide : moteur `0.24.1-phase5`,
+   sandbox disponible, **les dix-huit sens en `no_difference`** ; `release.json` : 0.24.1, 2026-12-30 ; l'icône du
+   paquet est `src/assets/logo.svg`, la règle `flex-[1_1_12rem]` est dans le CSS. Dépendances inchangées ; `apt-get -s` :
+   mise à jour 0.24.0 → 0.24.1 acceptée. Empreinte du `.deb` :
+   `a6542211b17b205c21ce1788c26a1ea38b56243a52016b1c944d8bdb41e10107` (`SHA256SUMS` revérifié après téléchargement).
+   swinux-Linux : `.deb` de 0.24.1 ajouté, celui de 0.24.0 retiré, texte mis à jour (v0.24.1). `server/updates.ts` contre
+   le vrai GitHub : 0.24.0 → « update_available 0.24.1 », 0.24.1 → « up_to_date ». Installation curl de `v0.24.1`
+   depuis `raw.githubusercontent.com` (copie dont seul le contrôle du paquet installé est détourné, dossier personnel
+   vide, port 3310) : installée en 15 s, moteur `0.24.1-phase5`, logo servi, exemple du hero validé par `tsc` dans
+   Bubblewrap, `/api/v1/updates` : 0.24.1, 2026-12-30, source `sources`.
+   - Un dossier `video/` (configuration video-studio, non suivi) et une modification de `.gitignore` sont apparus le
+     2026-12-30 à 11:40, hors de cette session : laissés tels quels, hors des commits. Ils font échouer `npm run lint`
+     (module `@nouhailler/video-studio` introuvable) ; le lint a été vérifié en excluant `video/`.
+0 a. **Préversion 0.24.0 : publiée** le 2026-12-29 (`v0.24.0`, nouvel accueil et installation curl).
    Version montée (`6413cc6`), conformité réécrite (2095/2095, 328,4 s). `npm run build:deb` : paquet de 9,8 Mo déballé et
    lancé avec un dossier personnel vide : moteur `0.24.0-phase5`, sandbox disponible, **les dix-huit sens en `no_difference`** ;
    `release.json` : 0.24.0, 2026-12-29 ; le nouvel accueil et la commande curl sont dans le bundle. `apt-get -s` : mise à jour
@@ -962,7 +977,7 @@ un couple l'exige.
    détourné, dossier personnel vide, port 3310) : installée, moteur `0.24.0-phase5`, exemple du hero validé par `tsc` dans
    Bubblewrap, `/api/v1/updates` : 0.24.0, 2026-12-29, source `sources`.
    **À chaque publication** : monter aussi `DEFAULT_VERSION` de `install.sh` (un test le vérifie, et le tag doit exister).
-0 a. **Préversion 0.23.0 : publiée** le 2026-12-28 (`v0.23.0`, Paramètres › Version et mises à jour).
+0 b. **Préversion 0.23.0 : publiée** le 2026-12-28 (`v0.23.0`, Paramètres › Version et mises à jour).
    Version montée, conformité réécrite (2095/2095, 293,7 s). `npm run build:deb` : paquet de 9,8 Mo déballé et lancé avec un
    dossier personnel vide ; `/api/v1/updates` y renvoie 0.23.0, sortie le 2026-12-28, source `package`, vérification
    automatique désactivée. À la demande de l'utilisateur, ni `npm run validate` complet ni les dix-huit sens depuis le paquet
@@ -1344,6 +1359,13 @@ un couple l'exige.
       `jeanpierrenouhailler-dot/codetranslator` et publier une version qui ne soit pas une préversion (ou adapter `sync.sh`).
     - La référence FastAPI (`backend/`) n'a pas les routes `/updates`.
     - Seule une notification dans Paramètres et dans le journal du serveur signale une nouvelle version : pas de notification du bureau.
+
+30. **Site public (Cloudflare Pages), demandé le 2026-12-30** : réglages donnés à l'utilisateur (préréglage « None »,
+    `npm run build`, sortie `dist`, Node lu dans `.nvmrc`). Mais `dist/` est l'application entière : servie seule
+    (essayé avec un serveur statique), l'accueil s'affiche, mais la section des langages dit « Moteur indisponible
+    – Erreur HTTP 404 », le hero « Le moteur local ne répond pas », et « Essayer » ou « Ouvrir … » mènent à des écrans
+    qui ont besoin du serveur local. Piste, si l'utilisateur la veut : une construction « site public » de l'accueil seul,
+    avec les sens figés depuis la matrice du moteur et vérifiés par les tests, et des boutons qui mènent à l'installation.
 
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 
