@@ -4,7 +4,7 @@ import { CodeSurface, type CodeHighlight } from './CodeSurface';
 import { IRExplorer } from './IRExplorer';
 import { NoticeBanner } from './StatusView';
 import { UnderstandButton, UnderstandingBody } from './Understand';
-import { Badge, SECONDARY } from './ui';
+import { Badge, ROW_MESSAGE, SECONDARY } from './ui';
 import { requestTranslationMapping } from '../lib/api';
 import {
   diagnosticsOf,
@@ -432,7 +432,7 @@ function LineByLine({
                 <li key={`${d.code}-${i}`} className="flex flex-wrap items-center gap-2">
                   <Badge tone={d.severity === 'error' || d.severity === 'fatal' ? 'danger' : d.severity === 'warning' ? 'warn' : 'muted'}>{SEVERITY_LABEL[d.severity]}</Badge>
                   <span className="font-mono text-muted">L{d.location!.start.line}</span>
-                  <span className="min-w-0 flex-1 break-words text-ink">{d.message}</span>
+                  <span className={ROW_MESSAGE}>{d.message}</span>
                   {target && (
                     <button type="button" onClick={() => choose(target)} className="rounded-lg border border-line px-2 py-0.5 text-[11px] text-accent hover:bg-raised">
                       Voir dans le code

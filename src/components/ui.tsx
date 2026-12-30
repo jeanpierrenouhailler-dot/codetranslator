@@ -43,6 +43,11 @@ export function DataTable({ head, rows, empty }: { head: string[]; rows: ReactNo
   );
 }
 
+/**
+ * The message of a diagnostic row (badge, message, buttons, in a wrapping flex row). Its 12rem basis makes it go to its
+ * own line when the row is narrow; with flex-1 alone (basis 0) it stayed on the line and shrank to a few letters.
+ */
+export const ROW_MESSAGE = 'min-w-0 flex-[1_1_12rem] break-words text-ink';
 export const Mono = ({ children }: { children: ReactNode }) => <span className="break-words font-mono text-xs">{children}</span>;
 
 /** Title of a screen, its one-line purpose and its actions. */

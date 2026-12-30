@@ -2,6 +2,11 @@
 
 ## Non publié
 
+### Corrigé
+- Graphe d'un projet : dans le panneau latéral, les messages de diagnostic d'un module s'écrivaient une syllabe par
+  ligne. Ils passent maintenant sur leur propre ligne quand la place manque. Même correctif pour la liste
+  « Diagnostics du moteur » de l'espace de traduction, sur téléphone. Test : `tests/frontend/diagnostics-layout.test.ts`.
+
 ### Ajouté
 - Logo de l'application (`src/assets/logo.svg`) : chevrons de code et flèches d'échange sur le dégradé indigo → violet de
   l'interface. Il sert de favicon, de marque dans la barre latérale et d'icône du paquet Debian, à la place de

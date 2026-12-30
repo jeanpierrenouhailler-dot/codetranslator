@@ -815,6 +815,23 @@ un couple l'exige.
   À refaire quand l'interface change beaucoup.
 - README : en-tête centré (logo, devise, badges, liens rapides), section « 📸 Aperçu » avec une légende par capture.
 
+### Graphe d'un projet : diagnostics lisibles (2026-12-30, poussé, non publié)
+- Le défaut, vu le 2026-12-29 sur la démonstration « Application métier » (`app/__main__.py`, onglet Dépendances) :
+  dans le panneau latéral, chaque message de diagnostic s'écrivait une syllabe par ligne.
+- Cause : la ligne (badge, message, bouton « Comprendre ») est un `flex flex-wrap`, et le message était en
+  `min-w-0 flex-1`. Avec une base de 0, il ne passait jamais à la ligne : il gardait les ~45 px laissés entre le badge
+  et le bouton, et `break-words` le coupait lettre à lettre.
+- Correctif : la classe `ROW_MESSAGE` de `src/components/ui.tsx` (`min-w-0 flex-[1_1_12rem] break-words`). Elle est
+  utilisée par `ProjectFileInsight.tsx` et par la liste « Diagnostics du moteur » de `TranslationInsight.tsx`, qui
+  avait le même motif et l'aurait montré sur téléphone. Quand la place manque, le message passe sur sa propre ligne,
+  sinon il reste à côté du badge.
+- `tests/frontend/diagnostics-layout.test.ts` (2 tests) rend le panneau avec les deux diagnostics réels et vérifie la
+  classe des messages ; il échoue avec l'ancien code (essayé).
+- Mesuré dans Chromium sans interface, en projet et en traduction :
+  - panneau du graphe : messages de 230 px, 3 à 4 lignes, en clair et en sombre à 1440 px et à 390 px ;
+  - espace de traduction : une ligne à 1440 px, deux ou trois à 390 px.
+- `Understand.tsx` (provenance et texte, ligne 57) a le même `flex-1` mais pas de bouton à droite : laissé tel quel.
+
 ---
 
 ## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java, Python → Rust, Java → Python et C# → Python)
@@ -1319,8 +1336,6 @@ un couple l'exige.
     - Le panneau « Comprendre » n'appelle jamais l'IA ; l'assistance reste dans l'onglet « Assistance » d'un projet. Brancher une explication par IA, avec accord explicite, reste à faire.
     - Le laboratoire n'a que des exemples Python, JavaScript et C. Ses traductions entrent dans l'historique.
     - L'impact dans un projet ne suit que les imports.
-    - 🐞 **Graphe d'un projet, diagnostics illisibles** (vu le 2026-12-29, **à corriger en premier**, voir §5.7 point 0) :
-      quand le module choisi a des diagnostics, leur texte s'écrit une syllabe par ligne dans le panneau latéral.
     - À essayer avec un lecteur d'écran et sur de vrais appareils.
 
 29. **Mises à jour** :
@@ -1332,21 +1347,8 @@ un couple l'exige.
 
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 
-0. 🐞 **À reprendre en premier (session du 2026-12-30)** : diagnostics illisibles dans le panneau latéral du graphe
-   d'un projet.
-   - **Reproduire** : Projets › Importer un projet › Démonstration › « Application métier » (`03-commerce`) ›
-     Importer et analyser › onglet Dépendances › cliquer sur `app/__main__.py`. Sous « Diagnostics (2) », chaque
-     message (« Le texte d'un nombre flottant… », « Le bloc __main__ est traduit… ») tient sur une colonne de
-     2 à 4 caractères, sur des dizaines de lignes.
-   - **Cause probable** : `src/components/ProjectFileInsight.tsx`, liste des diagnostics (vers la ligne 179). Chaque `<li>` est
-     `flex flex-wrap` avec le badge, le message en `min-w-0 flex-1 break-words`, et le bouton « Comprendre ».
-     Dans ce panneau étroit (`aside` de `DependencyGraph.tsx`), `flex-1` (base 0) et `min-w-0` laissent le message
-     rétrécir presque à rien au lieu de passer à la ligne, et `break-words` le coupe alors lettre à lettre.
-   - **Piste** : mettre le message sur sa propre ligne (`basis-full`, ou badge et bouton sur une ligne, message
-     dessous), ou lui donner une largeur minimale (`min-w-[12rem]`). Vérifier aussi les autres endroits qui
-     affichent `ProjectFileInsight` en largeur normale, pour ne pas les dégrader.
-   - **Vérifier** : un test ciblé dans `tests/frontend/` si possible, et une capture dans Chromium à 1440 px et en
-     mobile, clair et sombre. Changement hors moteur : pas de `npm run validate` complet.
+0. ✅ **Diagnostics illisibles du graphe d'un projet** : corrigé le 2026-12-30, commité et poussé.
+   Voir « Graphe d'un projet : diagnostics lisibles » au §2.
 1. ✅ **Java → Kotlin** (0.14.0) fait, commité (`2b62871`) et poussé ; préversion 0.14.0 publiée et essayée.
 2. ✅ **PHP → Python** (0.15.0) fait, commité (`cc81a41`, puis correctif des affectations enchaînées) et poussé.
 3. ✅ **R → Python** (0.16.0) fait, validé localement, commité (`af9e4b1`) et poussé.
