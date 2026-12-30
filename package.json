@@ -10,6 +10,7 @@
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
     "build": "vite build",
+    "build:site": "vite build --mode site",
     "build:deb": "python3 scripts/build_deb.py",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",

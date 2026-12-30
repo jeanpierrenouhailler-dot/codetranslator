@@ -130,6 +130,7 @@ traduction.
 - [🤖 Assistance IA facultative](#-assistance-ia-facultative)
 - [📦 Installation sous Debian](#-installation-sous-debian-paquet-deb)
 - [🌀 Installation depuis les sources (curl)](#-installation-depuis-les-sources-curl)
+- [🌐 Site public (Cloudflare Pages)](#-site-public-cloudflare-pages)
 - [🧑‍💻 Développement](#-développement)
 - [🗂️ Architecture du monorepo](#️-architecture-du-monorepo)
 - [🔐 Accès au serveur](#-accès-au-serveur)
@@ -1564,6 +1565,25 @@ publié (`v0.24.1`), lance `npm ci` (versions exactes de `package-lock.json`) et
 Si le paquet Debian est installé, le script s'arrête : mettez à jour par `apt`. Désinstallation : `codetranslator stop`, puis
 supprimez `~/.local/opt/codetranslator` et `~/.local/bin/codetranslator` (vos projets restent).
 
+## 🌐 Site public (Cloudflare Pages)
+
+L'accueil de l'application existe aussi en **site statique**, à publier sur un hébergeur comme Cloudflare Pages : la
+même page, sans serveur local derrière elle.
+
+- 📊 Les sens de traduction viennent de [`src/site/snapshot.json`](src/site/snapshot.json), relevé dans le moteur par
+  `python3 scripts/site_snapshot.py`. Un test vérifie qu'il correspond toujours au moteur et à la version publiée.
+- 📥 Les boutons qui ouvriraient un écran de l'application mènent à l'installation ; le site n'appelle aucune API.
+- 🏗️ Construction : `npm run build:site` écrit le site dans `dist/site/` (entrée [`site.html`](site.html), code dans
+  [`src/site/`](src/site)).
+
+| ☁️ Réglage Cloudflare Pages | Valeur |
+| --- | --- |
+| Framework preset | `None` |
+| Build command | `npm run build:site` |
+| Build output directory | `dist/site` |
+| Root directory | vide |
+| Node.js | lu dans [`.nvmrc`](.nvmrc) (22.24.0) ; sinon, variable `NODE_VERSION` = `22.24.0` |
+
 ## 🧑‍💻 Développement
 
 ### Prérequis
@@ -1613,6 +1633,9 @@ npm run lint
 
 # Build frontend
 npm run build
+
+# Site public (accueil seul, statique) : dist/site/, après python3 scripts/site_snapshot.py si le moteur a changé
+npm run build:site
 
 # Tests automatisés Python
 npm run test:python

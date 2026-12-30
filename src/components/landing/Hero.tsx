@@ -57,7 +57,7 @@ export function Hero({ onNavigate, stats, state }: { onNavigate: Navigate; stats
           </p>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <NavButton to="translate" onNavigate={onNavigate} variant="primary" size="lg">
+            <NavButton to="translate" onNavigate={onNavigate} variant="primary" size="lg" publicLabel="Installer CodeTranslator">
               Essayer CodeTranslator
             </NavButton>
             <button

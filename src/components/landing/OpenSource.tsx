@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowRightLeft, BookOpen, Check, CircleSlash, Copy, Cpu, Database, FlaskConical, Github, Package, Scale, Sparkles, Terminal } from 'lucide-react';
+import { BookOpen, Check, CircleSlash, Copy, Cpu, Database, FlaskConical, Github, Package, Scale, Sparkles, Terminal } from 'lucide-react';
 import { FAQ, INSTALL, LINKS, type PlatformStatus } from '../../lib/landing';
-import { LandingSection, SectionHeading } from './shared';
+import logoUrl from '../../assets/logo.svg';
+import { INSTALL_SECTION, LandingSection, SectionHeading, usePublicSite } from './shared';
 
 const PLATFORM_LABEL: Record<PlatformStatus, { label: string; icon: typeof Check; className: string }> = {
   tried: { label: 'Essayé', icon: Check, className: 'bg-emerald-400/20 text-emerald-50 ring-emerald-300/40' },
@@ -21,10 +22,10 @@ export function InstallCommand() {
     }
   };
   return (
-    <div className="relative mt-10 rounded-2xl border border-white/20 bg-indigo-950/30 p-5 sm:p-6">
+    <div id={INSTALL_SECTION} className="relative mt-10 scroll-mt-24 rounded-2xl border border-white/20 bg-indigo-950/30 p-5 sm:p-6">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
-          <h3 className="flex items-center gap-2 text-lg font-semibold">
+          <h3 tabIndex={-1} data-section-title className="flex items-center gap-2 text-lg font-semibold outline-none">
             <Terminal className="h-5 w-5" aria-hidden="true" />
             Installation en une commande
           </h3>
@@ -196,6 +197,7 @@ export function Faq() {
 }
 
 export function LandingFooter({ version }: { version: { number: string; date: string | null } | null }) {
+  const site = usePublicSite();
   const links = [
     { href: LINKS.repository, label: 'GitHub' },
     { href: LINKS.documentation, label: 'Documentation' },
@@ -207,16 +209,14 @@ export function LandingFooter({ version }: { version: { number: string; date: st
       <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
         <div className="space-y-3">
           <p className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm" aria-hidden="true">
-              <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <img src={logoUrl} alt="" width={36} height={36} className="h-9 w-9 rounded-xl shadow-sm" />
             <span className="text-lg font-semibold tracking-tight text-ink">CodeTranslator</span>
           </p>
           <p className="text-sm text-muted">Traduisez. Explorez. Comprenez.</p>
           <p className="text-xs text-muted">
             {version ? (
               <>
-                Version {version.number}
+                {site ? 'Dernière préversion' : 'Version'} {version.number}
                 {version.date ? ` · sortie le ${version.date}` : ''}
               </>
             ) : (

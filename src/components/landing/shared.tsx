@@ -1,6 +1,17 @@
-import { useEffect, useRef, useState, type ElementType, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ElementType, type ReactNode, type RefObject } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { NavSection, NavTarget, Navigate } from '../../types/api';
+
+/**
+ * The public site (site.html, npm run build:site) shows the same home page with no local server behind it: the
+ * figures come from a snapshot of the engine, and the actions that would open a screen of the application lead to the
+ * installation instead. False inside the application.
+ */
+export const PublicSite = createContext(false);
+export const usePublicSite = () => useContext(PublicSite);
+
+/** Where the public site sends its visitors: the installation block of the open source section. */
+export const INSTALL_SECTION = 'installation';
 
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -94,7 +105,8 @@ const NAV_STYLE = {
 
 /**
  * A button that opens a screen of the application. data-nav names that screen, so the tests can
- * check where every action of the page leads.
+ * check where every action of the page leads. On the public site there is no application to open: the button leads
+ * to the installation with publicLabel (data-nav="install"), or is left out when it has none.
  */
 export function NavButton({
   to,
@@ -103,6 +115,7 @@ export function NavButton({
   variant = 'secondary',
   size = 'md',
   className = '',
+  publicLabel,
   children,
 }: {
   to: NavSection;
@@ -111,17 +124,20 @@ export function NavButton({
   variant?: keyof typeof NAV_STYLE;
   size?: 'md' | 'lg';
   className?: string;
+  publicLabel?: string;
   children: ReactNode;
 }) {
+  const site = usePublicSite();
   const sizing = size === 'lg' ? 'px-5 py-3 text-sm sm:text-base' : 'px-4 py-2 text-sm';
+  if (site && !publicLabel) return null;
   return (
     <button
       type="button"
-      data-nav={to}
-      onClick={() => onNavigate(to, target)}
+      data-nav={site ? 'install' : to}
+      onClick={() => (site ? goToSection(INSTALL_SECTION) : onNavigate(to, target))}
       className={`group inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition ${sizing} ${NAV_STYLE[variant]} ${className}`}
     >
-      {children}
+      {site ? publicLabel : children}
       <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
     </button>
   );

@@ -1,0 +1,213 @@
+{
+ "release": {
+  "version": "0.24.1",
+  "released_on": "2026-12-30"
+ },
+ "engine_version": "0.24.1-phase5",
+ "ir_schema_version": "0.3.0",
+ "languages": [
+  {
+   "language_id": "python",
+   "display_name": "Python (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "typescript",
+   "display_name": "TypeScript (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "javascript",
+   "display_name": "JavaScript (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "java",
+   "display_name": "Java (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "cpp",
+   "display_name": "C++ (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "c",
+   "display_name": "C (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "rust",
+   "display_name": "Rust (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "ruby",
+   "display_name": "Ruby (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "perl",
+   "display_name": "Perl 5 (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "php",
+   "display_name": "PHP 8 (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "r",
+   "display_name": "R 4.5 (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "matlab",
+   "display_name": "MATLAB (sous-ensemble, comme GNU Octave 9)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "kotlin",
+   "display_name": "Kotlin (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "csharp",
+   "display_name": "C# 12 (sous-ensemble)",
+   "status": "experimental"
+  },
+  {
+   "language_id": "demo-exp",
+   "display_name": "Connecteur de démonstration (expérimental)",
+   "status": "experimental"
+  }
+ ],
+ "matrix": [
+  {
+   "source": "python",
+   "target": "typescript",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "python",
+   "target": "javascript",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "python",
+   "target": "java",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "python",
+   "target": "cpp",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "python",
+   "target": "rust",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "typescript",
+   "target": "python",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "javascript",
+   "target": "typescript",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "java",
+   "target": "python",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "java",
+   "target": "kotlin",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "cpp",
+   "target": "rust",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "c",
+   "target": "rust",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "ruby",
+   "target": "python",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "perl",
+   "target": "python",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "php",
+   "target": "python",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "r",
+   "target": "python",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "matlab",
+   "target": "python",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "csharp",
+   "target": "python",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  },
+  {
+   "source": "csharp",
+   "target": "java",
+   "status": "experimental",
+   "conformance_tests_passed": false,
+   "notes": "Vérifié pour un sous-ensemble défini. Sous-ensemble défini par le catalogue de conformité : voir « verification » pour l'état de chaque construction. Ne couvre pas tout le langage."
+  }
+ ]
+}

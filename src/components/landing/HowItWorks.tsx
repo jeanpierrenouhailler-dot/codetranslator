@@ -1,6 +1,6 @@
 import { FileCode2, ScanSearch, ShieldCheck, Shuffle, Wand2 } from 'lucide-react';
 import type { Navigate } from '../../types/api';
-import { LandingSection, NavButton, SectionHeading, useInView } from './shared';
+import { LandingSection, NavButton, SectionHeading, useInView, usePublicSite } from './shared';
 
 /** The real chain of the engine (engine/, languages/<id>/, sandbox/), told simply. */
 function steps(irVersion: string | null) {
@@ -44,6 +44,7 @@ function steps(irVersion: string | null) {
 }
 
 export function HowItWorks({ irVersion, onNavigate }: { irVersion: string | null; onNavigate: Navigate }) {
+  const site = usePublicSite();
   const [ref, seen] = useInView<HTMLOListElement>(0.2);
   const list = steps(irVersion);
   return (
@@ -89,12 +90,14 @@ export function HowItWorks({ irVersion, onNavigate }: { irVersion: string | null
         </ol>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <NavButton to="learn" onNavigate={onNavigate} variant="secondary">
-          Suivre le parcours guidé
-        </NavButton>
-        <p className="text-sm text-muted">Un exemple pas à pas, avec ses refus expliqués.</p>
-      </div>
+      {!site && (
+        <div className="flex flex-wrap items-center gap-3">
+          <NavButton to="learn" onNavigate={onNavigate} variant="secondary">
+            Suivre le parcours guidé
+          </NavButton>
+          <p className="text-sm text-muted">Un exemple pas à pas, avec ses refus expliqués.</p>
+        </div>
+      )}
     </LandingSection>
   );
 }

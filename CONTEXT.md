@@ -832,6 +832,39 @@ un couple l'exige.
   - espace de traduction : une ligne à 1440 px, deux ou trois à 390 px.
 - `Understand.tsx` (provenance et texte, ligne 57) a le même `flex-1` mais pas de bouton à droite : laissé tel quel.
 
+### Site public : l'accueil en site statique (2026-12-30)
+- Demande de l'utilisateur : publier l'accueil sur Cloudflare Pages. Servi seul, `dist/` (l'application entière)
+  affichait « Moteur indisponible – Erreur HTTP 404 » et des boutons vers des écrans sans serveur : d'où une
+  construction à part.
+- `site.html` → `src/site/main.tsx` → `PublicSite.tsx`. `vite build --mode site` (`npm run build:site`) écrit
+  `dist/site/`, et l'extension `public-site-index` de `vite.config.ts` y renomme `site.html` en `index.html`.
+- La page est `src/components/landing/Landing.tsx`, commune avec `HomeView`. Le contexte `PublicSite` de
+  `landing/shared.tsx` change trois choses :
+  - `NavButton` mène à l'installation (`#installation`, le bloc curl) avec son `publicLabel`, ou disparaît s'il n'en a
+    pas (parcours guidé, portes des quatre expériences) ;
+  - les sens sont des étiquettes, plus des boutons ;
+  - « Voir le détail par sens » est un lien vers le README.
+- **Instantané** `src/site/snapshot.json` (7,7 ko), écrit par `scripts/site_snapshot.py` depuis `engine.cli` :
+  - version de `package.json` et date de son titre du CHANGELOG ;
+  - version du moteur et de l'IR ;
+  - sens déclarés (sans les paires indisponibles) ;
+  - connecteurs par identifiant.
+  `--check` échoue s'il ne correspond plus ; `public-site.test.ts` le lance.
+- `tests/frontend/public-site.test.ts` (7 tests) :
+  - le bundle du site n'a ni `api.ts`, ni `useEngine.ts`, ni `App.tsx` ;
+  - toutes les actions sont `data-nav="install"` ;
+  - aucun état « indisponible » ;
+  - une étiquette par sens ;
+  - la version dans le pied de page.
+  Il échoue si le mode est coupé (essayé).
+- Vérifié en servant `dist/site/` en statique :
+  - seuls le JS, le CSS et le logo sont chargés, aucune requête `/api` ;
+  - « Installer CodeTranslator » amène sur le bloc d'installation et y place le focus ;
+  - pas de débordement à 320, 375, 768 et 1440 px, en clair et en sombre ;
+  - le thème est retenu après rechargement.
+  En dessous de 380 px, le bouton du thème n'affiche que son icône.
+- Restes : non déployé ; pas d'`og:image` ; Google Fonts chargées comme dans l'application.
+
 ---
 
 ## 3. 🧰 Méthode pour ajouter un couple (suivie pour JavaScript, Java, C++, JavaScript → TypeScript, C → Rust, C++ → Rust, Ruby → Python, Perl → Python, Java → Kotlin, PHP → Python, R → Python, MATLAB → Python, C# → Java, Python → Rust, Java → Python et C# → Python)
@@ -976,7 +1009,9 @@ un couple l'exige.
    Installation curl de `v0.24.0` depuis `raw.githubusercontent.com` (copie dont seul le contrôle du paquet installé est
    détourné, dossier personnel vide, port 3310) : installée, moteur `0.24.0-phase5`, exemple du hero validé par `tsc` dans
    Bubblewrap, `/api/v1/updates` : 0.24.0, 2026-12-29, source `sources`.
-   **À chaque publication** : monter aussi `DEFAULT_VERSION` de `install.sh` (un test le vérifie, et le tag doit exister).
+   **À chaque publication** : monter aussi `DEFAULT_VERSION` de `install.sh` (un test le vérifie, et le tag doit exister),
+   et, après le titre daté du CHANGELOG et la conformité, relancer `python3 scripts/site_snapshot.py` (instantané du site
+   public ; `public-site.test.ts` échoue sinon).
 0 b. **Préversion 0.23.0 : publiée** le 2026-12-28 (`v0.23.0`, Paramètres › Version et mises à jour).
    Version montée, conformité réécrite (2095/2095, 293,7 s). `npm run build:deb` : paquet de 9,8 Mo déballé et lancé avec un
    dossier personnel vide ; `/api/v1/updates` y renvoie 0.23.0, sortie le 2026-12-28, source `package`, vérification
@@ -1360,12 +1395,9 @@ un couple l'exige.
     - La référence FastAPI (`backend/`) n'a pas les routes `/updates`.
     - Seule une notification dans Paramètres et dans le journal du serveur signale une nouvelle version : pas de notification du bureau.
 
-30. **Site public (Cloudflare Pages), demandé le 2026-12-30** : réglages donnés à l'utilisateur (préréglage « None »,
-    `npm run build`, sortie `dist`, Node lu dans `.nvmrc`). Mais `dist/` est l'application entière : servie seule
-    (essayé avec un serveur statique), l'accueil s'affiche, mais la section des langages dit « Moteur indisponible
-    – Erreur HTTP 404 », le hero « Le moteur local ne répond pas », et « Essayer » ou « Ouvrir … » mènent à des écrans
-    qui ont besoin du serveur local. Piste, si l'utilisateur la veut : une construction « site public » de l'accueil seul,
-    avec les sens figés depuis la matrice du moteur et vérifiés par les tests, et des boutons qui mènent à l'installation.
+30. **Site public (Cloudflare Pages)** : fait le 2026-12-30 (voir « Site public » au §2). Pas encore déployé : c'est
+    à l'utilisateur de créer le projet Cloudflare (préréglage « None », `npm run build:site`, sortie `dist/site`). Pas de
+    domaine personnalisé, pas d'image d'aperçu (`og:image`) pour les réseaux sociaux.
 
 ### 5.7 🧭 Ordre conseillé des prochaines étapes
 

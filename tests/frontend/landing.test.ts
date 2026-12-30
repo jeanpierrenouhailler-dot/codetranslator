@@ -244,6 +244,8 @@ function load(): Promise<Rendered> {
       jsx: 'automatic',
       write: false,
       logLevel: 'silent',
+      // The logo of the footer, as Vite would give its URL.
+      loader: { '.svg': 'dataurl' },
       // react-dom/server is CommonJS and requires Node's own modules.
       banner: { js: "import { createRequire as __ctRequire } from 'node:module'; const require = __ctRequire(import.meta.url);" },
       define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },

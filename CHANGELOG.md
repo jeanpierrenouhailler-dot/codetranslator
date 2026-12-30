@@ -1,5 +1,19 @@
 # Changelog
 
+## Non publié
+
+### Ajouté
+- **Site public** : l'accueil en site statique, pour un hébergeur comme Cloudflare Pages (`npm run build:site`, sortie
+  `dist/site/`, entrée `site.html`, code dans `src/site/`). Les mêmes composants que l'accueil de l'application :
+  - en mode `PublicSite`, ils lisent les sens dans `src/site/snapshot.json`, relevé dans le moteur par
+    `scripts/site_snapshot.py` (sens déclarés et connecteurs seulement), avec la version publiée et sa date ;
+  - les boutons qui ouvriraient un écran de l'application mènent à l'installation ;
+  - les sens ne sont plus des boutons, et « Voir le détail par sens » mène au README.
+  Le site n'appelle aucune API (le client de l'API n'est pas dans son bundle, 293 kB contre 588 kB). En-tête avec le logo,
+  GitHub, Installer et le thème (celui du système par défaut). `tests/frontend/public-site.test.ts` (7 tests) vérifie
+  l'instantané contre le moteur, le bundle, les actions et le rendu.
+- L'accueil de l'application est composé par `Landing.tsx`, commun aux deux ; le pied de page prend le logo.
+
 ## 0.24.1 — 2026-12-30, préversion (logo et diagnostics lisibles)
 
 Préversion publiée avec `codetranslator_0.24.1_amd64.deb` et `SHA256SUMS` : les dix-huit sens et l'accueil de 0.24.0,

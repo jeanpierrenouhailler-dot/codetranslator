@@ -186,7 +186,7 @@ export interface LandingStats {
   allExperimental: boolean;
 }
 
-export function landingStats(matrix: CompatibilityEntry[], languages: LanguageAdapterInfo[]): LandingStats {
+export function landingStats(matrix: CompatibilityEntry[], languages: Pick<LanguageAdapterInfo, 'language_id'>[]): LandingStats {
   const directions = availableDirections(matrix);
   const { active } = languagesInPlay(matrix, languages);
   return {
@@ -212,6 +212,8 @@ export const LINKS = {
   releases: 'https://github.com/nouhailler/swinux-Linux/releases/tag/codetranslator',
   /** install.sh, to read before running it. */
   installScript: `${REPO}/blob/main/install.sh`,
+  /** What each direction translates or blocks, construction by construction (README). */
+  supportDetail: `${REPO}#-ce-qui-est-traduit-ce-qui-est-bloqué`,
 } as const;
 
 // ---------------------------------------------------------------------------------------------

@@ -81,7 +81,7 @@ export function groupBy(matrix: CompatibilityEntry[], by: 'target' | 'source'): 
 }
 
 /** Languages that take part in at least one direction, then the others (connector without direction). */
-export function languagesInPlay(matrix: CompatibilityEntry[], languages: LanguageAdapterInfo[]): { active: string[]; idle: string[] } {
+export function languagesInPlay(matrix: CompatibilityEntry[], languages: Pick<LanguageAdapterInfo, 'language_id'>[]): { active: string[]; idle: string[] } {
   const used = new Set(availableDirections(matrix).flatMap((d) => [d.source, d.target]));
   const ids = languages.length ? languages.map((l) => l.language_id) : [...new Set(matrix.flatMap((e) => [e.source, e.target]))];
   return { active: ids.filter((id) => used.has(id)), idle: ids.filter((id) => !used.has(id)) };

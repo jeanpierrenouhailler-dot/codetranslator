@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { FlaskConical } from 'lucide-react';
+import { ExternalLink, FlaskConical } from 'lucide-react';
 import type { CompatibilityEntry, Navigate } from '../../types/api';
 import { availableDirections, directionLabel } from '../../lib/compat';
-import type { LandingStats } from '../../lib/landing';
+import { LINKS, type LandingStats } from '../../lib/landing';
 import { languageColor, languageName, languageStyle } from '../../lib/languages';
 import { ErrorState } from '../StatusView';
 import { Badge, LanguageDot } from '../ui';
-import { LandingSection, NavButton, SectionHeading } from './shared';
+import { LandingSection, NavButton, SectionHeading, usePublicSite } from './shared';
 
 const ROW = 34;
 const WIDTH = 640;
@@ -73,6 +73,7 @@ export function LanguagesShowcase({
   error,
   onRetry,
   onNavigate,
+  snapshot,
 }: {
   matrix: CompatibilityEntry[];
   stats: LandingStats | null;
@@ -80,7 +81,10 @@ export function LanguagesShowcase({
   error?: string | null;
   onRetry: () => void;
   onNavigate: Navigate;
+  /** On the public site: the engine and the release the matrix was read from. */
+  snapshot?: { engineVersion: string; release: string };
 }) {
+  const site = usePublicSite();
   const [focus, setFocus] = useState<string | null>(null);
   const directions = useMemo(() => availableDirections(matrix), [matrix]);
   const bySource = useMemo(() => {
@@ -95,7 +99,11 @@ export function LanguagesShowcase({
         id="langages-title"
         eyebrow="Les langages"
         title="Des sens de traduction, pas une promesse universelle."
-        lead="Ce que vous voyez ici est lu en direct dans le moteur local : chaque courbe est un sens qu’il déclare savoir traduire, sur un sous-ensemble de chaque langage."
+        lead={
+          site && snapshot
+            ? `Relevé dans le moteur ${snapshot.engineVersion} de la préversion ${snapshot.release} : chaque courbe est un sens qu’il déclare savoir traduire, sur un sous-ensemble de chaque langage.`
+            : 'Ce que vous voyez ici est lu en direct dans le moteur local : chaque courbe est un sens qu’il déclare savoir traduire, sur un sous-ensemble de chaque langage.'
+        }
       />
 
       {state === 'error' ? (
@@ -131,7 +139,7 @@ export function LanguagesShowcase({
           </div>
 
           <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-ink">Essayer un sens</h3>
+            <h3 className="text-sm font-semibold text-ink">{site ? 'Les sens, par langage source' : 'Essayer un sens'}</h3>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {bySource.map(([source, targets]) => (
                 <li key={source} className="rounded-2xl border border-line bg-surface p-4" onMouseEnter={() => setFocus(source)} onMouseLeave={() => setFocus(null)}>
@@ -142,6 +150,20 @@ export function LanguagesShowcase({
                   <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label={`Sens depuis ${languageName(source)}`}>
                     {targets.map((target) => {
                       const status = directions.find((d) => d.source === source && d.target === target)?.status;
+                      if (site) {
+                        return (
+                          <li key={target}>
+                            <span
+                              aria-label={`${directionLabel(source, target)}${status === 'experimental' ? ' (expérimental)' : ''}`}
+                              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-canvas px-3 py-1 text-xs font-medium text-ink"
+                            >
+                              <span aria-hidden="true">→</span>
+                              <LanguageDot id={target} size={8} />
+                              <span aria-hidden="true">{languageName(target)}</span>
+                            </span>
+                          </li>
+                        );
+                      }
                       return (
                         <li key={target}>
                           <button
@@ -171,9 +193,22 @@ export function LanguagesShowcase({
             <p className="min-w-0 text-sm text-muted md:flex-1">
               Expérimental : chaque sens se limite à un sous-ensemble de ses langages et peut encore évoluer. L’état du moteur détaille, construction par construction, ce qui est traduit, partiel ou bloqué.
             </p>
-            <NavButton to="engine" onNavigate={onNavigate} variant="ghost">
-              Voir le détail par sens
-            </NavButton>
+            {site ? (
+              <a
+                href={LINKS.supportDetail}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold text-accent transition hover:bg-indigo-500/10"
+              >
+                Voir le détail par sens
+                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="sr-only"> (nouvel onglet)</span>
+              </a>
+            ) : (
+              <NavButton to="engine" onNavigate={onNavigate} variant="ghost">
+                Voir le détail par sens
+              </NavButton>
+            )}
           </div>
         </div>
       )}

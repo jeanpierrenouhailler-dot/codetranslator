@@ -1,7 +1,7 @@
 import { Beaker, Code2, Compass, FolderKanban, MousePointer2, Network } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { NavSection, Navigate } from '../../types/api';
-import { LandingSection, NavButton, Reveal, SectionHeading } from './shared';
+import { LandingSection, NavButton, Reveal, SectionHeading, usePublicSite } from './shared';
 
 // Illustrations: drawn shapes, not screenshots, and hidden from screen readers (the text says it all).
 
@@ -173,13 +173,14 @@ const EXPERIENCES: Experience[] = [
 ];
 
 export function Experiences({ onNavigate }: { onNavigate: Navigate }) {
+  const site = usePublicSite();
   return (
     <LandingSection id="experiences" labelledBy="experiences-title" className="space-y-10">
       <SectionHeading
         id="experiences-title"
         eyebrow="Quatre expériences"
         title="Traduire n’est que le début."
-        lead="Le même moteur sert à traduire, à expliquer, à expérimenter et à explorer. Chaque porte ouvre un espace de l’application."
+        lead={`Le même moteur sert à traduire, à expliquer, à expérimenter et à explorer. Chaque porte ouvre un espace de l’application${site ? ', une fois installée sur votre machine' : ''}.`}
       />
       <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-6">
         {EXPERIENCES.map((xp) => {
@@ -202,11 +203,13 @@ export function Experiences({ onNavigate }: { onNavigate: Navigate }) {
                     {xp.title}
                   </h3>
                   <p className="text-sm leading-relaxed text-muted">{xp.text}</p>
-                  <div className="mt-auto pt-2">
-                    <NavButton to={xp.to} onNavigate={onNavigate} variant="ghost" className="-ml-3">
-                      {xp.action}
-                    </NavButton>
-                  </div>
+                  {!site && (
+                    <div className="mt-auto pt-2">
+                      <NavButton to={xp.to} onNavigate={onNavigate} variant="ghost" className="-ml-3">
+                        {xp.action}
+                      </NavButton>
+                    </div>
+                  )}
                 </div>
               </article>
             </Reveal>
