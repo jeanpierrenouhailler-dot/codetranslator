@@ -832,6 +832,20 @@ un couple l'exige.
   - espace de traduction : une ligne à 1440 px, deux ou trois à 390 px.
 - `Understand.tsx` (provenance et texte, ligne 57) a le même `flex-1` mais pas de bouton à droite : laissé tel quel.
 
+### Tutoriel vidéo dans l'accueil (2026-12-30)
+- Demande de l'utilisateur : intégrer la vidéo YouTube du tutoriel (`TKsaCvhXg7s`, produite par `video/scenarios/tutoriel-fr.ts`).
+- `src/components/landing/TutorialVideo.tsx`, section `#tutoriel` entre « Fonctionnement » et « Expériences », dans
+  « Sur cette page ». Données dans `TUTORIAL` de `src/lib/landing.ts` : chapitres recopiés de
+  `video/output/tutoriel-fr.chapters.txt` (non suivi par git, comparés à la main), durée 9 min 51.
+- Affiche locale jusqu'au clic : aucune requête vers YouTube avant (vérifié par `performance` dans Chromium), puis iframe
+  `youtube-nocookie.com/embed/…?autoplay=1&rel=0&hl=fr[&start=N]`. Le paramètre `si` de l'extrait fourni (traceur de
+  partage) est retiré.
+- L'iframe porte `referrerPolicy="strict-origin-when-cross-origin"` : le serveur envoie `Referrer-Policy: same-origin`,
+  et sans Referer le lecteur YouTube refuse de jouer (erreur 153). Lecture vérifiée depuis l'application (port 3000) et
+  depuis `dist/site` servi en statique.
+- Mise en page vérifiée à 320, 375 et 1440 px, en clair et en sombre : sous 30rem de large, l'affiche cache le logo.
+- Si une nouvelle vidéo remplace celle-ci : changer `videoId`, `duration` et `chapters` de `TUTORIAL`.
+
 ### Site public : l'accueil en site statique (2026-12-30)
 - Demande de l'utilisateur : publier l'accueil sur Cloudflare Pages. Servi seul, `dist/` (l'application entière)
   affichait « Moteur indisponible – Erreur HTTP 404 » et des boutons vers des écrans sans serveur : d'où une

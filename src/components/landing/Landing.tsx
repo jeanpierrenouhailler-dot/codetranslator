@@ -2,6 +2,7 @@ import type { CompatibilityEntry, LanguageAdapterInfo, Navigate } from '../../ty
 import { landingStats } from '../../lib/landing';
 import { Hero } from './Hero';
 import { HowItWorks } from './HowItWorks';
+import { TutorialVideo } from './TutorialVideo';
 import { Experiences } from './Experiences';
 import { Audiences, Commitments } from './Values';
 import { LanguagesShowcase } from './LanguagesShowcase';
@@ -10,6 +11,7 @@ import { goToSection } from './shared';
 
 const ON_THIS_PAGE = [
   { id: 'fonctionnement', label: 'Fonctionnement' },
+  { id: 'tutoriel', label: 'Tutoriel vidéo' },
   { id: 'experiences', label: 'Expériences' },
   { id: 'approche', label: 'Approche' },
   { id: 'langages', label: 'Langages' },
@@ -67,6 +69,7 @@ export function Landing({
         </nav>
       </div>
       <HowItWorks irVersion={engine?.irVersion ?? null} onNavigate={onNavigate} />
+      <TutorialVideo />
       <Experiences onNavigate={onNavigate} />
       <Commitments />
       <LanguagesShowcase matrix={engine?.matrix ?? []} stats={stats} state={state} error={error} onRetry={onRetry} onNavigate={onNavigate} snapshot={snapshot} />

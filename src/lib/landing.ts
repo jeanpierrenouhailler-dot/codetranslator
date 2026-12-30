@@ -214,7 +214,43 @@ export const LINKS = {
   installScript: `${REPO}/blob/main/install.sh`,
   /** What each direction translates or blocks, construction by construction (README). */
   supportDetail: `${REPO}#-ce-qui-est-traduit-ce-qui-est-bloqué`,
+  /** The French beginner tutorial on YouTube (video/scenarios/tutoriel-fr.ts). */
+  tutorial: 'https://www.youtube.com/watch?v=TKsaCvhXg7s',
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// The video tutorial (video/scenarios/tutoriel-fr.ts, published on YouTube).
+
+/**
+ * The French beginner tutorial. Its chapters are those of video/output/tutoriel-fr.chapters.txt, written by video-studio
+ * with the video. Nothing is fetched from YouTube until the visitor starts it (see TutorialVideo).
+ */
+export const TUTORIAL = {
+  videoId: 'TKsaCvhXg7s',
+  duration: { label: '9 min 51', iso: 'PT9M51S' },
+  chapters: [
+    { start: 0, label: 'Introduction' },
+    { start: 27, label: 'Présentation' },
+    { start: 69, label: 'Découverte de l’interface' },
+    { start: 162, label: 'Traduire un premier fichier' },
+    { start: 241, label: 'Comprendre et vérifier' },
+    { start: 358, label: 'Exemple pratique : migrer un projet' },
+    { start: 481, label: 'Aller plus loin' },
+    { start: 558, label: 'Conclusion' },
+  ],
+} as const;
+
+/** The player, on YouTube's domain that sets no cookie before playing; started at a chapter. */
+export function tutorialEmbedUrl(start = 0): string {
+  const params = new URLSearchParams({ autoplay: '1', rel: '0', hl: 'fr' });
+  if (start > 0) params.set('start', String(start));
+  return `https://www.youtube-nocookie.com/embed/${TUTORIAL.videoId}?${params}`;
+}
+
+/** 69 → "1:09". */
+export function chapterTime(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Installation from the sources with curl (install.sh at the root of the repository).

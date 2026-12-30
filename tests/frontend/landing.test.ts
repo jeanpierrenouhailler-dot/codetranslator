@@ -17,7 +17,7 @@ import { after, describe, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import type { CompatibilityEntry, LanguageAdapterInfo } from '../../src/types/api.ts';
-import { FAQ, HERO_CORRESPONDENCES, HERO_EXAMPLE, INSTALL, LINKS, codeLines, correspondenceAt, landingStats, tokenize } from '../../src/lib/landing.ts';
+import { FAQ, HERO_CORRESPONDENCES, HERO_EXAMPLE, INSTALL, LINKS, TUTORIAL, codeLines, correspondenceAt, landingStats, tokenize, tutorialEmbedUrl } from '../../src/lib/landing.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const LANDING = path.join(ROOT, 'src/components/landing');
@@ -306,8 +306,26 @@ describe('the home page, rendered', () => {
     const html = await home();
     const nav = /<nav aria-label="Sur cette page"[^>]*>([\s\S]*?)<\/nav>/.exec(html)![1];
     const anchors = [...nav.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
-    assert.equal(anchors.length, 7);
+    assert.equal(anchors.length, 8);
     for (const id of anchors) assert.match(html, new RegExp(`<section id="${id}"`), `no section #${id}`);
+  });
+
+  test('the video tutorial asks nothing of YouTube until it is started', async () => {
+    const html = await home();
+    const section = /<section id="tutoriel"[\s\S]*?<\/section>/.exec(html)?.[0];
+    assert.ok(section, 'no section #tutoriel');
+    assert.doesNotMatch(html, /<iframe|(?:src|href)="[^"]*(?:youtube-nocookie|ytimg|googlevideo)/, 'the page loads something from YouTube before a click');
+    const buttons = tags(section, 'button').map((b) => text(b.inner));
+    assert.ok(buttons.some((b) => b.includes(`Lire la vidéo · ${TUTORIAL.duration.label}`)));
+    assert.equal(buttons.filter((b) => b.includes(': lire la vidéo à partir de')).length, TUTORIAL.chapters.length);
+    assert.match(section, new RegExp(`href="${LINKS.tutorial.replace(/[.?]/g, '\\$&')}"`));
+    // Chapters in order, inside the video; the player starts at the chapter, with no share tracker.
+    const starts = TUTORIAL.chapters.map((c) => c.start);
+    assert.deepEqual(starts, [...starts].sort((a, b) => a - b));
+    assert.equal(starts[0], 0);
+    assert.ok(starts.at(-1)! < 9 * 60 + 51);
+    assert.equal(tutorialEmbedUrl(69), `https://www.youtube-nocookie.com/embed/${TUTORIAL.videoId}?autoplay=1&rel=0&hl=fr&start=69`);
+    assert.doesNotMatch(tutorialEmbedUrl(0), /start=|si=/);
   });
 
   test('GitHub, documentation, installation and licence point to the official addresses, in a new tab', async () => {

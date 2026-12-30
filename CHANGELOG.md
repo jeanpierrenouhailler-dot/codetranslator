@@ -3,6 +3,11 @@
 ## Non publié
 
 ### Ajouté
+- **Tutoriel vidéo dans l'accueil** (application et site public) : section « Tutoriel vidéo » après « Comment ça marche »,
+  avec les huit chapitres de la vidéo (9 min 51), chacun lançant la lecture à son début, et un lien « Ouvrir sur
+  YouTube ». Jusqu'au clic, le lecteur est une affiche locale : la page ne demande rien à YouTube et l'application reste
+  utilisable hors ligne. Le lecteur vient de `youtube-nocookie.com`, sans le paramètre de partage `si`. Test dans
+  `landing.test.ts`.
 - **Site public** : l'accueil en site statique, pour un hébergeur comme Cloudflare Pages (`npm run build:site`, sortie
   `dist/site/`, entrée `site.html`, code dans `src/site/`). Les mêmes composants que l'accueil de l'application :
   - en mode `PublicSite`, ils lisent les sens dans `src/site/snapshot.json`, relevé dans le moteur par
