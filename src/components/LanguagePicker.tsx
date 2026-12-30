@@ -41,6 +41,7 @@ export function LanguagePicker({
               disabled={!o.available}
               title={o.available ? `${languageName(o.id)}${o.extensions?.length ? ` (${o.extensions.join(', ')})` : ''}` : o.reason}
               onClick={() => onChange(o.id)}
+              data-demo-id={`langue-${label.toLowerCase()}-${o.id}`}
               className={`group relative inline-flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-sm transition-colors ${
                 checked
                   ? 'border-transparent bg-surface font-semibold text-ink shadow-sm ring-2 ring-indigo-500'

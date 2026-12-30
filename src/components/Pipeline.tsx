@@ -59,7 +59,7 @@ export function PipelineSteps({ steps, running }: { steps: PipelineStep[]; runni
           Le moteur travaille : il renverra le résultat de chaque étape à la fin.
         </p>
       )}
-      <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5" aria-label="Étapes de la traduction">
+      <ol data-demo-id={running ? undefined : 'etapes-traduction'} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5" aria-label="Étapes de la traduction">
         {steps.map((step, i) => {
           const state = STATE[running ? 'pending' : step.state];
           const Icon = state.icon;

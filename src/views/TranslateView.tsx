@@ -273,7 +273,7 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
 
       {tab === 'workspace' ? (
         <div className="space-y-5">
-          <section className={`${CARD} space-y-4 p-4 sm:p-5`} aria-label="Sens de traduction">
+          <section data-demo-id="sens-traduction" className={`${CARD} space-y-4 p-4 sm:p-5`} aria-label="Sens de traduction">
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-start">
               <LanguagePicker label="Depuis" options={sourceOptions} value={sourceLang} onChange={handleSourceChange} />
               <button
@@ -316,13 +316,14 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
               />
             </label>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => loadSample(currentSample)} disabled={!currentSample} className={`${SECONDARY} px-3`}>
+              <button type="button" data-demo-id="exemple-sens" onClick={() => loadSample(currentSample)} disabled={!currentSample} className={`${SECONDARY} px-3`}>
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 Exemple de ce sens
               </button>
               <button
                 type="button"
                 onClick={() => loadSample(BLOCKED_SAMPLE, { source: 'python', target: 'typescript' })}
+                data-demo-id="exemple-refuse"
                 disabled={!hasDirection(matrix, 'python', 'typescript')}
                 className={`${SECONDARY} px-3`}
                 title="Un code hors du sous-ensemble : le moteur le refuse et explique pourquoi"
@@ -334,7 +335,7 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
                 <FileCode2 className="h-4 w-4" aria-hidden="true" />
                 {busy === 'analyze' ? 'Analyse…' : 'Analyser seulement'}
               </button>
-              <button type="button" disabled={busy !== null || !pairOk} onClick={() => void handleTranslate()} className={PRIMARY}>
+              <button type="button" data-demo-id="bouton-traduire" disabled={busy !== null || !pairOk} onClick={() => void handleTranslate()} className={PRIMARY}>
                 <Play className="h-4 w-4" aria-hidden="true" />
                 {busy === 'preview' ? 'Traduction…' : 'Traduire'}
               </button>
@@ -344,7 +345,7 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
           {(busy === 'preview' || busy === 'analyze' || outcome) && <PipelineSteps steps={steps} running={busy === 'preview' || busy === 'analyze'} />}
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <div className={`${CARD} overflow-hidden`}>
+            <div data-demo-id="panneau-source" className={`${CARD} overflow-hidden`}>
               <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5 text-xs text-muted">
                 <span className="font-semibold text-ink">Avant · {languageName(sourceLang)}</span>
                 <span className="truncate font-mono">{filePath}</span>
@@ -359,12 +360,12 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
               />
             </div>
 
-            <div className={`${CARD} flex flex-col overflow-hidden`}>
+            <div data-demo-id="panneau-cible" className={`${CARD} flex flex-col overflow-hidden`}>
               <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-xs text-muted">
                 <span className="font-semibold text-ink">Après · {languageName(targetLang)}</span>
                 <div className="flex items-center gap-2">
                   {outcome?.validation && (
-                    <span title={outcome.validation.message}>
+                    <span data-demo-id="badge-compilation" title={outcome.validation.message}>
                       {outcome.validation.syntax_valid === null ? (
                         <Badge tone="warn">compilation non vérifiée</Badge>
                       ) : outcome.validation.syntax_valid ? (
@@ -399,7 +400,7 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
                   height="380px"
                 />
               ) : (
-                <div className="flex min-h-[380px] flex-1 flex-col items-center justify-center p-8 text-center">
+                <div data-demo-id={outcome?.blocked ? 'traduction-refusee' : undefined} className="flex min-h-[380px] flex-1 flex-col items-center justify-center p-8 text-center">
                   <ShieldAlert className={`mb-3 h-7 w-7 ${outcome?.blocked ? 'text-transform' : 'text-muted'}`} aria-hidden="true" />
                   <p className="text-sm font-semibold text-ink">
                     {outcome?.blocked ? 'Traduction refusée, volontairement' : lastMode === 'analyze' && outcome ? 'Analyse seule : pas de code cible' : 'Le code traduit apparaîtra ici'}
@@ -421,7 +422,7 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
           )}
 
           {outcome && (
-            <section className={`${CARD} space-y-4 p-4 sm:p-5`} aria-labelledby="explain-title">
+            <section data-demo-id="comprendre-resultat" className={`${CARD} space-y-4 p-4 sm:p-5`} aria-labelledby="explain-title">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="explain-title" className="text-sm font-semibold text-ink">Comprendre le résultat</h2>
                 <span className="font-mono text-[11px] text-muted">
@@ -481,7 +482,7 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
           )}
 
           {outcome && snapshot && (outcome.ir_module || outcome.translated_code) && (
-            <section className={`${CARD} space-y-4 p-4 sm:p-5`} aria-labelledby="insight-title">
+            <section data-demo-id="comprendre-transformation" className={`${CARD} space-y-4 p-4 sm:p-5`} aria-labelledby="insight-title">
               <div>
                 <h2 id="insight-title" className="text-sm font-semibold text-ink">Comprendre la transformation</h2>
                 <p className="mt-0.5 text-xs text-muted">
@@ -494,7 +495,7 @@ export function TranslateView({ isDark, initial }: { isDark: boolean; initial?: 
           )}
 
           {outcome?.status === 'completed' && outcome.translated_code && sandbox && (
-            <section className={`${CARD} space-y-4 p-4 sm:p-5`}>
+            <section data-demo-id="comparer-comportements" className={`${CARD} space-y-4 p-4 sm:p-5`}>
               <div>
                 <h2 className="text-sm font-semibold text-ink">Comparer les comportements</h2>
                 <p className="mt-0.5 text-xs text-muted">

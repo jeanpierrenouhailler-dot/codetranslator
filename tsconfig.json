@@ -25,5 +25,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist", "examples", "data"]
+  "exclude": ["dist", "examples", "data", "video"]
 }

@@ -88,6 +88,7 @@ export function ImportPanel({ onImported }: { onImported: (id: string) => void }
             key={item.id}
             type="button"
             aria-pressed={origin === item.id}
+            data-demo-id={`origine-${item.id}`}
             onClick={() => {
               setOrigin(item.id);
               setError(null);
@@ -167,7 +168,7 @@ export function ImportPanel({ onImported }: { onImported: (id: string) => void }
         <p className="text-xs text-muted">
           CodeTranslator travaille sur une copie. Le projet d’origine n’est jamais modifié.
         </p>
-        <button type="submit" disabled={!ready || busy} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+        <button type="submit" data-demo-id="bouton-importer" disabled={!ready || busy} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
           {busy ? 'Import et analyse…' : 'Importer et analyser'}
         </button>
       </div>

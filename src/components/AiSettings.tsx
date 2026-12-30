@@ -43,7 +43,7 @@ export function AiSettings({ settings, onChange }: { settings: AppSettings; onCh
 
   const models = status?.providers.find((p) => p.provider_id === ai_provider)?.models ?? [];
   return (
-    <section className="space-y-4 border-t border-line pt-5">
+    <section data-demo-id="assistance-ia" className="space-y-4 border-t border-line pt-5">
       <h2 className="text-sm font-semibold text-ink">Assistance IA (facultative)</h2>
       <Choice checked={ai_enabled} onChange={(value) => set({ ai_enabled: value, ai_provider: value && ai_provider === 'disabled' ? 'ollama' : ai_provider })} title="Activer l’assistance IA">
         Désactivée par défaut. Le moteur de traduction n’en dépend jamais. Désactivée, aucun service n’est contacté, même local.

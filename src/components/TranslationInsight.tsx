@@ -87,6 +87,7 @@ export function TranslationInsight({ request, outcome, isDark }: { request: Insi
       role="tab"
       aria-selected={view === id}
       onClick={() => open(id)}
+      data-demo-id={`comprendre-${id}`}
       className={`flex min-w-0 flex-1 items-start gap-2.5 rounded-xl border p-3 text-left transition-colors ${
         view === id ? 'border-violet-400 bg-violet-500/10' : 'border-line bg-surface hover:border-violet-300'
       }`}
@@ -284,7 +285,7 @@ function LineByLine({
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             Précédent
           </button>
-          <button type="button" className={`${SECONDARY} px-2.5`} onClick={() => choose(neighbour(order, selected?.ir_id ?? null, 1))} disabled={!order.length} aria-label="Élément suivant">
+          <button type="button" className={`${SECONDARY} px-2.5`} onClick={() => choose(neighbour(order, selected?.ir_id ?? null, 1))} disabled={!order.length} aria-label="Élément suivant" data-demo-id="element-suivant">
             Suivant
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -370,7 +371,7 @@ function LineByLine({
       )}
 
       {selected && understanding && (
-        <section aria-label="Explication de la transformation" className="space-y-3 rounded-xl border border-violet-400/40 bg-violet-500/5 p-4">
+        <section data-demo-id="explication-transformation" aria-label="Explication de la transformation" className="space-y-3 rounded-xl border border-violet-400/40 bg-violet-500/5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h3 className="text-sm font-semibold text-ink">{entryTitle(selected)}</h3>

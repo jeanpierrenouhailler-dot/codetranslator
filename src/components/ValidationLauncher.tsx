@@ -43,7 +43,7 @@ export function ValidationLauncher({
   }
   return (
     <div className="space-y-3">
-      <label className="flex items-start gap-2 text-sm text-ink">
+      <label data-demo-id="consentement-sandbox" className="flex items-start gap-2 text-sm text-ink">
         <input type="checkbox" className="mt-1" checked={confirmed} disabled={!available} onChange={(e) => setConfirmed(e.target.checked)} />
         <span>J’autorise l’exécution du code source et du code traduit dans la sandbox, sans réseau ni accès à mes fichiers.</span>
       </label>
@@ -59,7 +59,7 @@ export function ValidationLauncher({
         />
       </details>
       {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
-      <button type="button" disabled={!available || !confirmed} onClick={start} className={PRIMARY}>Valider dans la sandbox</button>
+      <button type="button" data-demo-id="bouton-valider-sandbox" disabled={!available || !confirmed} onClick={start} className={PRIMARY}>Valider dans la sandbox</button>
     </div>
   );
 }

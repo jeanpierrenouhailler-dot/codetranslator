@@ -57,6 +57,7 @@ export function DashboardView({ onNavigate }: { onNavigate: Navigate }) {
       />
 
       <section
+        data-demo-id="etat-general"
         aria-label="État général"
         className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-indigo-500/20 bg-gradient-to-r from-indigo-500/10 via-violet-500/10 to-teal-500/10 px-5 py-4 text-sm"
       >
@@ -76,7 +77,7 @@ export function DashboardView({ onNavigate }: { onNavigate: Navigate }) {
         <span className="text-muted">Appels réseau {health.network_calls_allowed ? 'autorisés' : 'interdits'}</span>
       </section>
 
-      <section aria-label="Indicateurs" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section data-demo-id="indicateurs" aria-label="Indicateurs" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Sens de traduction"
           value={totals.directions}
@@ -119,7 +120,9 @@ export function DashboardView({ onNavigate }: { onNavigate: Navigate }) {
         />
       </section>
 
-      <LanguageGraph matrix={matrix} languages={languages} onPick={tryDirection} />
+      <div data-demo-id="graphe-langages">
+        <LanguageGraph matrix={matrix} languages={languages} onPick={tryDirection} />
+      </div>
 
       <CompatGrid matrix={matrix} onTry={tryDirection} />
 

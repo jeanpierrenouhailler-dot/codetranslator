@@ -161,7 +161,7 @@ export function LabView({ isDark }: { isDark: boolean }) {
         </nav>
 
         <div className="min-w-0 space-y-5">
-          <section className={`${CARD} space-y-4 p-4 sm:p-5`} aria-labelledby="lab-title">
+          <section data-demo-id="lab-exemple" className={`${CARD} space-y-4 p-4 sm:p-5`} aria-labelledby="lab-title">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -227,7 +227,7 @@ export function LabView({ isDark }: { isDark: boolean }) {
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Restaurer l’exemple
                 </button>
-                <button type="button" onClick={() => void translate()} disabled={busy || !pairOk} className={`${PRIMARY} px-3 py-1 text-xs`}>
+                <button type="button" data-demo-id="lab-traduire" onClick={() => void translate()} disabled={busy || !pairOk} className={`${PRIMARY} px-3 py-1 text-xs`}>
                   {example.refused ? <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
                   {busy ? 'Traduction…' : 'Traduire'}
                 </button>
@@ -243,7 +243,7 @@ export function LabView({ isDark }: { isDark: boolean }) {
           {error && <NoticeBanner tone="unavailable" title="Requête refusée par l’API">{error}</NoticeBanner>}
 
           {outcome && snapshot && (
-            <section className={`${CARD} space-y-4 p-4 sm:p-5`} aria-labelledby="lab-result">
+            <section data-demo-id="lab-resultat" className={`${CARD} space-y-4 p-4 sm:p-5`} aria-labelledby="lab-result">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="lab-result" className="text-sm font-semibold text-ink">
                   Résultat · {languageName(snapshot.source_language)} → {languageName(snapshot.target_language)}

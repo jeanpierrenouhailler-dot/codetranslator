@@ -67,12 +67,13 @@ export function HistoryView({ onNavigate }: { onNavigate: Navigate }) {
         />
       ) : (
         <>
-          <section aria-label="Filtres" className={`${CARD} grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]`}>
+          <section data-demo-id="filtres-historique" aria-label="Filtres" className={`${CARD} grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]`}>
             <label className="relative flex flex-col gap-1 text-xs font-medium text-muted">
               Rechercher
               <Search className="pointer-events-none absolute bottom-2.5 left-3 h-4 w-4" aria-hidden="true" />
               <input
                 type="search"
+                data-demo-id="recherche-historique"
                 value={filter.query}
                 onChange={(e) => set({ query: e.target.value })}
                 placeholder="Fichier, langage, statut…"
@@ -122,7 +123,7 @@ export function HistoryView({ onNavigate }: { onNavigate: Navigate }) {
           {shown.length === 0 ? (
             <EmptyState title="Aucune demande ne correspond" description="Modifiez la recherche ou les filtres." />
           ) : (
-            <ol className="space-y-6" aria-label="Chronologie">
+            <ol data-demo-id="chronologie" className="space-y-6" aria-label="Chronologie">
               {days.map(({ day, jobs: items }) => (
                 <li key={day}>
                   <h2 className="sticky top-14 z-10 mb-2 inline-block rounded-full border border-line bg-canvas/90 px-3 py-0.5 text-xs font-semibold text-ink backdrop-blur first-letter:uppercase">

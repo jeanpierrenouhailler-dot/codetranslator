@@ -86,6 +86,7 @@ function NavList({ section, onNavigate, label }: { section: NavSection; onNaviga
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
+                data-demo-id={`nav-${item.id}`}
                 aria-current={active ? 'page' : undefined}
                 className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                   active ? 'bg-indigo-500/10 text-accent' : 'text-muted hover:bg-raised hover:text-ink'
@@ -180,7 +181,7 @@ export default function App() {
       </a>
 
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
+      <aside data-demo-id="barre-laterale" className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-16 items-center px-5">
           <Brand onClick={() => handleNavigate('home')} />
         </div>

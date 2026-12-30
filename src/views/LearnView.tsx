@@ -103,7 +103,7 @@ export function LearnView({ onNavigate }: { onNavigate: Navigate }) {
         description="Un parcours court pour voir comment le moteur travaille : ce qu’il traduit, ce qu’il refuse, et comment on le vérifie. Rien n’est noté : les étapes cochées restent dans ce navigateur."
       />
 
-      <section className={`${CARD} p-5`} aria-label="Le chemin d’une traduction">
+      <section data-demo-id="chemin-traduction" className={`${CARD} p-5`} aria-label="Le chemin d’une traduction">
         <FlowDiagram />
       </section>
 
@@ -116,7 +116,7 @@ export function LearnView({ onNavigate }: { onNavigate: Navigate }) {
         </section>
       ) : (
         <>
-          <section aria-labelledby="path-title" className="space-y-3">
+          <section data-demo-id="parcours" aria-labelledby="path-title" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="path-title" className="text-base font-semibold text-ink">Le parcours</h2>
               <p className="flex flex-wrap items-center gap-3 text-xs text-muted">

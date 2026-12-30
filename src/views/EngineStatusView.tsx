@@ -86,7 +86,7 @@ export function EngineStatusView() {
         }
       />
 
-      <section aria-label="Résumé" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <section data-demo-id="etat-moteur-resume" aria-label="Résumé" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <StateCard icon={<Cpu className="h-5 w-5" />} title="Moteur de traduction" tone="success" state="Prêt">
           Version {health.engine_version}, IR {health.ir_schema_version}. Il traduit sans IA, de façon déterministe : le même code donne
           toujours la même traduction.
@@ -130,7 +130,7 @@ export function EngineStatusView() {
         </StateCard>
       </section>
 
-      <section aria-labelledby="connectors-title" className="space-y-3">
+      <section data-demo-id="connecteurs" aria-labelledby="connectors-title" className="space-y-3">
         <h2 id="connectors-title" className="flex items-center gap-2 text-sm font-semibold text-ink">
           <Boxes className="h-4 w-4 text-accent" aria-hidden="true" /> Connecteurs de langage ({languages.length})
         </h2>

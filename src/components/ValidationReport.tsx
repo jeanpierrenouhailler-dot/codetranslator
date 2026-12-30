@@ -227,10 +227,12 @@ export function ValidationReport({ report, markdown }: { report: ConformanceRepo
   const verdict = VERDICT[report.verdict];
   return (
     <div className="space-y-6">
-      <NoticeBanner tone={verdict.tone} title={verdict.label}>
-        {report.message} {report.verdict === 'refused' ? '' : report.disclaimer} Rapport du{' '}
-        {new Date(report.created_at).toLocaleString('fr-FR')}.
-      </NoticeBanner>
+      <div data-demo-id="verdict-validation">
+        <NoticeBanner tone={verdict.tone} title={verdict.label}>
+          {report.message} {report.verdict === 'refused' ? '' : report.disclaimer} Rapport du{' '}
+          {new Date(report.created_at).toLocaleString('fr-FR')}.
+        </NoticeBanner>
+      </div>
       <Section title="Diagnostics de sécurité">
         <DataTable head={['Étape', 'Diagnostic']} empty="Aucune limite atteinte, aucun refus." rows={report.security.map((s) => [s.label, s.message])} />
       </Section>

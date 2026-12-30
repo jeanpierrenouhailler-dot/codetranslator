@@ -150,6 +150,7 @@ function AnalysisTab({ overview }: { overview: ProjectOverview }) {
   const rows = (items: Array<[string, number]>) => items.map(([label, value]) => [label, <span className="tabular-nums">{value}</span>]);
   return (
     <div className="space-y-6">
+      <div data-demo-id="projet-analyse" className="space-y-6">
       <NoticeBanner tone="info" title={`${summary.translatable} module(s) sur ${summary.modules} sans blocage connu`}>
         {analysis.note}
       </NoticeBanner>
@@ -184,6 +185,7 @@ function AnalysisTab({ overview }: { overview: ProjectOverview }) {
         </Section>
       </div>
       <Section title="Dépendances externes"><DependencyTable dependencies={analysis.dependencies} /></Section>
+      </div>
       {analysis.diagnostics.length > 0 && <Section title="Diagnostics du projet"><Diagnostics items={analysis.diagnostics} /></Section>}
       <Section title="Diagnostics par fichier"><FileDiagnostics files={analysis.files} /></Section>
       <Section title="Structures principales">
@@ -220,12 +222,14 @@ function GraphTab({ overview }: { overview: ProjectOverview }) {
   const { graph } = overview.analysis;
   return (
     <div className="space-y-6">
-      <DependencyGraph
-        graph={graph}
-        files={overview.analysis.files}
-        translated={overview.translation?.files}
-        languages={{ source: overview.project.source_language, target: overview.project.target_language }}
-      />
+      <div data-demo-id="projet-graphe">
+        <DependencyGraph
+          graph={graph}
+          files={overview.analysis.files}
+          translated={overview.translation?.files}
+          languages={{ source: overview.project.source_language, target: overview.project.target_language }}
+        />
+      </div>
       {graph.cycles.length > 0 && (
         <NoticeBanner tone="unavailable" title={`${graph.cycles.length} cycle(s) d’imports`}>
           {graph.cycles.map((c) => c.join(' ↔ ')).join(' ; ')}
@@ -283,7 +287,7 @@ function TranslationTab({
         ) : (
           <>
             {resumable && <button type="button" onClick={() => onStart(true)} className={PRIMARY}>Reprendre</button>}
-            <button type="button" onClick={() => onStart(false)} className={resumable || translation ? SECONDARY : PRIMARY}>
+            <button type="button" data-demo-id="bouton-traduire-projet" onClick={() => onStart(false)} className={resumable || translation ? SECONDARY : PRIMARY}>
               {translation || resumable ? 'Tout retraduire' : 'Traduire le projet'}
             </button>
           </>
@@ -312,6 +316,7 @@ function TranslationTab({
       )}
       {translation && !running && (
         <>
+          <div data-demo-id="projet-traduit">
           <NoticeBanner
             tone={translation.status === 'completed' ? 'success' : 'unavailable'}
             title={
@@ -324,6 +329,7 @@ function TranslationTab({
           >
             {translation.validation.message} {translation.validation.functional_note}
           </NoticeBanner>
+          </div>
           <Section title="Résultat">
             <DataTable
               head={['État', 'Fichiers']}
@@ -547,9 +553,11 @@ function ExportTab({ id, overview, onExported }: { id: string; overview: Project
 
   return (
     <div className="space-y-6">
+      <div data-demo-id="avertissement-export">
       <NoticeBanner tone="unavailable" title="Un projet exporté n’est pas un projet prouvé équivalent">
         La traduction vérifie la syntaxe, les imports et, vers TypeScript, JavaScript (types JSDoc) ou Java (javac), les types. L’onglet Validation compare en plus les comportements sur des cas exécutés ; son rapport est joint à l’export.
       </NoticeBanner>
+      </div>
       <div className={`space-y-4 p-5 ${CARD}`}>
         <label className="flex flex-col gap-1 text-xs font-medium text-muted">
           Nouveau répertoire de destination (optionnel, il ne doit pas exister)
@@ -561,7 +569,7 @@ function ExportTab({ id, overview, onExported }: { id: string; overview: Project
           />
         </label>
         <div className="flex flex-wrap gap-3">
-          <button type="button" disabled={busy} onClick={() => void run()} className={PRIMARY}>{busy ? 'Export…' : 'Exporter le projet'}</button>
+          <button type="button" data-demo-id="bouton-exporter" disabled={busy} onClick={() => void run()} className={PRIMARY}>{busy ? 'Export…' : 'Exporter le projet'}</button>
           <button
             type="button"
             className={SECONDARY}
@@ -573,7 +581,7 @@ function ExportTab({ id, overview, onExported }: { id: string; overview: Project
         {error && <NoticeBanner tone="unavailable" title="Opération refusée">{error}</NoticeBanner>}
       </div>
       {last && (
-        <div className={`space-y-3 p-5 text-sm text-ink ${CARD}`}>
+        <div data-demo-id="resultat-export" className={`space-y-3 p-5 text-sm text-ink ${CARD}`}>
           <p className="font-semibold text-ink">Dernier export : {last.files} fichiers</p>
           <Mono>{last.path}</Mono>
           <p>{last.source_integrity.note}</p>
@@ -687,6 +695,7 @@ export function ProjectWorkspace({ id, onClose, onSettings }: { id: string; onCl
               title={disabled ? 'Disponible après une traduction' : undefined}
               aria-current={tab === item.id ? 'page' : undefined}
               onClick={() => setTab(item.id)}
+              data-demo-id={`onglet-projet-${item.id}`}
               className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium disabled:opacity-40 ${
                 tab === item.id ? 'border-indigo-600 text-indigo-700 dark:text-indigo-300' : 'border-transparent text-muted'
               }`}
